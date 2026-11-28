@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>논문 리뷰 · Peripato</title>
+<link rel="stylesheet" href="assets/peripato.css">
+<style>
+/* 논문 리뷰 템플릿 전용 — 파랑 계열 하나로 절제 */
+.pr{--sc:#6ea8ff}
+.pr .s-title h2{font-size:42px}
+.pr .row3{position:absolute;left:72px;right:72px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.pr .tldr{font-size:24px;line-height:1.45}
+.pr .tldr .n{display:block;font-size:18px;font-weight:800;letter-spacing:.08em;color:#6ea8ff;margin-bottom:8px}
+.pr .toc{position:absolute;left:72px;right:72px;top:470px;display:flex;gap:10px;flex-wrap:wrap}
+.pr .toc span{font-size:18px;font-weight:700;padding:7px 14px;border-radius:999px;border:1px solid #30363d;color:#9da7b3}
+.pr .toc span b{color:#6ea8ff;margin-right:6px}
+.pr .lbl{font-size:18px;font-weight:800;letter-spacing:.06em;color:#6ea8ff}
+.pr .issue{font-size:22px;line-height:1.45}
+.pr .issue b{display:block;font-size:25px;margin-bottom:6px;color:#e6edf3}
+.pr .contrib{position:absolute;left:72px;right:72px;top:172px;display:flex;flex-direction:column;gap:12px}
+.pr .contrib .card{display:flex;gap:22px;align-items:center;padding:13px 24px}
+.pr .contrib .num{flex:none;width:46px;height:46px;border-radius:12px;background:rgba(110,168,255,.16);color:#9cc3ff;display:grid;place-items:center;font-size:24px;font-weight:900}
+.pr .contrib b{font-size:25px;display:block}
+.pr .contrib span{font-size:20px;color:#9da7b3}
+.pr .grounds{position:absolute;left:72px;right:72px;top:578px;font-size:18px;color:#7d8590;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .grounds b{color:#9cc3ff}
+.pr .box{fill:#161b22;stroke:#30363d;stroke-width:1.5}
+.pr .box.b{stroke:#6ea8ff}
+.pr .t1{font-size:19px;font-weight:700;fill:#e6edf3}
+.pr .t2{font-size:18px;fill:#9da7b3}
+.pr .t3{font-size:18px;fill:#6ea8ff;font-weight:700}
+.pr .shape{font-size:18px;fill:#ffb547;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.pr .legend{position:absolute;left:72px;right:72px;top:578px;font-size:18px;color:#9da7b3;padding:6px 14px;border:1px dashed #30363d;border-radius:10px}
+.pr .legend b{color:#ffb547;margin-right:8px}
+.pr .film{font-size:22px}
+.pr .film b{color:#6ea8ff}
+.pr .lossc{min-height:96px}
+.pr .flow{fill:none;stroke:#6ea8ff;stroke-width:2.5}
+.pr .flow.g{stroke:#9da7b3;stroke-dasharray:6 5}
+.pr .hl{--hlc:#6ea8ff}
+.pr .cfg{font-size:22px;line-height:1.6;width:100%;border-collapse:collapse}
+.pr .cfg td{padding:3px 0;vertical-align:top}
+.pr .cfg td:first-child{color:#9da7b3;width:150px;font-size:19px;padding-top:4px;white-space:nowrap}
+.pr .kpi{font-size:120px;font-weight:900;letter-spacing:-.04em;color:#6ea8ff;line-height:1}
+.pr .kpi small{font-size:40px}
+.pr .chk{font-size:18px;font-weight:800;padding:1px 8px;border-radius:6px;background:rgba(245,165,36,.16);color:#f5a524;margin-left:8px;vertical-align:middle}
+.pr .find{font-size:22px;line-height:1.5}
+.pr .find li{margin-bottom:10px}
+.pr ul.clean{margin:0;padding-left:24px}
+.pr .quiz{font-size:28px;line-height:1.45}
+.pr .opt{font-size:23px;padding:12px 18px;border-radius:12px;border:1px solid #30363d;margin-top:10px}
+.pr .opt.ans.on{border-color:#3ecf8e;background:rgba(62,207,142,.1)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/player.js"></script>
+<script>
+const SRC = '출처: Chi et al., Diffusion Policy, RSS 2023 (arXiv 2303.04137)';
+
+const scenes = [
+/* ---------- 0. 한눈에 ---------- */
+{ id:'s00', title:'한눈에 보기', sub:'세 줄 요약과 리뷰 순서', src:'Abstract, §1',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">논문 리뷰 · RSS 2023</div><h2>Diffusion Policy: 행동을 '그려내는' 로봇 정책</h2><p>Chi, Feng, Du, Xu, Cousineau, Burchfiel, Song</p></div>
+  <div class="row3" style="top:248px">
+    <div class="card tldr" data-in="1"><span class="n">문제</span>사람 시연을 따라 배울 때, 정답 행동이 <b>여러 개</b>면 기존 정책이 무너진다</div>
+    <div class="card tldr" data-in="2"><span class="n">아이디어</span>행동을 바로 맞히지 않고, <b>노이즈에서 행동 시퀀스를 조금씩 복원</b>한다 (디퓨전)</div>
+    <div class="card tldr" data-in="3"><span class="n">결과</span>4개 벤치마크 15개 과제에서 기존 최고 대비 <b>평균 46.9%</b> 향상</div>
+  </div>
+  <div class="toc" data-in="4">
+    <span><b>1</b>문제 정의</span><span><b>2</b>기여</span><span><b>3</b>모델 구조</span><span><b>4</b>손실 함수</span><span><b>5</b>데이터·학습 설정</span><span><b>6</b>코드</span><span><b>7</b>실험</span><span><b>8</b>한계</span><span><b>9</b>정리</span>
+  </div>
+  <div class="srcnote">${SRC}</div></div>`,
+  lines:[
+    ['peri','오늘 읽을 논문은 Diffusion Policy입니다. 2023년 로보틱스 학회 RSS에 나왔고, 로봇 모방 학습에서 정말 많이 인용되는 논문이에요.'],
+    ['pato','이름부터 그림 그리는 AI 냄새가 나는데요? 로봇이 그림을 그리나요?'],
+    ['peri','반은 맞았어요. 세 줄로 요약하면 이렇습니다. 첫째, 문제. 사람 시연을 따라 배울 때 정답 행동이 여러 개면 기존 방법이 흔들립니다.',1],
+    ['peri','둘째, 아이디어. 행동을 한 번에 맞히지 않고, 이미지 생성 모델처럼 노이즈에서 행동을 조금씩 다듬어 꺼냅니다.',2],
+    ['peri','셋째, 결과. 네 개 벤치마크, 열다섯 개 과제에서 이전 최고 방법보다 평균 46.9퍼센트 좋아졌습니다.',3],
+    ['pato','그림 대신 팔 동작을 그린다, 이렇게 기억하면 되겠네요.'],
+    ['peri','좋습니다. 순서는 늘 같아요. 문제 정의, 기여, 모델 구조, 손실 함수, 데이터와 학습 설정, 코드, 실험, 한계, 마지막에 정리입니다.',4]
+  ]},
+
+/* ---------- 1. 문제 정의 ---------- */
+{ id:'s01', title:'문제 정의', sub:'평균을 내면 벽에 부딪힌다', src:'§1, §2',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">1 · 문제 정의</div><h2>정답이 둘이면, 평균은 오답이다</h2></div>
+  <svg style="position:absolute;left:72px;top:170px" width="520" height="400" viewBox="0 0 520 400">
+    <rect x="200" y="150" width="120" height="90" rx="10" fill="#30363d"/>
+    <text x="260" y="202" text-anchor="middle" class="t2" style="font-size:19px;fill:#c9d1d9">장애물</text>
+    <circle cx="260" cy="370" r="14" fill="#6ea8ff"/>
+    <text x="290" y="376" class="t2" style="font-size:18px">로봇 손</text>
+    <circle cx="260" cy="30" r="12" fill="none" stroke="#3ecf8e" stroke-width="3"/>
+    <text x="284" y="36" class="t2" style="font-size:18px;fill:#3ecf8e">목표</text>
+    <path data-in="1" class="draw" pathLength="1" d="M260 356 C 120 300, 110 120, 255 42" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+    <text data-in="1" x="60" y="200" class="t2" style="font-size:18px;fill:#3ecf8e">시연 A: 왼쪽</text>
+    <path data-in="2" class="draw" pathLength="1" d="M260 356 C 400 300, 410 120, 265 42" fill="none" stroke="#3ecf8e" stroke-width="4"/>
+    <text data-in="2" x="380" y="200" class="t2" style="font-size:18px;fill:#3ecf8e">시연 B: 오른쪽</text>
+    <path data-in="3" class="draw" pathLength="1" d="M260 356 L 260 244" fill="none" stroke="#f2555a" stroke-width="5" stroke-dasharray="1"/>
+    <g data-in="3"><path d="M244 250 l32 -24 M244 226 l32 24" stroke="#f2555a" stroke-width="5"/><text x="20" y="392" style="font-size:18px;fill:#f2555a;font-weight:800">평균 = 정면 충돌</text></g>
+  </svg>
+  <div style="position:absolute;left:640px;top:180px;right:72px;display:flex;flex-direction:column;gap:16px">
+    <div class="card issue" data-in="4" data-hl="4"><b>① 다봉 분포 (multimodal)</b>정답 행동이 여러 갈래다. 평균을 맞히는 회귀는 갈래 사이로 떨어진다.</div>
+    <div class="card issue" data-in="5" data-hl="5"><b>② 시간 일관성</b>매 순간 따로 고르면 왼쪽·오른쪽을 오가며 떨린다.</div>
+    <div class="card issue" data-in="6" data-hl="6"><b>③ 고차원 행동 공간</b>여러 스텝의 행동을 한꺼번에 내려면 출력 차원이 커진다.</div>
+  </div>
+  <div class="srcnote">${SRC} · 도식은 설명용으로 새로 그림</div></div>`,
+  lines:[
+    ['peri','먼저 비유부터 하겠습니다. 로봇 손이 목표까지 가야 하는데, 가운데에 장애물이 하나 있어요.'],
+    ['peri','사람이 시연을 해 주는데, 어떤 날은 왼쪽으로 돌아갑니다.',1],
+    ['peri','또 어떤 날은 오른쪽으로 돌아가요. 둘 다 훌륭한 정답입니다.',2],
+    ['pato','그럼 로봇은 둘 중에 아무거나 하면 되겠네요.'],
+    ['peri','그런데 평균 제곱 오차로 학습하는 보통의 회귀 정책은 두 정답의 평균을 냅니다. 왼쪽과 오른쪽의 평균은 정면이죠.',3],
+    ['pato','아, 그래서 장애물에 그대로 박는 거군요. 우유부단함의 끝판왕이네요.'],
+    ['peri','정리하면 문제는 세 가지입니다. 첫째, 정답이 여러 갈래인 다봉 분포, 영어로 multimodal 분포입니다.',4],
+    ['peri','둘째, 시간 일관성. 매 순간 따로 고르면 한 번은 왼쪽, 한 번은 오른쪽으로 떨립니다.',5],
+    ['peri','셋째, 고차원 행동 공간. 앞으로 여러 스텝의 행동을 한꺼번에 내려면 출력이 아주 커집니다.',6],
+    ['peri','이 논문은 이 세 가지를 하나의 방법으로 함께 풉니다.']
+  ]},
+
+/* ---------- 2. 기여 ---------- */
+{ id:'s02', title:'기여 (Contribution)', sub:'논문이 새로 보여 준 네 가지', src:'§1 contributions',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">2 · Contribution</div><h2>이 논문이 새로 보여 준 것</h2></div>
+  <div class="contrib">
+    <div class="card" data-in="1"><span class="num">1</span><div><b>정책을 '조건부 디퓨전'으로</b><span>관측을 조건으로, 행동 시퀀스를 노이즈에서 복원 → 다봉 분포를 자연스럽게 표현</span></div></div>
+    <div class="card" data-in="2"><span class="num">2</span><div><b>행동 시퀀스 + receding horizon</b><span>16스텝을 예측하고 앞 8스텝만 실행한 뒤 다시 계획 → 시간 일관성과 반응성</span></div></div>
+    <div class="card" data-in="3"><span class="num">3</span><div><b>시각 조건화 (visual conditioning)</b><span>이미지 특징은 한 번만 계산해 조건으로 넣음 → 반복 잡음 제거에도 빠름</span></div></div>
+    <div class="card" data-in="4"><span class="num">4</span><div><b>시계열 디퓨전 트랜스포머 + 실전 설계 지침</b><span>CNN 기반 U-Net과 트랜스포머 두 가지, 위치 제어가 속도 제어보다 낫다는 발견</span></div></div>
+  </div>
+  <div class="srcnote">${SRC}, §1</div></div>`,
+  lines:[
+    ['peri','기여는 네 가지로 정리됩니다. 첫째, 로봇 정책을 조건부 디퓨전 모델로 만들었습니다. 관측을 조건으로 주고, 행동을 노이즈에서 복원하죠.',1],
+    ['peri','이렇게 하면 정답이 여러 갈래여도 그중 하나를 또렷하게 뽑습니다. 평균으로 뭉개지지 않아요.'],
+    ['peri','둘째, 행동을 한 스텝이 아니라 시퀀스로 예측합니다. 열여섯 스텝을 내다보고 앞의 여덟 스텝만 실행한 뒤 다시 계획해요. 이것을 receding horizon, 후퇴 지평 제어라고 부릅니다.',2],
+    ['pato','바둑에서 열여섯 수를 읽고 여덟 수만 두는 느낌이네요. 근데 바둑은 한 수씩 두잖아요.'],
+    ['peri','하하, 그래서 로봇이 바둑보다 성격이 급합니다. 셋째, 이미지는 조건으로만 씁니다. 이미지 특징을 한 번 계산해 두고 잡음 제거를 여러 번 반복해도 다시 계산하지 않아요.',3],
+    ['peri','넷째, CNN 기반과 트랜스포머 기반 두 가지 구조를 제시했고, 위치 제어가 속도 제어보다 잘 맞는다는 실전 지침도 줍니다.',4],
+    ['pato','정리하면, 디퓨전, 시퀀스, 조건화, 그리고 설계 팁. 네 단어네요.']
+  ]},
+
+/* ---------- 3. 모델 구조 ① 거시 ---------- */
+{ id:'s03', title:'모델 구조 ① 전체 그림', sub:'블록 네 개와 텐서 모양', src:'§3–4, 코드',
+  html:String.raw`<div class="pr">
+  <div class="s-title" style="top:36px"><div class="kick">3 · 모델 구조 ① 전체 그림</div><h2 style="font-size:36px">관측은 조건으로, 행동은 노이즈에서</h2></div>
+  <svg style="position:absolute;left:40px;top:140px" width="1200" height="420" viewBox="0 0 1200 420">
+    <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6ea8ff"/></marker>
+    <marker id="ahg3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9da7b3"/></marker></defs>
+    <g data-in="1" data-hl="1">
+      <text class="shape" x="32" y="96">[B, To, 3, H, W]</text>
+      <rect class="box b" x="20" y="110" width="240" height="110" rx="12"/>
+      <text class="t1" x="140" y="152" text-anchor="middle">관측 인코더</text>
+      <text class="t2" x="140" y="182" text-anchor="middle">이미지 To=2장</text>
+      <text class="t2" x="140" y="206" text-anchor="middle">+ 로봇 상태</text>
+    </g>
+    <g data-in="2" data-hl="2">
+      <path class="flow" d="M260 165 H326" marker-end="url(#ah3)"/>
+      <text class="shape" x="268" y="150">[B, D]</text>
+      <rect class="box b" x="330" y="110" width="200" height="110" rx="12"/>
+      <text class="t1" x="430" y="152" text-anchor="middle">조건 벡터 c</text>
+      <text class="t2" x="430" y="182" text-anchor="middle">관측 특징</text>
+      <text class="t2" x="430" y="206" text-anchor="middle">+ 잡음 단계 k</text>
+    </g>
+    <g data-in="3" data-hl="3">
+      <text class="shape" x="620" y="22">잡음 행동 Aᵏ  [B, Tp, Da]</text>
+      <path class="flow" d="M750 34 V76" marker-end="url(#ah3)"/>
+      <path class="flow" d="M530 165 H596" marker-end="url(#ah3)"/>
+      <rect class="box b" x="600" y="80" width="300" height="170" rx="14"/>
+      <text class="t1" x="750" y="140" text-anchor="middle">Conditional U-Net 1D</text>
+      <text class="t2" x="750" y="172" text-anchor="middle">시간축 합성곱</text>
+      <text class="t2" x="750" y="198" text-anchor="middle">조건은 층마다 FiLM으로</text>
+    </g>
+    <g data-in="4" data-hl="4">
+      <path class="flow" d="M900 165 H966" marker-end="url(#ah3)"/>
+      <rect class="box b" x="970" y="110" width="210" height="110" rx="12"/>
+      <text class="t1" x="1075" y="152" text-anchor="middle">예측 잡음 ε̂</text>
+      <text class="shape" x="1075" y="190" text-anchor="middle">[B, Tp, Da]</text>
+      <path class="flow g" d="M1075 110 V24 H900" marker-end="url(#ahg3)"/>
+      <text class="t3" x="912" y="58">K번 반복: Aᵏ → Aᵏ⁻¹</text>
+    </g>
+    <g data-in="5" data-hl="5">
+      <text class="t1" x="600" y="306">결과 A⁰: 16스텝 계획</text>
+      <g transform="translate(600,322)">
+        ${Array.from({length:16},(_,i)=>`<rect x="${i*30}" y="0" width="24" height="40" rx="4" fill="${i<8?'#6ea8ff':'#30363d'}"/>`).join('')}
+      </g>
+      <text class="t2" x="600" y="396">앞 8칸(Ta=8)만 실행하고, 새 관측으로 다시 계획</text>
+    </g>
+  </svg>
+  <div class="legend"><b>모양 범례</b> B 배치 · To=2 관측 스텝 · Tp=16 계획 스텝 · Ta=8 실행 스텝 · Da 행동 차원 · D 특징 차원</div>
+  <div class="srcnote">${SRC} · 코드 기준으로 새로 그림</div></div>`,
+  lines:[
+    ['peri','이제 모델 구조입니다. 지금 설명할 구조는 논문 그림을 옮긴 게 아니라, 공개 코드를 읽고 다시 그린 것입니다. 먼저 큰 블록 네 개로 전체를 보고, 다음 장면에서 안을 확대하겠습니다.'],
+    ['peri','첫 블록은 관측 인코더입니다. 카메라 이미지 두 장, 즉 지금과 한 스텝 전 이미지, 그리고 로봇 상태가 들어갑니다. 관측 길이 To가 2라는 뜻이에요.',1],
+    ['peri','둘째, 인코더가 낸 관측 특징에 지금이 몇 번째 잡음 단계인지를 더해 조건 벡터 c를 만듭니다.',2],
+    ['peri','셋째, 본체는 1차원 U-Net입니다. 이미지가 아니라 시간축을 따라 합성곱을 하고, 입력은 잡음 섞인 행동 열여섯 스텝입니다.',3],
+    ['pato','조건 벡터는 입력에 그냥 붙이나요?'],
+    ['peri','아니요, 층마다 따로 넣습니다. 그건 확대해서 보죠. 넷째, 출력은 입력과 같은 모양의 잡음 예측입니다. 그 잡음을 조금 빼면 한 단계 깨끗한 행동이 되고, 이것을 K번 반복합니다.',4],
+    ['peri','마지막에 얻은 열여섯 스텝 중 앞쪽 여덟 스텝만 실행하고, 새 관측으로 다시 계획합니다.',5],
+    ['pato','한 줄로 줄이면, 이미지는 한 번 읽고, 행동은 여러 번 다듬고, 실행은 절반만.']
+  ]},
+
+/* ---------- 4. 모델 구조 ② 확대 ---------- */
+{ id:'s04', title:'모델 구조 ② 확대', sub:'인코더 변경 두 가지와 FiLM 조건화', src:'§4, 코드',
+  html:String.raw`<div class="pr">
+  <div class="s-title" style="top:36px"><div class="kick">3 · 모델 구조 ② 확대</div><h2 style="font-size:36px">인코더는 두 군데를 바꾸고, 조건은 층마다</h2></div>
+  <div class="card" style="position:absolute;left:72px;top:150px;width:470px" data-in="1" data-hl="1">
+    <div class="lbl">관측 인코더 안쪽</div>
+    <ul class="clean mid" style="margin-top:8px">
+      <li>ResNet-18, 사전학습 없음</li>
+      <li>BatchNorm → <b>GroupNorm</b></li>
+      <li>평균 풀링 → <b>spatial softmax</b><br><span class="sm">특징이 어디 있는지 좌표로</span></li>
+      <li>To 스텝 특징을 이어 붙임</li>
+    </ul>
+  </div>
+  <svg style="position:absolute;left:580px;top:150px" width="630" height="300" viewBox="0 0 630 300" data-in="2">
+    <rect class="box b" x="0" y="0" width="630" height="300" rx="14"/>
+    <text class="t1" x="20" y="34">U-Net 1D: 내려갔다 올라오기</text>
+    <rect x="30" y="64" width="80" height="170" rx="8" fill="#1f2a3a"/><text class="t2" x="70" y="262" text-anchor="middle">256</text>
+    <rect x="140" y="94" width="80" height="110" rx="8" fill="#22324a"/><text class="t2" x="180" y="232" text-anchor="middle">512</text>
+    <rect x="250" y="119" width="80" height="60" rx="8" fill="#26395a"/><text class="t2" x="290" y="207" text-anchor="middle">1024</text>
+    <rect x="360" y="94" width="80" height="110" rx="8" fill="#22324a"/>
+    <rect x="470" y="64" width="80" height="170" rx="8" fill="#1f2a3a"/>
+    <path d="M110 149 H140 M220 149 H250 M330 149 H360 M440 149 H470" stroke="#6ea8ff" stroke-width="2.5"/>
+    <path d="M70 64 Q70 50 290 50 Q510 50 510 64" fill="none" stroke="#9da7b3" stroke-width="2" stroke-dasharray="6 5"/>
+    <text class="t2" x="610" y="34" text-anchor="end">점선 = skip 연결</text>
+    <text class="t2" x="610" y="288" text-anchor="end">숫자 = 채널 (기본값)</text>
+  </svg>
+  <div class="card film" style="position:absolute;left:580px;top:470px;width:630px" data-in="3" data-hl="3">
+    <b>FiLM</b> · 블록마다 c → Linear → (γ, β) · <span class="tex" style="font-size:24px" data-tex="h' = \gamma \odot h + \beta"></span>
+  </div>
+  <div class="grounds" data-in="4">근거: conditional_unet1d.py (ConditionalUnet1D, FiLM) · diffusion_unet_hybrid_image_policy.py (GroupNorm 교체)</div>
+  <div class="srcnote">${SRC} · 참조: DDPM (Ho 2020), FiLM (Perez 2018), robomimic (Mandlekar 2021)</div></div>`,
+  lines:[
+    ['peri','확대해 보겠습니다. 먼저 관측 인코더 안쪽입니다. 사전학습 없는 ResNet-18인데, 두 군데를 바꿨어요.',1],
+    ['peri','배치 정규화를 그룹 정규화로, 마지막 평균 풀링을 spatial softmax로 바꿨습니다. spatial softmax는 특징이 화면 어디에 있는지 좌표로 뽑아 줍니다.'],
+    ['pato','배치 정규화는 왜 뺐어요? 다들 잘 쓰던데요.'],
+    ['peri','가중치의 지수 이동 평균, 즉 EMA와 같이 쓸 때 배치 정규화가 불안정하다고 논문이 설명합니다. 다음은 U-Net 본체예요. 채널이 256, 512, 1024로 내려갔다가 다시 올라오고, 같은 높이끼리 skip 연결로 이어집니다.',2],
+    ['peri','조건은 FiLM으로 넣습니다. 블록마다 조건 벡터에서 감마와 베타를 만들어, 특징에 감마를 곱하고 베타를 더해요.',3],
+    ['pato','조건을 입력에 붙이는 게 아니라, 층마다 볼륨 손잡이를 돌리는 거네요.'],
+    ['peri','정확합니다. 이 그림의 근거가 된 코드 파일 두 개와 참조 논문은 출처 탭에 남겨 두었습니다.',4]
+  ]},
+
+/* ---------- 5. 손실 함수 ---------- */
+{ id:'s05', title:'손실 함수', sub:'행동이 아니라 잡음을 맞힌다', src:'§3, Eq. 손실',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">4 · 손실 함수</div><h2>행동이 아니라, 섞은 잡음을 맞힌다</h2></div>
+  <div class="card" style="position:absolute;left:72px;right:72px;top:168px;text-align:center;padding:4px 26px" data-in="1">
+    <div class="tex display" style="font-size:34px" data-tex="\mathcal{L}=\mathrm{MSE}\big(\textcolor{#6ea8ff}{\varepsilon^k},\ \textcolor{#ffb547}{\varepsilon_\theta(\mathbf{O}_t,\ \mathbf{A}^0_t+\varepsilon^k,\ k)}\big)"></div>
+  </div>
+  <div class="card mid lossc" style="position:absolute;left:72px;top:362px;width:540px;border-color:#6ea8ff" data-in="2" data-hl="2"><b style="color:#6ea8ff">정답</b> · 깨끗한 행동에 일부러 섞은 잡음 ε<sup>k</sup></div>
+  <div class="card mid lossc" style="position:absolute;left:668px;top:362px;right:72px;border-color:#ffb547" data-in="3" data-hl="3"><b style="color:#ffb547">예측</b> · 관측, 잡음 섞인 행동, 단계 k를 받은 모델의 출력</div>
+  <div class="card mid" style="position:absolute;left:72px;right:72px;top:502px" data-in="4" data-hl="4"><b>오해 짚기</b> · 행동을 직접 MSE로 맞히면 평균으로 뭉개지지만, 잡음 맞히기를 여러 단계 반복하면 분포 전체를 배워 갈래가 살아남는다</div>
+  <div class="srcnote">${SRC}, §3 · DDPM 잡음 예측 손실 (Ho 2020)</div></div>`,
+  lines:[
+    ['peri','네 번째, 손실 함수입니다. 아주 단순해요. 깨끗한 행동에 일부러 잡음을 섞고, 모델에게 그 잡음을 맞히게 합니다.',1],
+    ['peri','정답은 우리가 섞은 잡음 엡실론 k입니다.',2],
+    ['peri','예측은 관측, 잡음 섞인 행동, 그리고 단계 k를 받은 모델의 출력이고요. 둘 사이의 평균 제곱 오차를 줄입니다.',3],
+    ['pato','잠깐만요. 앞에서는 평균 제곱 오차가 문제라고 하지 않았어요?'],
+    ['peri','좋은 지적입니다. 행동 자체를 MSE로 맞히면 평균으로 뭉개집니다. 여기서는 잡음을 맞히고, 그걸 여러 단계 반복해요. 그러면 분포 전체를 배우게 돼서 왼쪽 갈래와 오른쪽 갈래가 둘 다 살아남습니다.',4],
+    ['pato','같은 MSE인데 무엇을 맞히느냐가 다르다, 이게 핵심이네요.']
+  ]},
+
+/* ---------- 6. 데이터셋 · 학습 설정 ---------- */
+{ id:'s06', title:'데이터셋 · 학습 설정', sub:'무엇으로, 어떤 설정으로', src:'§5, 부록',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">5 · 데이터셋 · 학습 설정</div><h2>무엇으로, 어떤 설정으로 배우나</h2></div>
+  <div class="card" style="position:absolute;left:72px;top:180px;width:520px" data-in="1">
+    <div class="lbl">데이터셋 · 과제</div>
+    <ul class="clean mid" style="margin-top:8px">
+      <li>Robomimic: Lift, Can, Square, Transport, ToolHang</li>
+      <li>Push-T (블록을 T자 목표에 밀기)</li>
+      <li>Multimodal Block Pushing</li>
+      <li>Franka Kitchen</li>
+      <li>실제 로봇: Push-T, 머그 뒤집기, 소스 붓고 펴기</li>
+    </ul>
+  </div>
+  <div class="card" style="position:absolute;left:630px;top:180px;right:72px" data-in="2">
+    <div class="lbl">학습 설정</div>
+    <table class="cfg" style="margin-top:6px">
+      <tr><td>학습 잡음 단계</td><td>K = 100 (DDPM)</td></tr>
+      <tr><td>추론</td><td>DDIM, 10단계</td></tr>
+      <tr><td>지평선</td><td>To = 2, Tp = 16, Ta = 8</td></tr>
+      <tr><td>가중치</td><td>EMA로 추론</td></tr>
+      <tr><td>옵티마이저</td><td>원문 부록 표 <span class="chk">확인 필요</span></td></tr>
+    </table>
+  </div>
+  <div class="srcnote">${SRC}, §5 · 세부 하이퍼파라미터는 원문 부록 표 참조</div></div>`,
+  lines:[
+    ['peri','다섯 번째, 데이터셋과 학습 설정입니다. 시뮬레이션 벤치마크 네 묶음과 실제 로봇 과제를 썼어요.',1],
+    ['peri','Robomimic의 다섯 과제, 블록을 T자 모양 목표에 밀어 넣는 Push-T, 블록 두 개를 순서 상관없이 미는 Multimodal Block Pushing, 그리고 부엌 과제인 Franka Kitchen입니다.'],
+    ['pato','Push-T는 이름만 들으면 티셔츠 미는 과제 같아요.'],
+    ['peri','티셔츠는 아니고 T자 모양 블록입니다. 설정은 다섯 가지만 기억하면 됩니다. 학습 때 잡음 단계는 백 단계, 추론 때는 DDIM이라는 방법으로 열 단계까지 줄여 실제 로봇에서도 제때 움직입니다.',2],
+    ['peri','관측 두 스텝, 계획 열여섯 스텝, 실행 여덟 스텝. 추론에는 EMA 가중치를 씁니다. 옵티마이저와 학습률은 원문 부록 표에서 확인하겠습니다.'],
+    ['pato','AI에게 시킬 때 숫자 다섯 개, 2, 16, 8, 100, 10. 외워 둘게요.']
+  ]},
+
+/* ---------- 7. 코드 ---------- */
+{ id:'s07', title:'핵심 코드', sub:'학습 한 스텝을 열두 줄로', src:'코드 구조 요약 (의사코드)',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">6 · 코드 한 장</div><h2>학습 한 스텝, 열두 줄</h2></div>
+  <div class="code" style="position:absolute;left:72px;top:170px;width:760px;font-size:19px;line-height:1.55"><span data-in="1"><span class="c"># obs: (B, To, ...)  act: (B, Tp, Da)</span>
+<span class="n">cond</span> = obs_encoder(obs).flatten(<span class="n">1</span>)</span>
+<span data-in="2"><span class="n">noise</span> = torch.randn_like(act)
+<span class="n">k</span> = torch.randint(<span class="n">0</span>, <span class="n">100</span>, (B,))
+<span class="n">noisy</span> = scheduler.add_noise(act, noise, k)</span>
+<span data-in="3"><span class="n">pred</span> = unet(noisy, k, global_cond=cond)
+<span class="n">loss</span> = F.mse_loss(pred, noise)</span>
+<span data-in="4">opt.zero_grad()
+loss.backward()
+opt.step()
+ema.step(unet)  <span class="c"># 추론은 EMA 가중치로</span></span></div>
+  <div style="position:absolute;left:870px;top:170px;right:72px;display:flex;flex-direction:column;gap:14px">
+    <div class="card mid" data-in="1" data-hl="1"><b>①</b> 관측을 한 번 인코딩</div>
+    <div class="card mid" data-in="2" data-hl="2"><b>②</b> 무작위 단계 k의 잡음 섞기</div>
+    <div class="card mid" data-in="3" data-hl="3"><b>③</b> 잡음을 맞히는 MSE</div>
+    <div class="card mid" data-in="4" data-hl="4"><b>④</b> 갱신 + EMA</div>
+  </div>
+  <div class="srcnote">이해용 의사코드 · 실제 구현은 diffusion_unet_hybrid_image_policy.py의 compute_loss (확인 필요)</div></div>`,
+  lines:[
+    ['peri','구현을 지시하려면 학습 루프의 뼈대 정도는 알아 두면 좋습니다. 열두 줄짜리 의사코드로 보겠습니다.'],
+    ['peri','첫째, 관측을 인코더에 한 번 통과시켜 조건 벡터를 만듭니다.',1],
+    ['peri','둘째, 행동과 같은 모양의 잡음을 뽑고, 0부터 99 사이 단계 k를 무작위로 고른 뒤, 스케줄러로 그만큼 잡음을 섞습니다.',2],
+    ['pato','매번 다른 단계로 섞는 거죠? 오늘은 살짝, 내일은 왕창.'],
+    ['peri','네, 그래서 모든 잡음 수준에서 복원하는 법을 배웁니다. 셋째, U-Net에 잡음 섞인 행동, 단계, 조건을 넣고 예측한 잡음과 실제 잡음의 MSE를 계산해요.',3],
+    ['peri','넷째, 기울기를 비우고, 역전파하고, 갱신한 뒤, 가중치의 지수 이동 평균인 EMA를 따로 유지합니다. 추론에는 이 EMA 가중치를 씁니다.',4],
+    ['pato','AI에게 시킬 때는 "잡음 예측 MSE, 조건은 FiLM, 추론은 EMA로" 이 세 마디면 되겠네요.']
+  ]},
+
+/* ---------- 6. 실험 결과 ---------- */
+{ id:'s08', title:'실험 결과', sub:'평균 46.9% 향상, 그리고 설계 교훈', src:'§5–6, 표 1–4',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">7 · 실험 결과</div><h2>얼마나 좋아졌고, 무엇이 효과였나</h2></div>
+  <div class="card" style="position:absolute;left:72px;top:190px;width:470px;height:380px" data-in="1">
+    <div class="lbl">핵심 주장 (초록)</div>
+    <div class="kpi" style="margin-top:26px">46.9<small>%</small></div>
+    <div class="mid" style="margin-top:14px">4개 벤치마크 · 15개 과제에서<br>기존 최고 방법 대비 <b>평균 향상</b></div>
+    <div class="sm" style="margin-top:14px">비교 대상: LSTM-GMM, IBC, BET</div>
+  </div>
+  <div class="card" style="position:absolute;left:580px;top:190px;right:72px;height:380px" data-in="2">
+    <div class="lbl">설계 교훈</div>
+    <ul class="clean find" style="margin-top:12px">
+      <li data-in="2">행동 <b>시퀀스</b> 예측 + receding horizon이 떨림을 줄인다</li>
+      <li data-in="3"><b>위치 제어</b>가 속도 제어보다 잘 맞는다 (기존 방법과 반대)</li>
+      <li data-in="4">CNN 기반이 기본값으로 무난, 행동이 급변하는 과제는 트랜스포머 기반이 유리</li>
+      <li data-in="5">과제별 성공률 수치는 <b>원문 표 1~4 참조</b><span class="chk">생성 시 원문 대조</span></li>
+    </ul>
+  </div>
+  <div class="srcnote">${SRC}, Abstract·§5·§6</div></div>`,
+  lines:[
+    ['peri','일곱 번째, 실험 결과입니다. 핵심 숫자는 하나예요. 네 개 벤치마크, 열다섯 개 과제에서 기존 최고 방법보다 평균 46.9퍼센트 좋아졌다고 초록에 적혀 있습니다.',1],
+    ['peri','비교 대상은 가우시안 혼합을 쓰는 LSTM-GMM, 에너지 기반의 IBC, 행동을 토큰처럼 다루는 BET입니다.'],
+    ['pato','46.9퍼센트면 거의 반이네요. 시험 점수가 반 오르면 부모님이 의심하실 수준인데요.'],
+    ['peri','그래서 숫자보다 왜 좋아졌는지가 더 중요합니다. 설계 교훈이 몇 가지 있어요. 첫째, 행동을 시퀀스로 예측하고 절반만 실행하는 방식이 떨림을 확실히 줄였습니다.',2],
+    ['peri','둘째, 위치 제어가 속도 제어보다 잘 맞았습니다. 기존 방법들은 대개 속도 제어를 썼는데 반대 결과예요.',3],
+    ['peri','셋째, 대부분의 과제에서는 CNN 기반이 무난하고, 행동이 빠르게 바뀌는 과제에서는 트랜스포머 기반이 낫다고 합니다.',4],
+    ['peri','과제별 성공률은 숫자가 많아서 귀로 듣기보다 원문 표 1부터 4까지를 직접 보시길 권합니다. 표 번호는 출처 탭에도 남겨 두었어요.',5]
+  ]},
+
+/* ---------- 7. 한계와 후속 ---------- */
+{ id:'s09', title:'한계와 후속 연구', sub:'느린 추론, 시연 의존', src:'§7, 후속 논문',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">8 · 한계 · 후속 연구</div><h2>남은 숙제와 그걸 푼 논문들</h2></div>
+  <div style="position:absolute;left:72px;top:190px;width:520px;display:flex;flex-direction:column;gap:16px">
+    <div class="card issue" data-in="1"><b>추론이 느리다</b>잡음 제거를 여러 번 반복 → 단순 정책보다 계산과 지연이 크다</div>
+    <div class="card issue" data-in="2"><b>시연의 질과 양에 묶인다</b>모방 학습의 공통 한계. 시연이 적거나 나쁘면 그대로 배운다</div>
+  </div>
+  <div class="card" style="position:absolute;left:630px;top:190px;right:72px" data-in="3">
+    <div class="lbl">후속 연구 (이 강의 시리즈에서 이어 봄)</div>
+    <ul class="clean find" style="margin-top:12px">
+      <li data-in="3"><b>Consistency Policy</b> (2024) — 한두 단계로 추론 가속</li>
+      <li data-in="4"><b>3D Diffusion Policy</b> (2024) — 이미지 대신 점군 조건</li>
+      <li data-in="5"><b>UMI</b> (2024) — 손에 드는 그리퍼로 시연 수집</li>
+      <li data-in="6"><b>π0</b> (2024) — 언어·시각 모델 + flow matching 행동 생성</li>
+    </ul>
+  </div>
+  <div class="srcnote">${SRC}, §7 · 후속 논문 연도는 arXiv 기준</div></div>`,
+  lines:[
+    ['peri','여덟 번째, 한계입니다. 첫째, 추론이 느립니다. 잡음 제거를 여러 번 반복해야 하니까 한 번에 답을 내는 정책보다 계산이 많아요.',1],
+    ['peri','둘째, 모방 학습의 공통 한계입니다. 시연이 적거나 서툴면 그것을 그대로 배웁니다.',2],
+    ['pato','선생님을 닮는 학생이군요. 좋은 선생님이 중요하네요.'],
+    ['peri','그 숙제를 푼 후속 연구들이 있습니다. Consistency Policy는 한두 단계만으로 추론하도록 증류해 속도를 올렸습니다.',3],
+    ['peri','3D Diffusion Policy는 이미지 대신 3차원 점군을 조건으로 써서 적은 시연으로도 잘 배우고요.',4],
+    ['peri','같은 연구실의 UMI는 손에 드는 그리퍼로 현장에서 시연을 쉽게 모읍니다. 데이터 문제를 정면으로 푼 거죠.',5],
+    ['peri','그리고 π0는 언어와 시각 모델 위에 flow matching으로 행동을 생성합니다. 디퓨전과 가까운 생성 방식이에요.',6],
+    ['pato','다음 편 예고까지 깔끔하네요.']
+  ]},
+
+/* ---------- 8. 정리 + 퀴즈 ---------- */
+{ id:'s10', title:'정리와 복습 퀴즈', sub:'세 문장 정리, 한 문제', src:'요약',
+  html:String.raw`<div class="pr">
+  <div class="s-title"><div class="kick">9 · 정리</div><h2>세 문장으로 다시</h2></div>
+  <div style="position:absolute;left:72px;top:180px;width:540px;display:flex;flex-direction:column;gap:14px">
+    <div class="card mid" data-in="1">① 정책 = 관측을 조건으로 한 <b>행동 시퀀스 디퓨전</b></div>
+    <div class="card mid" data-in="2">② 잡음 예측 MSE로 배우니 <b>여러 정답이 살아남는다</b></div>
+    <div class="card mid" data-in="3">③ 16스텝 계획, <b>8스텝 실행</b>, 다시 계획</div>
+  </div>
+  <div class="card" style="position:absolute;left:660px;top:180px;right:72px" data-in="4">
+    <div class="lbl">복습 퀴즈</div>
+    <div class="quiz" style="margin-top:10px">장애물 앞에서 기존 회귀 정책이 정면으로 부딪히는 이유는?</div>
+    <div class="opt">ⓐ 학습 데이터가 너무 적어서</div>
+    <div class="opt ans" data-in="5">ⓑ 왼쪽·오른쪽 정답의 평균을 내서 ✓</div>
+    <div class="opt">ⓒ 이미지 인코더가 약해서</div>
+  </div>
+  <div class="srcnote">${SRC}</div></div>`,
+  lines:[
+    ['peri','마지막으로 세 문장 정리입니다. 첫째, 이 정책은 관측을 조건으로 행동 시퀀스를 생성하는 디퓨전 모델입니다.',1],
+    ['peri','둘째, 행동이 아니라 잡음을 맞히도록 배우기 때문에, 정답이 여러 갈래여도 갈래가 살아남습니다.',2],
+    ['peri','셋째, 열여섯 스텝을 계획하고 여덟 스텝만 실행한 뒤 다시 계획합니다.',3],
+    ['pato','퀴즈 하나 내 볼게요. 장애물 앞에서 기존 회귀 정책이 정면으로 부딪히는 이유는 뭘까요? 데이터가 적어서, 평균을 내서, 인코더가 약해서.',4],
+    ['pato','생각할 시간 3초 드립니다. 하나, 둘, 셋.'],
+    ['peri','정답은 두 번째, 평균을 내서입니다. 오늘 강의의 출발점이었죠. 다음 편에서는 Consistency Policy로 속도 문제를 보겠습니다.',5]
+  ]}
+];
+
+Peripato.watch({
+  kind:'paper', scenes,
+  lesson:{
+    title:'[논문 리뷰] Diffusion Policy — 행동을 노이즈에서 그려내는 로봇 정책 (RSS 2023)',
+    series:'로봇 학습 논문 읽기', seriesIndex:'3/8편', seriesMeta:'로봇 모방 학습의 흐름을 논문 순서대로',
+    created:'2026-11-28 생성 · 약 16분 · 장면 11개',
+    voices:'Supertonic M3(페리) · F2(파토) · 강제 정렬 동기화',
+    channelFace:'로',
+    desc:'로봇 모방 학습에서 "정답 행동이 여러 개"인 문제를 디퓨전 모델로 푼 논문입니다. 문제 정의 → 기여 → 모델 구조(전체 → 확대) → 손실 함수 → 데이터·학습 설정 → 코드 → 실험 → 한계 순서로 봅니다.',
+    goals:[
+      '평균 제곱 오차 회귀가 다봉 행동 분포에서 실패하는 이유를 설명할 수 있다',
+      '관측 조건화, FiLM, receding horizon이 각각 어떤 문제를 푸는지 말할 수 있다',
+      'AI에게 Diffusion Policy 학습 코드를 지시할 때 필요한 핵심 설정(To, Tp, Ta, K, EMA)을 안다'
+    ],
+    extra:`<b>이 유형(단일 논문 리뷰)의 제작 방식</b>
+    <ul>
+      <li>조사 순서: arXiv LaTeX 소스로 본문·수식·그림 확보 → 공식 GitHub 저장소 클론 → 모델·손실·학습 설정을 코드에서 대조 → 참조 논문(DDPM, FiLM, robomimic)과 그 코드까지 추적 → 구조도를 코드 기준으로 다시 그림</li>
+      <li>고정 리뷰 형식: 한눈에 → 문제 정의 → 기여 → 모델 구조(거시 → 미시 두 장면, 상시 shape 범례) → 손실 함수 → 데이터셋·학습 설정 → 핵심 코드 → 실험 결과 → 한계·후속 → 정리·퀴즈</li>
+      <li>모든 장면에 출처(섹션·표·코드 파일)를 달고, 원문에서 확인 못 한 수치는 "확인 필요"로 표시</li>
+    </ul>`,
+    tags:['DiffusionPolicy','모방학습','로봇학습','디퓨전','RSS2023']
+  },
+  speakers:{
+    peri:{name:'페리', role:'강의자', color:'#6ea8ff', face:'페', pitch:0.9, voiceIdx:0},
+    pato:{name:'파토', role:'감초', color:'#ffb547', face:'파', pitch:1.25, voiceIdx:1}
+  },
+  series:[
+    {title:'행동 복제(Behavior Cloning) 기초와 공변량 이동', short:'행동 복제 기초', dur:'13:40', progress:1},
+    {title:'Implicit Behavioral Cloning (IBC, 2021)', short:'IBC', dur:'14:20', progress:1},
+    {title:'Diffusion Policy (RSS 2023)', short:'확산 정책', dur:'15:10', cur:true, progress:.35},
+    {title:'Consistency Policy: 한두 단계로 빠르게', short:'일관성 정책', dur:'12:50'},
+    {title:'3D Diffusion Policy: 점군을 조건으로', short:'3D 확산 정책', dur:'14:05'},
+    {title:'UMI: 손에 드는 그리퍼로 시연 모으기', short:'UMI', dur:'13:30'},
+    {title:'ACT와 ALOHA: 행동 청크 트랜스포머', short:'ACT · ALOHA', dur:'15:40', progress:.6, note:'연구실 PC에서 이어서 보기'},
+    {title:'π0: VLM 위의 flow matching 정책', short:'π0', dur:'16:20', note:'생성 대기 중'}
+  ],
+  otherDevice:'7편 9:12',
+  qa:[
+    {scene:'s03', q:'spatial softmax는 평균 풀링과 정확히 뭐가 달라?', mode:'빠른 답변 (맥락 패키지)',
+     a:'평균 풀링은 채널마다 화면 전체를 평균 내서 "무엇이 있는지"만 남깁니다. spatial softmax는 채널마다 특징 맵에 소프트맥스를 걸어 확률 지도로 만들고, 그 기댓값 좌표 (x, y)를 출력합니다. 그래서 "어디에 있는지"가 남아요. 물체를 밀거나 잡는 과제에서는 위치 정보가 결정적이라 바꾼 것입니다.',
+     src:'원문 §4 (visual encoder), robomimic 인코더 구현 · 코드 대조는 생성 시 확인'},
+    {scene:'s04', q:'추론을 DDIM 10단계로 줄이면 품질이 떨어지지 않아?', mode:'빠른 답변 (맥락 패키지)',
+     a:'DDIM은 같은 학습 모델을 쓰면서 잡음 제거 경로를 건너뛰는 방식이라, 단계를 줄이면 약간의 품질 손실은 있을 수 있습니다. 논문은 실제 로봇에서 지연을 줄이려고 10단계를 썼고 과제 성능이 유지됐다고 보고합니다. 단계 수에 따른 정량 비교는 원문에서 다시 확인하겠습니다.',
+     src:'원문 §4–5 · 정량 비교 확인 필요'},
+    {scene:'s05', q:'우리 연구실 위성영상 분할에도 디퓨전 조건화를 쓸 수 있을까?', mode:'깊게 파기 (생성 세션 이어서 · 보충 장면 1개 생성)',
+     a:'가능합니다. 구조만 보면 "조건(관측) → 생성 대상(행동)"을 "조건(영상) → 생성 대상(분할 지도)"로 바꾸는 것이고, 실제로 분할 마스크를 디퓨전으로 생성하는 연구 흐름이 있습니다. 다만 분할은 정답이 하나에 가까운 경우가 많아 다봉 분포라는 장점이 덜 살아납니다. 경계가 애매하거나 라벨러마다 답이 다른 영역에서 불확실성을 표현할 때 이점이 큽니다. 관련 논문 목록과 비교 장면을 보충으로 만들었습니다.',
+     src:'Diffusion Policy §3 + 외부 조사 (보충 장면 s03b)'}
+  ],
+  sources:[
+    {t:'Chi et al., Diffusion Policy: Visuomotor Policy Learning via Action Diffusion, RSS 2023', d:'arXiv 2303.04137 · 확장판 IJRR 2024'},
+    {t:'github.com/real-stanford/diffusion_policy', d:'conditional_unet1d.py, diffusion_unet_hybrid_image_policy.py — 구조도의 근거'},
+    {t:'Ho et al., Denoising Diffusion Probabilistic Models, NeurIPS 2020', d:'잡음 예측 손실, DDPM 스케줄'},
+    {t:'Song et al., Denoising Diffusion Implicit Models, ICLR 2021', d:'추론 단계 축소 (DDIM)'},
+    {t:'Perez et al., FiLM: Visual Reasoning with a General Conditioning Layer, AAAI 2018', d:'조건화 방식'},
+    {t:'Mandlekar et al., What Matters in Learning from Offline Human Demonstrations (robomimic), CoRL 2021', d:'벤치마크와 이미지 인코더'}
+  ],
+  notice:'시안 안내: 이 페이지는 디자인 템플릿입니다. 실제 강의를 만들 때는 서버의 Claude Code가 arXiv 소스와 GitHub 저장소(real-stanford/diffusion_policy)를 받아 그림·수치·파일 경로를 원문과 코드에 대조합니다. 화면의 "확인 필요" 표시는 그 대조 전 상태라는 뜻입니다. 음성은 ▶ 옆의 스피커 버튼으로 브라우저 음성 미리듣기를 할 수 있습니다.'
+});
+</script>
+</body>
+</html>

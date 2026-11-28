@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyTorch 학습 코드의 뼈대 · Peripato</title>
+<link rel="stylesheet" href="assets/peripato.css">
+<style>
+/* 기술 스택 템플릿 전용 */
+.scene{--sc:#f5a524}
+.st-h{position:absolute;left:60px;top:40px;right:60px}
+.st-h .kick{font-size:18px;font-weight:800;letter-spacing:.08em;color:#f5a524}
+.st-h h2{margin:4px 0 0;font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.st-h p{margin:6px 0 0;font-size:21px;color:var(--st-tx2)}
+.node{position:absolute;width:172px;height:132px;border-radius:18px;background:var(--st-panel);border:2px solid var(--st-line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.node b{font-size:26px}
+.node span{font-size:18px;color:var(--st-tx2)}
+.node i{font-style:normal;font-size:30px}
+.node.hl,.cardx.hl{border-color:#f5a524;box-shadow:0 0 0 4px rgba(245,165,36,.18);filter:none}
+.arrow{position:absolute;font-size:34px;color:#f5a524;font-weight:800}
+.cardx{position:absolute;background:var(--st-panel);border:2px solid var(--st-line);border-radius:18px;padding:18px 22px}
+.cardx h4{margin:0 0 8px;font-size:25px;font-weight:800}
+.cardx p,.cardx li{font-size:21px;line-height:1.5;color:var(--st-tx2);margin:0}
+.cardx ul{margin:0;padding-left:22px}
+.cardx b{color:var(--st-tx)}
+.tag-o{display:inline-block;font-size:18px;font-weight:800;padding:2px 10px;border-radius:999px;background:rgba(245,165,36,.16);color:#f5a524;margin-bottom:8px}
+.tag-r{background:rgba(242,85,90,.16);color:#ff8a8e}
+.tag-g{background:rgba(62,207,142,.16);color:#5fe0a6}
+.code.st{font-size:18px;line-height:1.42;padding:14px 18px;white-space:normal}
+.code.st .ln{display:block;white-space:pre;border-radius:6px;padding:0 8px;margin:0 -8px;transition:background .35s,opacity .35s}
+.code.st .ln .no{display:inline-block;width:28px;color:#484f58;user-select:none}
+.code.st .ln.hl{background:rgba(245,165,36,.2);filter:none}
+.code.st.focus .ln:not(.hl){opacity:.45}
+.tile{position:absolute;width:54px;height:54px;border-radius:10px;display:grid;place-items:center;font-size:20px;font-weight:800;color:#111;transition:left .8s ease,top .8s ease,opacity .5s,transform .5s}
+.bucket{position:absolute;border:2px dashed #f5a524;border-radius:14px}
+.bucket span{position:absolute;top:-30px;left:0;font-size:18px;font-weight:700;color:#f5a524}
+.beat{position:absolute;width:236px;height:96px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--st-panel);border:2px solid var(--st-line)}
+.beat b{font-size:24px}
+.beat code{font-size:18px;white-space:nowrap;color:#f5a524}
+.gbar{position:absolute;bottom:0;width:54px;border-radius:6px 6px 0 0;transition:height .8s ease}
+.quiz{position:absolute;left:60px;right:60px;display:flex;gap:18px;align-items:flex-start}
+.quiz .qn{flex:none;width:44px;height:44px;border-radius:50%;background:#f5a524;color:#111;font-weight:900;font-size:22px;display:grid;place-items:center}
+.quiz .qq{font-size:24px;font-weight:700}
+.quiz .qa2{font-size:20px;color:#5fe0a6;margin-top:4px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/player.js"></script>
+<script>
+const O = '#f5a524';
+Peripato.watch({
+  kind: 'stack',
+  lesson: {
+    title: 'PyTorch 학습 코드의 뼈대와 실험 관리 — Dataset부터 체크포인트까지',
+    series: '연구 코드 스택 입문',
+    seriesIndex: '2/6편',
+    seriesMeta: '6편 · 약 1시간 20분',
+    created: '2026-11-28 생성',
+    voices: '음성: 페리(Supertonic M3) · 파토(Supertonic F2)',
+    desc: '학습 코드를 직접 짜지 않더라도, 어느 칸이 무슨 일을 하는지 알면 AI에게 정확하게 시킬 수 있습니다. 데이터 → 모델 → 손실 → 최적화 → 평가 → 기록의 여섯 칸을 한 장의 지도로 정리하고, 20줄짜리 최소 예제와 흔한 버그, 지시 체크리스트까지 다룹니다.',
+    goals: [
+      '학습 루프 한 바퀴에서 텐서가 어떤 모양(shape)으로 흐르는지 말로 설명할 수 있다',
+      'zero_grad → forward → backward → step 네 박자가 각각 왜 필요한지 안다',
+      '재현성의 네 가지 장치(설정 파일·시드·로깅·체크포인트)를 지시에 넣을 수 있다',
+      'AI에게 학습 코드를 맡길 때 빠뜨리면 안 되는 항목을 체크리스트로 쓴다'
+    ],
+    extra: `<b>이 유형(기술 스택)의 제작 방식</b>
+      <ol style="margin:6px 0;padding-left:20px">
+        <li>공식 문서·공식 튜토리얼을 먼저 확인하고 버전을 적는다 (이 편: PyTorch 2.x 튜토리얼)</li>
+        <li>강의에 넣을 최소 동작 예제를 서버에서 실제로 실행해 돌아가는지 확인한다 (실행 로그를 출처에 남김)</li>
+        <li>스택을 '개념 지도' 한 장으로 정리한 뒤, 칸마다 무엇을·왜를 설명한다. 코드는 20줄 이하만 보여 준다</li>
+        <li>마지막은 늘 "AI에게 이렇게 지시하라" 체크리스트로 끝낸다</li>
+      </ol>`,
+    tags: ['PyTorch', '학습루프', '재현성', 'Hydra', '체크포인트', 'AI에게지시하기']
+  },
+  speakers: {
+    peri: {name: '페리', role: '강의자', color: '#6ea8ff', face: '페', pitch: 0.9, voiceIdx: 0},
+    pato: {name: '파토', role: '감초', color: '#ffb547', face: '파', pitch: 1.25, voiceIdx: 1}
+  },
+  device: '갤럭시 S25',
+  otherDevice: '3편 4:10',
+  series: [
+    {title: '개발 환경: uv·conda·CUDA 버전 맞추기', short: '개발 환경 uv · conda', dur: '13:20', progress: 1},
+    {title: 'PyTorch 학습 코드의 뼈대와 실험 관리', short: 'PyTorch 학습 루프 뼈대', dur: '15:40', progress: .35, cur: true},
+    {title: '분산 학습 기초: DDP와 혼합 정밀도', short: '분산 학습 DDP · AMP', dur: '14:10'},
+    {title: '실험 추적: W&B·TensorBoard로 비교하기', short: '실험 추적 W&B', dur: '12:30'},
+    {title: '데이터 파이프라인: 큰 데이터셋 빨리 읽기', short: '데이터 파이프라인', dur: '13:50'},
+    {title: '배포 기초: 학습한 모델을 서비스로', short: '배포 기초 ONNX · API', dur: '11:40'}
+  ],
+  scenes: [
+    /* ---------- 0. 지도 ---------- */
+    {id: 's01', title: '왜 이 스택을 알아야 하나', sub: '학습 코드의 여섯 칸 지도',
+     src: 'PyTorch Tutorials · Learn the Basics',
+     html: `
+      <div class="st-h"><div class="kick">STACK MAP</div><h2>학습 코드는 여섯 칸으로 되어 있다</h2><p>칸 이름과 역할만 알면 AI에게 어디를 고치라고 정확히 말할 수 있다</p></div>
+      ${[['📦','데이터','Dataset · Loader'],['🧠','모델','nn.Module'],['🎯','손실','Loss'],['⚙️','최적화','Optimizer'],['📏','평가','Metric'],['🗂️','기록','Log · Ckpt']].map((n,i)=>`
+        <div class="node" data-in="${i+1}" data-hl="${i+1}" style="left:${48+i*204}px;top:250px"><i>${n[0]}</i><b>${n[1]}</b><span>${n[2]}</span></div>
+        ${i<5?`<div class="arrow" data-in="${i+2}" style="left:${48+i*204+176}px;top:290px">→</div>`:''}`).join('')}
+      <svg data-in="6" style="position:absolute;left:0;top:0" width="1280" height="720"><path class="draw" data-in="6" pathLength="1" d="M 750 400 C 750 470, 350 470, 350 400" fill="none" stroke="${O}" stroke-width="3" stroke-dasharray="1"/><text x="550" y="490" fill="${O}" font-size="20" font-weight="700" text-anchor="middle">에폭(epoch)마다 반복</text></svg>
+      <div class="cardx" data-in="7" style="left:180px;right:180px;top:540px;text-align:center"><p style="font-size:24px"><b>교수의 역할:</b> 각 칸에서 <b>무엇을 · 왜</b> 할지 정한다 → <b>어떻게</b>는 AI가 쓴다</p></div>
+      <div class="srcnote">PyTorch Tutorials, “Learn the Basics” (pytorch.org/tutorials)</div>`,
+     lines: [
+      ['peri', '오늘은 PyTorch 학습 코드가 어떤 뼈대로 되어 있는지 봅니다. 목표는 코드를 직접 짜는 게 아니라, AI에게 정확하게 시키는 거예요.'],
+      ['pato', '저는 솔직히 AI가 짜준 코드가 돌아가면 그냥 박수 치고 넘어가거든요.'],
+      ['peri', '그래서 오늘이 필요합니다. 학습 코드는 딱 여섯 칸이에요. 첫째 칸은 데이터, 즉 Dataset과 DataLoader입니다.', 1],
+      ['peri', '둘째 칸은 모델, nn.Module이고요,', 2],
+      ['peri', '셋째는 손실 함수, 모델이 얼마나 틀렸는지를 숫자 하나로 바꾸는 칸입니다.', 3],
+      ['peri', '넷째는 최적화, Optimizer죠. 그 숫자를 줄이는 방향으로 가중치를 조금 옮깁니다.', 4],
+      ['peri', '다섯째는 평가, 여섯째는 기록입니다. 기록에는 로그와 체크포인트가 들어가요.', 5],
+      ['pato', '여섯 칸이면 생각보다 적네요. 냉장고 칸보다 적어요.'],
+      ['peri', '그리고 데이터부터 최적화까지가 에폭, epoch마다 계속 돌아갑니다. 이게 학습 루프예요.', 6],
+      ['peri', '앞으로 AI에게 지시할 때는 이 여섯 칸 중 어디를, 무엇을, 왜 바꾸는지만 말하면 됩니다. 어떻게 짜는지는 AI의 일이에요.', 7]
+     ]},
+
+    /* ---------- 1. 학습 루프 한 장 ---------- */
+    {id: 's02', title: '학습 루프 한 장', sub: '텐서 shape이 흐르는 길',
+     src: 'PyTorch Tutorials · Optimizing Model Parameters',
+     html: `
+      <div class="st-h"><div class="kick">ONE PICTURE</div><h2>한 번의 반복(iteration)에서 일어나는 일</h2></div>
+      <svg style="position:absolute;left:0;top:0" width="1280" height="720" font-size="20">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="${O}"/></marker></defs>
+        <g data-in="1"><rect x="50" y="200" width="200" height="100" rx="16" fill="#161b22" stroke="#30363d" stroke-width="2"/><text x="150" y="245" fill="#e6edf3" font-size="24" font-weight="800" text-anchor="middle">DataLoader</text><text x="150" y="275" fill="#9da7b3" text-anchor="middle">배치 하나 꺼냄</text></g>
+        <g data-in="2"><path class="draw" data-in="2" pathLength="1" d="M250 250 H 440" stroke="${O}" stroke-width="3" marker-end="url(#ah)"/><text x="345" y="235" fill="${O}" font-size="19" font-weight="700" text-anchor="middle" font-family="monospace">x [64,1,28,28]</text></g>
+        <g data-in="2"><rect x="450" y="200" width="200" height="100" rx="16" fill="#161b22" stroke="#30363d" stroke-width="2"/><text x="550" y="245" fill="#e6edf3" font-size="24" font-weight="800" text-anchor="middle">Model</text><text x="550" y="275" fill="#9da7b3" text-anchor="middle">forward</text></g>
+        <g data-in="3"><path class="draw" data-in="3" pathLength="1" d="M650 250 H 840" stroke="${O}" stroke-width="3" marker-end="url(#ah)"/><text x="745" y="235" fill="${O}" font-size="19" font-weight="700" text-anchor="middle" font-family="monospace">logits [64,10]</text></g>
+        <g data-in="3"><rect x="850" y="200" width="200" height="100" rx="16" fill="#161b22" stroke="#30363d" stroke-width="2"/><text x="950" y="245" fill="#e6edf3" font-size="24" font-weight="800" text-anchor="middle">Loss</text><text x="950" y="275" fill="#9da7b3" text-anchor="middle">CrossEntropy</text></g>
+        <g data-in="3"><path class="draw" data-in="3" pathLength="1" d="M150 300 C 150 430, 950 430, 950 302" fill="none" stroke="#6e7681" stroke-width="2.5" marker-end="url(#ah)"/><text x="300" y="440" fill="#9da7b3" font-size="18" text-anchor="middle" font-family="monospace">정답 y [64]</text></g>
+        <g data-in="4"><path class="draw" data-in="4" pathLength="1" d="M1050 250 H 1150 V 520 H 1050" fill="none" stroke="${O}" stroke-width="3" marker-end="url(#ah)"/><text x="1138" y="420" fill="${O}" font-size="19" font-weight="700" font-family="monospace" text-anchor="end">loss: 숫자 1개</text></g>
+        <g data-in="4"><rect x="850" y="470" width="200" height="100" rx="16" fill="#161b22" stroke="${O}" stroke-width="2"/><text x="950" y="515" fill="#e6edf3" font-size="24" font-weight="800" text-anchor="middle">backward</text><text x="950" y="545" fill="#9da7b3" text-anchor="middle">기울기 계산</text></g>
+        <g data-in="5"><path class="draw" data-in="5" pathLength="1" d="M850 520 H 660" stroke="${O}" stroke-width="3" marker-end="url(#ah)"/><text x="755" y="505" fill="${O}" font-size="19" font-weight="700" text-anchor="middle" font-family="monospace">.grad</text></g>
+        <g data-in="5"><rect x="450" y="470" width="200" height="100" rx="16" fill="#161b22" stroke="#30363d" stroke-width="2"/><text x="550" y="515" fill="#e6edf3" font-size="24" font-weight="800" text-anchor="middle">Optimizer</text><text x="550" y="545" fill="#9da7b3" text-anchor="middle">step: 가중치 수정</text></g>
+        <g data-in="6"><path class="draw" data-in="6" pathLength="1" d="M550 470 V 310" stroke="#3ecf8e" stroke-width="3" marker-end="url(#ah)"/><text x="565" y="372" fill="#3ecf8e" font-size="19" font-weight="700">새 가중치로 다음 배치</text></g>
+      </svg>
+      <div class="cardx" data-in="7" style="left:640px;top:104px;right:50px;padding:10px 18px"><p style="font-size:19px"><b>지시할 때:</b> "입력·출력 shape을 주석으로 적어줘"</p></div>
+      <div class="srcnote">PyTorch Tutorials, “Optimizing Model Parameters”</div>`,
+     lines: [
+      ['peri', '이제 루프 한 바퀴를 따라가 보죠. 예로 손글씨 숫자 데이터, MNIST를 씁니다.'],
+      ['peri', '먼저 DataLoader가 배치 하나를 꺼냅니다.', 1],
+      ['peri', '배치에는 그림 64장이 들어 있어요. 모양으로 말하면 64, 1, 28, 28. 그림 64장, 흑백 채널 하나, 가로세로 28픽셀이라는 뜻입니다. 이게 모델에 들어가요.', 2],
+      ['pato', '숫자 네 개를 외워야 하나요? 저는 전화번호도 못 외우는데.'],
+      ['peri', '순서만 기억하세요. 배치, 채널, 높이, 너비. 모델을 지나면 64, 10이 됩니다. 그림마다 숫자 0부터 9까지 열 개의 점수예요. 이 점수와 정답을 손실 함수가 비교합니다.', 3],
+      ['peri', '손실 함수는 결과를 숫자 딱 하나로 줄입니다. 그 숫자에서 backward를 부르면 모든 가중치의 기울기, gradient가 계산돼요.', 4],
+      ['peri', '옵티마이저가 그 기울기를 보고 가중치를 조금 옮깁니다.', 5],
+      ['peri', '그리고 바뀐 가중치로 다음 배치를 받습니다. 이게 한 바퀴예요.', 6],
+      ['pato', '결국 꺼내고, 맞혀 보고, 채점하고, 고치고. 시험공부랑 똑같네요.'],
+      ['peri', '맞아요. 그리고 버그의 절반은 모양이 안 맞아서 생겨요. 그래서 AI에게 입력과 출력 모양을 주석으로 적으라고 시키면 검토가 훨씬 쉬워집니다.', 7]
+     ]},
+
+    /* ---------- 2. Dataset / DataLoader ---------- */
+    {id: 's03', title: 'Dataset과 DataLoader', sub: '배치 · 셔플 · num_workers',
+     src: 'PyTorch Tutorials · Datasets & DataLoaders',
+     html: `
+      <div class="st-h"><div class="kick">STEP 1 · DATA</div><h2>Dataset은 "한 개", DataLoader는 "한 묶음"</h2></div>
+      <div class="cardx" data-in="1" style="left:60px;top:160px;width:360px"><span class="tag-o">Dataset</span><h4>i번째 샘플 하나</h4><p><code>__len__</code>: 전체 개수<br><code>__getitem__(i)</code>: (x, y) 한 쌍</p></div>
+      <div class="cardx" data-in="2" style="left:60px;top:370px;width:360px"><span class="tag-o">DataLoader</span><h4>묶고, 섞고, 나눠 읽기</h4><p><b>batch_size</b>: 한 번에 몇 개<br><b>shuffle</b>: 에폭마다 순서 섞기<br><b>num_workers</b>: 읽는 일꾼 수</p></div>
+      ${Array.from({length:12},(_,i)=>`<div class="tile" data-in="1" id="tl${i}" style="left:${470+i*62}px;top:190px;background:hsl(${30+i*24} 80% 66%)">${i}</div>`).join('')}
+      <div class="bucket" data-in="2" style="left:466px;top:330px;width:246px;height:72px"><span>배치 1</span></div>
+      <div class="bucket" data-in="2" style="left:732px;top:330px;width:246px;height:72px"><span>배치 2</span></div>
+      <div class="bucket" data-in="2" style="left:998px;top:330px;width:246px;height:72px"><span>배치 3</span></div>
+      <div class="cardx" data-in="4" style="left:470px;top:418px;width:770px"><span class="tag-o tag-r">흔한 실수</span>
+        <ul><li><b>검증·테스트 로더에 shuffle=True</b> — 해롭진 않지만 결과 비교가 헷갈림. 학습만 섞는다</li>
+        <li><b>num_workers=0</b> — GPU가 데이터 기다리며 논다. 보통 CPU 코어 수 근처로</li>
+        <li><b>마지막 배치 크기</b>가 작아 BatchNorm이 흔들리면 <code>drop_last=True</code></li></ul></div>
+      <div class="srcnote">PyTorch Tutorials, “Datasets &amp; DataLoaders”; torch.utils.data 문서</div>`,
+     init(el){ el._pos = i => [470+i*62, 190]; },
+     onStep(step, el){
+       // 2단계: 4개씩 묶음, 3단계: 섞어서 묶음
+       const order = step >= 3 ? [7,2,10,4, 0,11,5,8, 3,9,1,6] : [0,1,2,3,4,5,6,7,8,9,10,11];
+       order.forEach((id, k)=>{
+         const t = el.querySelector('#tl'+id);
+         if(step >= 2){ const b = Math.floor(k/4), j = k%4; t.style.left = (478 + b*266 + j*58)+'px'; t.style.top = '340px'; }
+         else { t.style.left = (470+id*62)+'px'; t.style.top = '190px'; }
+       });
+     },
+     lines: [
+      ['peri', '첫째 칸, 데이터입니다. 여기엔 두 가지가 있어요. Dataset과 DataLoader.'],
+      ['peri', 'Dataset은 "i번째 샘플 하나를 주세요"에 답하는 물건입니다. 전체 개수와, i번째 입력과 정답 한 쌍을 돌려주는 기능 두 가지만 있으면 돼요.', 1],
+      ['peri', 'DataLoader는 그 샘플들을 묶어서 배치로 만듭니다. 배치 크기가 4면 네 개씩 묶이죠.', 2],
+      ['pato', '김밥 썰듯이 네 개씩 똑똑 끊는 거네요.'],
+      ['peri', '그리고 shuffle을 켜면 에폭마다 순서를 섞어서 묶습니다. 모델이 순서를 외워 버리지 않게 하려는 거예요.', 3],
+      ['pato', '저 대학 때 문제집 순서대로 답을 외웠다가, 시험에서 순서 바뀌니까 망한 적 있어요.'],
+      ['peri', '바로 그겁니다. 이제 흔한 실수 세 가지. 첫째, 학습 데이터만 섞으면 됩니다. 검증과 테스트까지 섞으면 비교만 헷갈려요.', 4],
+      ['peri', '둘째, 데이터를 읽는 일꾼 수, num_workers가 0이면 GPU가 데이터를 기다리며 놉니다. 학습이 이상하게 느리면 제일 먼저 볼 곳이에요.'],
+      ['peri', '셋째, 마지막 배치가 작게 남으면 배치 정규화가 흔들릴 수 있어요. 그럴 때는 마지막 자투리 배치를 버리게 합니다.']
+     ]},
+
+    /* ---------- 3. forward/backward/step ---------- */
+    {id: 's04', title: '모델 · 손실 · 옵티마이저', sub: 'zero_grad는 왜 필요한가',
+     src: 'PyTorch Tutorials · Autograd, Optimization',
+     html: `
+      <div class="st-h"><div class="kick">STEP 2 · LEARN</div><h2>네 박자: 지우고, 계산하고, 미분하고, 고친다</h2></div>
+      ${[['① 지우기','opt.zero_grad()'],['② 예측·채점','loss = f(model(x), y)'],['③ 미분','loss.backward()'],['④ 수정','opt.step()']].map((b,i)=>`
+        <div class="beat" data-in="${i+1}" data-hl="${i+1}" style="left:${50+i*300}px;top:170px"><b>${b[0]}</b><code>${b[1]}</code></div>
+        ${i<3?`<div class="arrow" data-in="${i+2}" style="left:${50+i*300+240}px;top:192px">→</div>`:''}`).join('')}
+      <div class="cardx" data-in="5" style="left:60px;top:310px;width:540px;height:290px"><span class="tag-o tag-g">zero_grad 있음</span><h4>배치마다 기울기 새로</h4>
+        <div style="position:absolute;left:40px;right:40px;bottom:30px;height:180px;border-bottom:2px solid #30363d">
+          ${[60,70,55,65].map((h,i)=>`<div class="gbar" style="left:${i*110+20}px;height:${h}px;background:#3ecf8e"></div>`).join('')}</div></div>
+      <div class="cardx" data-in="6" style="left:640px;top:310px;width:580px;height:290px"><span class="tag-o tag-r">zero_grad 빠짐</span><h4>기울기가 계속 쌓임 → 발산</h4>
+        <div style="position:absolute;left:40px;right:40px;bottom:30px;height:180px;border-bottom:2px solid #30363d">
+          ${[60,130,185,250].map((h,i)=>`<div class="gbar" style="left:${i*120+20}px;height:${Math.min(h,180)}px;background:${h>180?'#f2555a':'#ff8a8e'}"></div>`).join('')}</div></div>
+      <div class="srcnote">PyTorch Tutorials, “Automatic Differentiation with torch.autograd”, “Optimizing Model Parameters”</div>`,
+     lines: [
+      ['peri', '둘째부터 넷째 칸, 모델과 손실과 옵티마이저는 배치마다 네 박자로 움직입니다.'],
+      ['peri', '첫 박자는 지우기. 지난번에 계산한 기울기를 0으로 지웁니다.', 1],
+      ['peri', '둘째 박자는 예측과 채점. 모델에 넣어 예측하고, 손실 함수로 점수를 매겨요.', 2],
+      ['peri', '셋째 박자는 미분. backward를 부르면 PyTorch가 자동으로 모든 가중치의 기울기를 구합니다. 이걸 autograd라고 해요.', 3],
+      ['peri', '넷째 박자는 수정. 옵티마이저가 기울기 방향으로 가중치를 조금 옮깁니다.', 4],
+      ['pato', '그런데 첫 박자, 지우기는 왜 해요? 어차피 새로 계산하는데.'],
+      ['peri', '좋은 질문이에요. PyTorch는 기울기를 덮어쓰지 않고 더합니다. 지우면 배치마다 기울기가 새로 시작하고요,', 5],
+      ['peri', '안 지우면 배치를 지날수록 기울기가 계속 쌓여서 한 걸음이 점점 커집니다. 결국 손실이 튀어 오르죠.', 6],
+      ['pato', '설거지 안 하고 그릇 위에 계속 밥 담는 거네요.'],
+      ['peri', '정확합니다. 일부러 안 지우는 경우도 있어요. GPU 메모리가 모자라서 작은 배치 여러 개의 기울기를 모아 한 번에 고칠 때죠. 이걸 기울기 누적, gradient accumulation이라고 합니다.']
+     ]},
+
+    /* ---------- 4. 최소 코드 ---------- */
+    {id: 's05', title: '최소 코드 예제', sub: '20줄로 보는 전체 뼈대',
+     src: 'PyTorch Tutorials · Quickstart (서버에서 실행 확인)',
+     html: `
+      <div class="st-h" style="top:28px"><div class="kick">MINIMAL CODE</div><h2 style="font-size:32px">20줄에 여섯 칸이 다 들어 있다</h2></div>
+      <div class="code st focus" style="position:absolute;left:44px;top:104px;width:800px;line-height:1.3">${[
+        ['<span class="k">import</span> torch, torch.nn <span class="k">as</span> nn', ''],
+        ['<span class="k">from</span> torch.utils.data <span class="k">import</span> DataLoader', ''],
+        ['<span class="k">from</span> torchvision <span class="k">import</span> datasets, transforms', ''],
+        ['data = datasets.<span class="f">MNIST</span>(<span class="s">"data"</span>, train=<span class="n">True</span>, download=<span class="n">True</span>,', '1'],
+        ['                      transform=transforms.<span class="f">ToTensor</span>())', '1'],
+        ['loader = <span class="f">DataLoader</span>(data, batch_size=<span class="n">64</span>, shuffle=<span class="n">True</span>,', '1'],
+        ['                    num_workers=<span class="n">4</span>)', '1'],
+        ['model = nn.<span class="f">Sequential</span>(nn.<span class="f">Flatten</span>(), nn.<span class="f">Linear</span>(<span class="n">784</span>, <span class="n">128</span>),', '2'],
+        ['                      nn.<span class="f">ReLU</span>(), nn.<span class="f">Linear</span>(<span class="n">128</span>, <span class="n">10</span>)).<span class="f">cuda</span>()', '2'],
+        ['opt = torch.optim.<span class="f">Adam</span>(model.<span class="f">parameters</span>(), lr=<span class="n">1e-3</span>)', '2'],
+        ['loss_fn = nn.<span class="f">CrossEntropyLoss</span>()', '2'],
+        ['<span class="k">for</span> epoch <span class="k">in</span> <span class="f">range</span>(<span class="n">3</span>):', '3'],
+        ['    model.<span class="f">train</span>()', '3'],
+        ['    <span class="k">for</span> x, y <span class="k">in</span> loader:', '3'],
+        ['        x, y = x.<span class="f">cuda</span>(), y.<span class="f">cuda</span>()', '3'],
+        ['        opt.<span class="f">zero_grad</span>()', '3,4'],
+        ['        loss = loss_fn(model(x), y)', '3,5'],
+        ['        loss.<span class="f">backward</span>()', '3,6'],
+        ['        opt.<span class="f">step</span>()', '3,7'],
+        ['    torch.<span class="f">save</span>(model.<span class="f">state_dict</span>(), <span class="s">f"ckpt_{epoch}.pt"</span>)', '8']
+      ].map((l,i)=>`<span class="ln" ${l[1]?`data-hl="${l[1]}"`:''}><span class="no">${i+1}</span>${l[0]||' '}</span>`).join('')}</div>
+      <div class="cardx" data-in="1" data-out="2" style="left:860px;top:140px;width:370px"><span class="tag-o">데이터 · 4–7줄</span><p>MNIST를 받아 텐서로 바꾸고, 64개씩 섞어 묶는다</p></div>
+      <div class="cardx" data-in="2" data-out="3" style="left:860px;top:140px;width:370px"><span class="tag-o">모델 · 손실 · 최적화 · 8–11줄</span><p>펼치기 → 784→128 → ReLU → 128→10. 손실은 교차 엔트로피, 최적화는 Adam</p></div>
+      <div class="cardx" data-in="3" data-out="4" style="left:860px;top:140px;width:370px"><span class="tag-o">루프 · 12–15줄</span><p>에폭 3번. 학습 모드로 켜고, 배치마다 GPU로 옮긴다</p></div>
+      <div class="cardx" data-in="4" data-out="8" style="left:860px;top:140px;width:370px"><span class="tag-o">네 박자 · 16–19줄</span><p>한 줄에 한 동작: <b data-hl="4">지우기</b> → <b data-hl="5">예측·채점</b> → <b data-hl="6">미분</b> → <b data-hl="7">수정</b></p></div>
+      <div class="cardx" data-in="8" style="left:860px;top:140px;width:370px"><span class="tag-o">기록 · 20줄</span><p>에폭마다 가중치를 파일로 저장 = 체크포인트</p></div>
+      <div class="cardx" data-in="9" style="left:860px;top:400px;width:370px"><span class="tag-o tag-r">빠진 것</span><p>평가 칸이 없다. 시드·설정 파일·로그도 없다 → 다음 장면</p></div>
+      <div class="srcnote">PyTorch “Quickstart” 기반 축약 · 2026-11-28 서버에서 실행 확인(시안 표기)</div>`,
+     lines: [
+      ['peri', '이제 진짜 코드를 한번 보죠. 20줄인데, 줄을 하나하나 읽지는 않을게요. 덩어리마다 무슨 일을 하는지만 봅니다.'],
+      ['peri', '넷째 줄부터 일곱째 줄이 데이터 칸입니다. 손글씨 숫자 데이터를 내려받아 텐서로 바꾸고, 64장씩 섞어서 묶어요.', 1],
+      ['peri', '여덟째 줄부터 열한째 줄은 모델, 손실, 최적화 칸이에요. 그림을 한 줄로 펼친 뒤 784개에서 128개로, 다시 열 개로 줄입니다. 손실은 교차 엔트로피, 최적화는 Adam이에요.', 2],
+      ['pato', '784는 어디서 나온 숫자예요?'],
+      ['peri', '28 곱하기 28입니다. 그림을 한 줄로 펴면 픽셀이 784개죠. 이런 숫자가 맞는지가 아까 말한 모양 검사예요.'],
+      ['peri', '열두째 줄부터는 학습 루프. 에폭을 세 번 돌고, 배치마다 데이터를 GPU로 옮깁니다.', 3],
+      ['peri', '그리고 열여섯째 줄부터 네 줄이 네 박자입니다. 한 줄에 한 동작씩이에요. 먼저 지난 기울기를 지웁니다.', 4],
+      ['peri', '다음 줄은 예측하고 채점하기. 모델에 넣고 손실을 계산합니다.', 5],
+      ['peri', '그다음은 미분. 손실에서 거꾸로 모든 가중치의 기울기를 구합니다.', 6],
+      ['peri', '마지막은 수정. 옵티마이저가 가중치를 기울기 방향으로 조금 옮깁니다.', 7],
+      ['peri', '맨 끝 줄은 기록 칸. 에폭마다 가중치를 파일로 저장합니다. 이게 체크포인트예요.', 8],
+      ['pato', '오, 이 정도면 저도 읽겠는데요? 근데 뭔가 허전한데요.'],
+      ['peri', '잘 보셨어요. 평가 칸이 아예 없고, 시드도, 설정 파일도, 로그도 없습니다. 돌아는 가지만 연구 코드로는 부족해요. 다음 장면에서 채웁니다.', 9]
+     ]},
+
+    /* ---------- 5. 실험 관리 ---------- */
+    {id: 's06', title: '실험 관리와 재현성', sub: '설정 · 시드 · 로깅 · 체크포인트',
+     src: 'PyTorch Reproducibility 노트 · Hydra 문서',
+     html: `
+      <div class="st-h"><div class="kick">STEP 3 · RECORD</div><h2>"그때 그 결과"를 다시 만들 수 있어야 연구다</h2></div>
+      <div class="cardx" data-in="1" data-hl="1" style="left:60px;top:150px;width:560px;height:205px"><span class="tag-o">① 설정 파일 · Hydra / YAML</span>
+        <div class="code" style="font-size:18px;padding:10px 14px;margin-top:4px">lr: 1e-3
+batch_size: 64
+model: {hidden: 128}
+seed: 42</div></div>
+      <div class="cardx" data-in="2" data-hl="2" style="left:660px;top:150px;width:560px;height:205px"><span class="tag-o">② 시드 고정</span><p>파이썬·NumPy·PyTorch 난수 모두 고정.<br>GPU 연산 일부는 그래도 조금씩 다름<br>→ <b>"거의 같은" 결과</b>가 목표</p></div>
+      <div class="cardx" data-in="3" data-hl="3" style="left:60px;top:375px;width:560px;height:170px"><span class="tag-o">③ 로깅 · TensorBoard / W&amp;B</span><p>손실·정확도·학습률을 단계마다 기록.<br><b>설정 파일과 git 커밋</b>도 함께 저장</p></div>
+      <div class="cardx" data-in="4" data-hl="4" style="left:660px;top:375px;width:560px;height:170px"><span class="tag-o">④ 체크포인트</span><p>모델 + <b>옵티마이저 상태</b> + 에폭 번호.<br>"마지막"과 "검증 점수 최고" 두 개 남기기</p></div>
+      <div class="cardx" data-in="5" style="left:240px;right:240px;top:565px;padding:10px 20px;text-align:center"><p style="font-size:22px"><b>같은 커밋 + 같은 설정 + 같은 시드 → 같은 실험</b></p></div>
+      <div class="srcnote">PyTorch docs “Reproducibility”; Hydra docs (hydra.cc); “Saving and Loading Models”</div>`,
+     lines: [
+      ['peri', '연구 코드에서 제일 중요한 건 석 달 뒤에 그때 그 결과를 다시 만들 수 있느냐예요. 이걸 재현성, reproducibility라고 하죠. 장치가 네 개 있습니다.'],
+      ['peri', '첫째, 설정 파일. 학습률, 배치 크기, 모델 크기 같은 값을 코드 안에 박지 말고 YAML 파일로 뺍니다. Hydra 같은 도구를 쓰면 명령줄에서 값만 바꿔 실험할 수 있어요.', 1],
+      ['pato', '코드 안에 숫자 박아 놓고, 어느 날 바꾼 걸 까먹는 거. 그거 완전 제 얘기예요.'],
+      ['peri', '둘째, 시드 고정. 파이썬, NumPy, PyTorch의 난수를 모두 고정합니다. 다만 GPU 연산 중 일부는 그래도 조금씩 달라서, 목표는 완전히 같은 결과가 아니라 거의 같은 결과예요.', 2],
+      ['peri', '셋째, 로깅. 손실과 정확도를 TensorBoard나 Weights and Biases에 남기고, 그 실험의 설정 파일과 git 커밋 번호도 같이 저장합니다.', 3],
+      ['peri', '넷째, 체크포인트. 모델 가중치만 저장하면 안 되고, 옵티마이저 상태와 에폭 번호까지 넣어야 끊긴 학습을 이어서 할 수 있어요. 마지막 것과 검증 점수가 제일 좋은 것, 두 개를 남기게 합니다.', 4],
+      ['pato', '옵티마이저도 저장해요? 그냥 모델만 있으면 되는 줄 알았어요.'],
+      ['peri', 'Adam은 지나온 기울기의 평균을 기억하고 있어서, 그걸 버리면 다시 시작할 때 학습이 출렁입니다. 정리하면 같은 커밋, 같은 설정, 같은 시드. 이 세 개가 같으면 같은 실험이에요.', 5]
+     ]},
+
+    /* ---------- 6. 흔한 버그 ---------- */
+    {id: 's07', title: '흔한 버그 지도', sub: 'train/eval · device · 데이터 누수',
+     src: 'PyTorch 문서 · nn.Module.eval, torch.no_grad',
+     html: `
+      <div class="st-h"><div class="kick">BUG MAP</div><h2>에러가 안 나는 버그가 제일 무섭다</h2><p>증상 → 원인 → 확인할 곳</p></div>
+      <div class="cardx" data-in="1" data-hl="1" style="left:50px;top:200px;width:380px;height:420px"><span class="tag-o tag-r">① 모드 전환</span><h4>검증 점수가 들쭉날쭉</h4>
+        <p><b>원인:</b> 평가 때 <code>model.eval()</code>을 안 함 → Dropout·BatchNorm이 학습 모드로 동작</p>
+        <p style="margin-top:10px"><b>확인:</b> 평가 앞에 eval(), 학습 앞에 train(). 평가는 <code>torch.no_grad()</code> 안에서</p></div>
+      <div class="cardx" data-in="2" data-hl="2" style="left:450px;top:200px;width:380px;height:420px"><span class="tag-o tag-r">② device 불일치</span><h4>바로 에러로 멈춤</h4>
+        <p><b>증상:</b> “Expected all tensors to be on the same device”</p>
+        <p style="margin-top:10px"><b>원인:</b> 모델은 GPU, 데이터나 새로 만든 텐서는 CPU</p>
+        <p style="margin-top:10px"><b>확인:</b> device를 한 곳에서 정하고 모두 그걸 쓰게</p></div>
+      <div class="cardx" data-in="3" data-hl="3" style="left:850px;top:200px;width:380px;height:420px"><span class="tag-o tag-r">③ 데이터 누수</span><h4>테스트 점수가 너무 좋음</h4>
+        <p><b>원인:</b> 정규화 평균을 테스트까지 포함해 계산, 같은 장면·같은 사람이 학습과 테스트에 섞임</p>
+        <p style="margin-top:10px"><b>확인:</b> 분할을 먼저, 통계는 학습셋에서만. 분할 기준(장면·피험자)을 지시에 적기</p></div>
+      <div class="srcnote">PyTorch docs: nn.Module.eval(), torch.no_grad(), torch.device</div>`,
+     lines: [
+      ['peri', '이번엔 흔한 버그 세 가지입니다. 무서운 건 에러가 나는 버그가 아니라, 조용히 틀린 숫자를 내는 버그예요.'],
+      ['peri', '첫째, 모드 전환. 모델에는 학습 모드와 평가 모드가 있어요. Dropout과 배치 정규화가 두 모드에서 다르게 움직입니다. 평가할 때 평가 모드로 안 바꾸면, 검증 점수가 들쭉날쭉해져요.', 1],
+      ['pato', '시험 볼 때도 연습 모드로 푸는 셈이네요. 커닝 페이퍼가 랜덤으로 사라지는.'],
+      ['peri', '하하, 비슷해요. 그리고 평가할 때는 기울기 계산도 꺼야 메모리를 아낍니다.'],
+      ['peri', '둘째, device 불일치. 모델은 GPU에 있는데 데이터나 새로 만든 텐서가 CPU에 있으면 바로 에러가 납니다. 이건 그나마 착한 버그예요. 바로 알려 주니까요.', 2],
+      ['peri', '셋째가 제일 위험합니다. 데이터 누수, data leakage. 테스트 점수가 너무 좋으면 의심해야 해요.', 3],
+      ['peri', '예를 들어 정규화 평균을 테스트 데이터까지 포함해서 계산했거나, 같은 장면을 찍은 사진이 학습과 테스트 양쪽에 들어간 경우죠. 위성 영상이면 같은 지역 타일이 양쪽에 섞이는 경우예요.'],
+      ['pato', '그건 AI도 알아서 못 잡겠네요. 데이터 사정을 모르니까.'],
+      ['peri', '그래서 이건 교수님이 지시에 직접 써야 하는 부분입니다. 무엇을 기준으로 나눌지, 장면인지 지역인지 피험자인지요.']
+     ]},
+
+    /* ---------- 7. 지시 체크리스트 ---------- */
+    {id: 's08', title: 'AI에게 이렇게 지시하라', sub: '나쁜 지시 vs 좋은 지시',
+     src: '이 강의의 정리 (Peripato 지시 체크리스트)',
+     html: `
+      <div class="st-h"><div class="kick">PROMPT CHECKLIST</div><h2>같은 일, 다른 지시</h2></div>
+      <div class="cardx" data-in="1" style="left:50px;top:150px;width:420px;height:500px;border-color:#5a2a2c"><span class="tag-o tag-r">나쁜 지시</span>
+        <p style="font-size:26px;color:#e6edf3;margin-top:16px">“MNIST 분류하는<br>PyTorch 코드 짜줘”</p>
+        <p style="margin-top:24px">→ 돌아는 간다<br>→ 평가·시드·설정·기록 없음<br>→ 3개월 뒤 재현 불가</p></div>
+      <div class="cardx" data-in="2" style="left:500px;top:150px;width:730px;height:500px;border-color:#1f5b40"><span class="tag-o tag-g">좋은 지시 = 여섯 칸 + 재현성 + 검증</span>
+        <ul style="margin-top:6px">
+          <li data-in="2"><b>데이터</b>: 경로, 분할 기준(장면·지역), 학습셋만 셔플</li>
+          <li data-in="3"><b>모델·손실</b>: 구조, 입력·출력 shape 주석</li>
+          <li data-in="3"><b>평가</b>: 지표, 에폭마다 검증, eval()·no_grad</li>
+          <li data-in="4"><b>설정</b>: 하이퍼파라미터는 YAML, 시드 고정</li>
+          <li data-in="4"><b>기록</b>: 로그 위치, 체크포인트(마지막·최고) + 옵티마이저</li>
+          <li data-in="5"><b>검증 방법</b>: 배치 하나를 과적합시켜 손실이 0 근처로 가는지 먼저 확인</li>
+          <li data-in="5"><b>보고</b>: 실행한 명령, 시간, 최종 지표</li>
+        </ul></div>
+      <div class="srcnote">이 강의의 정리 · Peripato 지시 체크리스트 v0</div>`,
+     lines: [
+      ['peri', '이제 오늘 배운 걸 지시로 바꿔 보죠. 나쁜 지시부터. MNIST 분류하는 PyTorch 코드 짜줘.', 1],
+      ['pato', '어, 그거 제가 어제 한 지시인데요.'],
+      ['peri', '그렇게 시키면 돌아가는 코드는 나와요. 하지만 평가도, 시드도, 설정 파일도, 기록도 없습니다. 좋은 지시는 여섯 칸을 하나씩 짚어요. 데이터는 어디 있고, 무엇을 기준으로 나누는지.', 2],
+      ['peri', '모델 구조와 입력 출력 모양을 주석으로 적게 하고, 평가 지표와 검증 주기를 정합니다.', 3],
+      ['peri', '하이퍼파라미터는 설정 파일로 빼고 시드를 고정하게 하고, 로그 위치와 체크포인트 규칙을 적습니다.', 4],
+      ['peri', '마지막 두 줄이 중요해요. 먼저 배치 하나만으로 과적합을 시켜서 손실이 0 근처로 떨어지는지 확인하라고 하세요. 이게 안 되면 코드 어딘가가 틀린 겁니다.', 5],
+      ['pato', '배치 하나도 못 외우면 전체는 당연히 못 배운다. 이거 명언이네요.'],
+      ['peri', '그리고 실행한 명령과 걸린 시간, 최종 지표를 보고하게 합니다. 이 목록은 나중에 Peripato 스킬로 저장해서, 매번 안 써도 되게 할 거예요.']
+     ]},
+
+    /* ---------- 8. 정리 + 퀴즈 ---------- */
+    {id: 's09', title: '정리와 퀴즈', sub: '세 문제로 확인',
+     src: '이 강의 장면 s01–s08',
+     html: `
+      <div class="st-h"><div class="kick">RECAP</div><h2>세 문제로 확인하기</h2><p>멈추고 먼저 답해 보세요</p></div>
+      <div class="quiz" data-in="1" style="top:200px"><div class="qn">1</div><div><div class="qq">MNIST 배치가 모델을 지나면 모양은 64, 1, 28, 28에서 무엇이 될까?</div><div class="qa2" data-in="2">→ 64, 10. 그림마다 0~9 열 개의 점수</div></div></div>
+      <div class="quiz" data-in="3" style="top:340px"><div class="qn">2</div><div><div class="qq">zero_grad를 빼먹으면 무슨 일이 생길까?</div><div class="qa2" data-in="4">→ 기울기가 배치마다 더해져 쌓이고, 한 걸음이 커져 발산</div></div></div>
+      <div class="quiz" data-in="5" style="top:480px"><div class="qn">3</div><div><div class="qq">테스트 점수가 너무 좋을 때 가장 먼저 의심할 것은?</div><div class="qa2" data-in="6">→ 데이터 누수: 분할 기준, 정규화 통계를 어디서 계산했는지</div></div></div>
+      <div class="srcnote">다음 편: 분산 학습 기초 — DDP와 혼합 정밀도</div>`,
+     lines: [
+      ['peri', '마지막으로 세 문제로 정리합니다. 첫 문제. 배치 64장이 모델을 지나면 모양이 어떻게 될까요?', 1],
+      ['pato', '음, 64, 10! 그림마다 숫자 열 개의 점수.'],
+      ['peri', '정답입니다.', 2],
+      ['peri', '둘째 문제. 기울기 지우기를 빼먹으면 무슨 일이 생길까요?', 3],
+      ['pato', '설거지 안 한 그릇이요. 기울기가 쌓여서 터진다.'],
+      ['peri', '맞아요. 배치마다 기울기가 더해져서 한 걸음이 점점 커지고, 결국 발산합니다.', 4],
+      ['peri', '셋째 문제. 테스트 점수가 너무 좋으면 무엇부터 의심할까요?', 5],
+      ['pato', '데이터 누수! 같은 지역 타일이 양쪽에 들어갔는지.'],
+      ['peri', '완벽합니다. 다음 편에서는 GPU 여러 장으로 학습을 나누는 분산 학습을 봅니다. 수고하셨어요.', 6]
+     ]}
+  ],
+  qa: [
+    {scene: 's04', q: 'Adam 말고 SGD를 쓰라고 지시해야 할 때는 언제야?', a: '논문 재현이 목적이면 원 논문이 쓴 옵티마이저를 그대로 쓰는 게 우선입니다. 일반적으로 Adam(AdamW)은 설정에 덜 민감해서 빨리 돌려 보기에 좋고, 이미지 분류의 일부 대형 실험에서는 SGD+모멘텀이 일반화가 더 좋다는 보고가 있습니다. 지시에는 "원 논문 설정 → 그다음 AdamW 비교"처럼 순서를 적으세요.', src: 'PyTorch torch.optim 문서; 원 논문 설정 우선 원칙', mode: '빠른 답변 (맥락 패키지)'},
+    {scene: 's06', q: '시드를 고정했는데 결과가 조금씩 달라. 버그야?', a: '버그가 아닐 수 있습니다. cuDNN의 일부 합성곱 알고리즘과 atomic 연산은 비결정적입니다. 완전히 같게 하려면 torch.use_deterministic_algorithms(True)와 cudnn.benchmark=False를 쓰는데, 느려지고 일부 연산은 지원되지 않습니다. 보통은 시드 3개로 돌려 평균±표준편차를 보고하는 쪽이 실용적입니다.', src: 'PyTorch docs “Reproducibility”', mode: '빠른 답변 (맥락 패키지)'},
+    {scene: 's07', q: '위성 영상이면 분할 기준을 어떻게 적어야 해?', a: '타일 단위로 무작위 분할하면 같은 지역의 인접 타일이 학습·테스트에 섞여 점수가 부풀 수 있습니다. 지역(또는 촬영 장면) 단위로 먼저 나누고, 정규화 통계는 학습 지역에서만 계산하라고 지시하세요. 예: "split은 region_id 기준 7:1:2, 같은 region은 한 쪽에만".', src: '장면 s07 대본; 공간 자기상관에 따른 데이터 누수 일반 원칙', mode: '깊게 파기 (생성 세션 재개)'}
+  ],
+  sources: [
+    {t: 'PyTorch Tutorials — Learn the Basics / Quickstart', d: 'pytorch.org/tutorials/beginner/basics · 장면 s01, s05'},
+    {t: 'PyTorch Tutorials — Datasets & DataLoaders', d: 'torch.utils.data.Dataset, DataLoader · 장면 s03'},
+    {t: 'PyTorch Tutorials — Automatic Differentiation, Optimizing Model Parameters', d: 'autograd, zero_grad/backward/step · 장면 s02, s04'},
+    {t: 'PyTorch Tutorials — Saving and Loading Models', d: 'state_dict, 옵티마이저 상태 저장 · 장면 s06'},
+    {t: 'PyTorch docs — Reproducibility', d: '시드 고정, 비결정적 연산 · 장면 s06, 질문 2'},
+    {t: 'Hydra docs (hydra.cc)', d: 'YAML 설정과 명령줄 덮어쓰기 · 장면 s06'},
+    {t: 'TensorBoard / Weights & Biases 문서', d: '실험 로깅 · 장면 s06'},
+    {t: '최소 예제 실행 기록 (시안 표기)', d: '실제 강의에서는 서버 실행 로그를 여기에 첨부'}
+  ],
+  notice: '<b>기술 스택 템플릿 시안.</b> 순서: 지도 → 한 장 그림 → 칸별 설명 → 20줄 이하 최소 코드(실행 확인) → 실험 관리 → 버그 지도 → 지시 체크리스트 → 퀴즈. 코드는 줄을 읽지 않고 "무엇을 하는 덩어리인지" 말로 설명해 귀로만 들어도 따라가게 했다.'
+});
+</script>
+</body>
+</html>
