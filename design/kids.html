@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칙칙이의 기차 칸 세기: 10 만들기 · Peripato 키즈</title>
+<link rel="stylesheet" href="assets/peripato.css">
+<style>
+/* ===== 아이 강의: 밝은 테마, 큰 버튼, 단순한 패널 ===== */
+body.kids{
+  --bg:#fffaf0; --bg2:#fff1d6; --bg3:#ffe6b8; --line:#f3dcae; --hover:#ffeccc;
+  --tx:#3a2e22; --tx2:#7a6650; --tx3:#a8957c;
+  --accent:#ff5a5a; --brand:#ff7a3d;
+  --radius:22px; color-scheme:light;
+}
+body.kids .topbar{height:68px;background:var(--bg);border-bottom:3px dashed var(--line)}
+body.kids .logo{font-size:22px}
+body.kids .logo .mark{background:#E85D5D}
+body.kids .search input,body.kids .search button{height:46px}
+body.kids .search{height:46px}
+body.kids .tb-right .btn.icon[aria-label="알림"]{display:none}
+body.kids .btn{height:46px;border-radius:23px;font-size:16px;padding:0 18px}
+body.kids .device{height:46px;border-radius:23px;border:2px solid var(--line);background:#fff}
+body.kids .device .av{background:linear-gradient(135deg,#FFC93C,#E85D5D)}
+body.kids .watch{grid-template-columns:minmax(0,1fr) 380px}
+body.kids .player{border-radius:28px;border:6px solid #fff;box-shadow:0 8px 0 #f3dcae}
+@media (max-width:1100px){body.kids .watch{grid-template-columns:1fr}body.kids .player{border-radius:0;border:0}}
+body.kids .ctrl{background:linear-gradient(transparent,rgba(60,40,20,.55))}
+body.kids .crow{height:58px}
+body.kids .crow button{width:54px;height:54px}
+body.kids .crow .ic{width:32px;height:32px}
+body.kids .crow #bPlay{background:#ff5a5a;}
+body.kids .crow .time{font-size:16px;font-weight:700}
+body.kids .crow .chap{font-size:16px}
+body.kids .prog .segs{height:9px}
+body.kids .prog:hover .segs{height:12px}
+body.kids .prog .seg{border-radius:5px}
+body.kids .prog .seg i{background:#FFC93C}
+body.kids .bigplay{width:120px;height:120px;margin:-60px 0 0 -60px;background:#ff5a5a;box-shadow:0 8px 0 #b94444}
+body.kids .bigplay svg{width:54px;height:54px}
+body.kids .cc{font-size:clamp(16px,2.1vw,28px);background:rgba(255,255,255,.94);color:#3a2e22;border-radius:18px;padding:10px 18px;box-shadow:0 4px 0 rgba(0,0,0,.12);bottom:82px}
+body.kids .cc .who{font-size:.6em}
+body.kids .badge-tpl{background:rgba(255,255,255,.85);color:#7a6650}
+body.kids .below h1{font-size:24px}
+body.kids .chan .cav{width:50px;height:50px;font-size:20px}
+body.kids .desc{background:#fff;border:2px solid var(--line)}
+body.kids .tabs button{height:44px;border-radius:22px;padding:0 18px;font-size:16px;background:#fff;border:2px solid var(--line)}
+body.kids .tabs button.on{background:#E85D5D;border-color:#E85D5D;color:#fff}
+body.kids .tabs button[data-p="ch"]{display:none}
+body.kids .plbox{border:2px solid var(--line);background:#fff}
+body.kids .plhead{background:#fff1d6}
+body.kids .pli{padding:10px}
+body.kids .pli.cur{background:#ffe6b8}
+body.kids .pli .thumb{width:130px;border-radius:14px}
+body.kids .pli .tx b{font-size:15px}
+body.kids .thumb .tt{color:#3a2e22;text-shadow:0 1px 0 #fff}
+body.kids .qitem{background:#fff;border:2px solid var(--line)}
+body.kids .qbox{background:#fff;border:2px solid var(--line);padding:6px 6px 6px 18px}
+body.kids .qbox .mic{width:52px;height:52px}
+body.kids .drive{background:radial-gradient(120% 90% at 50% 0%,#fff3d6,#ffd9a0);color:#3a2e22}
+body.kids .drive .bars i{background:#E85D5D}
+body.kids .drive .hint{color:#7a6650}
+body.kids .drive .spk span{color:#7a6650}
+body.kids .notice{background:#fff;border-color:var(--line)}
+
+@media (max-width:600px){
+  body.kids .crow{height:46px;gap:0}
+  body.kids .crow button{width:38px;height:38px}
+  body.kids .crow .ic{width:24px;height:24px}
+  body.kids .crow .chap,body.kids #bNext,body.kids #bFull{display:none}
+  body.kids .crow .time{font-size:12px;margin:0 4px}
+  body.kids .cc{font-size:14px;bottom:56px;padding:6px 10px}
+  body.kids .bigplay{width:76px;height:76px;margin:-38px 0 0 -38px}
+}
+/* 무대: 밝은 그림책 느낌 */
+body.kids .stage{background:#fff8e7;color:#3a2e22}
+.kd-sky{position:absolute;inset:0;background:linear-gradient(#dff3ff 0,#f4fbff 58%,#fff8e7 58%)}
+.kd-h{position:absolute;left:0;right:0;top:34px;text-align:center;font-size:52px;font-weight:900;letter-spacing:-.02em;color:#3a2e22}
+.kd-h small{display:block;font-size:24px;font-weight:700;color:#a8693a;letter-spacing:0;margin-bottom:4px}
+.kd-num{font-weight:900;font-size:130px;line-height:1;color:#E85D5D;text-shadow:0 6px 0 #ffd7d7}
+.kd-eq{position:absolute;left:0;right:0;text-align:center;font-size:96px;font-weight:900;color:#3a2e22;letter-spacing:.04em}
+.kd-eq b{color:#E85D5D}.kd-eq i{font-style:normal;color:#2f86c9}
+.kd-ask{position:absolute;display:grid;place-items:center;width:190px;height:190px;border-radius:50%;background:#fff;border:8px solid #FFC93C;font-size:110px;font-weight:900;color:#FFC93C;box-shadow:0 8px 0 #f0c25a}
+.kd-ask.on{animation:wob 1s ease-in-out infinite}
+@keyframes wob{50%{transform:rotate(-6deg) scale(1.05)}}
+.kd-bubble{position:absolute;background:#fff;border:4px solid #3a2e22;border-radius:30px;padding:14px 26px;font-size:34px;font-weight:800;box-shadow:0 6px 0 rgba(0,0,0,.1)}
+.kd-bubble::after{content:"";position:absolute;width:26px;height:26px;background:#fff;border-right:4px solid #3a2e22;border-bottom:4px solid #3a2e22;bottom:-17px;left:60px;transform:rotate(45deg)}
+.kd-todo{position:absolute;display:flex;gap:28px;left:0;right:0;justify-content:center}
+.kd-todo .t{width:230px;background:#fff;border:4px solid #f3dcae;border-radius:28px;padding:18px 10px 16px;text-align:center;font-size:28px;font-weight:800}
+.kd-todo .t .n{display:block;font-size:64px;font-weight:900;color:#E85D5D;line-height:1.1}
+.scene svg .pop{transform-box:fill-box;transform-origin:center}
+.kd-go.on{animation:go 2.4s ease-in .2s forwards}
+@keyframes go{to{transform:translateX(1500px)}}
+.kd-pairs{position:absolute;left:120px;right:120px;top:140px;display:grid;grid-template-columns:repeat(5,1fr);gap:22px}
+.kd-pair{background:#fff;border:4px solid #f3dcae;border-radius:26px;text-align:center;padding:14px 4px 10px}
+.kd-pair .a{font-size:58px;font-weight:900;color:#E85D5D;line-height:1.05}
+.kd-pair .a i{font-style:normal;color:#2f86c9}
+.kd-pair .a span{color:#c9b79c;font-size:48px}
+.kd-pair .d{display:flex;gap:4px;justify-content:center;margin-top:8px;flex-wrap:wrap;padding:0 10px}
+.kd-pair .d s{width:16px;height:16px;border-radius:5px;background:#E85D5D;text-decoration:none}
+.kd-pair .d s.b{background:#2f86c9}
+.kd-stars{position:absolute;left:0;right:0;text-align:center;font-size:84px;letter-spacing:12px}
+.kd-who{position:absolute;display:flex;gap:30px;left:0;right:0;justify-content:center}
+.kd-who .w{width:470px;background:#fff;border:4px solid #f3dcae;border-radius:30px;padding:20px 26px;font-size:28px;font-weight:700;line-height:1.45}
+.kd-who .w b{display:block;font-size:24px;color:#a8693a;margin-bottom:4px}
+.kd-who .w .bigline{font-size:40px;font-weight:900;color:#3a2e22}
+.kd-nextw{position:absolute;left:0;right:0;text-align:center}
+.kd-older{position:absolute;left:0;right:0;top:26px;text-align:center;font-size:26px;font-weight:800;color:#2f6fa0}
+.kd-frame{position:absolute;left:130px;top:230px;width:560px;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:16px;background:#fff;border:5px solid #9cc9ea;border-radius:26px}
+.kd-frame .cell{height:92px;border-radius:16px;border:4px solid #333}
+.kd-eq-r{left:770px;right:auto;top:292px;font-size:76px;width:auto;white-space:nowrap;text-align:left}
+.kd-badge{position:absolute;left:880px;top:150px;width:230px;text-align:center;background:#fff;border:5px solid #FFC93C;border-radius:30px;padding:16px 10px 14px;box-shadow:0 7px 0 #f0c25a}
+.kd-badge .m{width:120px;height:120px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#FFC93C 60%,#e6a817);display:grid;place-items:center;font-size:54px;font-weight:900;color:#E85D5D;border:5px solid #fff;box-shadow:0 0 0 4px #FFC93C}
+.kd-badge b{display:block;font-size:26px;font-weight:900;color:#3a2e22}
+.kd-badge span{font-size:20px;color:#a8693a;font-weight:700}
+.kd-next{display:inline-block;background:#E85D5D;color:#fff;border-radius:40px;padding:16px 40px;font-size:34px;font-weight:900;box-shadow:0 7px 0 #b94444;white-space:nowrap}
+</style>
+</head>
+<body>
+<!-- 오리지널 캐릭터 (steward/2026.11.13_예비초등_국어학습지 v3에서 가져옴): 방글이·칙칙이·찌릿이 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="bus" viewBox="0 0 100 62">
+    <rect x="4" y="6" width="90" height="44" rx="11" fill="#FFC93C"/>
+    <rect x="4" y="34" width="90" height="6" fill="#F39C3D"/>
+    <rect x="4" y="6" width="90" height="44" rx="11" fill="none" stroke="#333" stroke-width="2"/>
+    <g fill="#BDE6FA" stroke="#333" stroke-width="1.5"><rect x="12" y="13" width="17" height="14" rx="3"/><rect x="33" y="13" width="17" height="14" rx="3"/><rect x="54" y="13" width="15" height="14" rx="3"/><rect x="73" y="11" width="17" height="19" rx="4"/></g>
+    <g stroke="#333" stroke-width="1"><circle cx="78.5" cy="18.5" r="3.3" fill="#fff"/><circle cx="85.5" cy="18.5" r="3.3" fill="#fff"/></g>
+    <circle cx="79.3" cy="19" r="1.7" fill="#333"/><circle cx="86.3" cy="19" r="1.7" fill="#333"/>
+    <path d="M77.5 24.5 q4.5 3.2 9 0" fill="none" stroke="#333" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="91" cy="44" r="2.4" fill="#FFF6B3" stroke="#333"/>
+    <g><circle cx="24" cy="50" r="8" fill="#333"/><circle cx="24" cy="50" r="3.4" fill="#ddd"/><circle cx="74" cy="50" r="8" fill="#333"/><circle cx="74" cy="50" r="3.4" fill="#ddd"/></g>
+  </symbol>
+  <symbol id="train" viewBox="0 0 100 64">
+    <circle cx="65" cy="6" r="4.5" fill="#f1f1f1" stroke="#bbb"/><circle cx="74" cy="3" r="3.2" fill="#f1f1f1" stroke="#bbb"/>
+    <rect x="60" y="9" width="9" height="14" fill="#555" stroke="#333" stroke-width="1.5"/>
+    <rect x="32" y="21" width="52" height="25" rx="5" fill="#E85D5D" stroke="#333" stroke-width="2"/>
+    <path d="M48 21v25M66 21v25" stroke="#B94444" stroke-width="2"/>
+    <rect x="8" y="9" width="26" height="37" rx="3" fill="#E85D5D" stroke="#333" stroke-width="2"/>
+    <rect x="5" y="5" width="32" height="6" rx="2" fill="#B94444" stroke="#333" stroke-width="1.5"/>
+    <rect x="13" y="14" width="16" height="12" rx="2" fill="#BDE6FA" stroke="#333" stroke-width="1.5"/>
+    <circle cx="84" cy="33" r="12" fill="#F4F4F4" stroke="#333" stroke-width="2"/>
+    <g stroke="#333" stroke-width="1"><circle cx="80" cy="30" r="2.8" fill="#fff"/><circle cx="88" cy="30" r="2.8" fill="#fff"/></g>
+    <circle cx="80.6" cy="30.5" r="1.4" fill="#333"/><circle cx="88.6" cy="30.5" r="1.4" fill="#333"/>
+    <path d="M79 36.5 q5 4 10 0" fill="none" stroke="#333" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="77" cy="35" r="1.6" fill="#F9A8A8"/><circle cx="91" cy="35" r="1.6" fill="#F9A8A8"/>
+    <rect x="6" y="46" width="84" height="5" fill="#555"/>
+    <path d="M90 46 L98 51 H90 Z" fill="#555"/>
+    <g><circle cx="20" cy="54" r="7" fill="#333"/><circle cx="46" cy="54" r="7" fill="#333"/><circle cx="70" cy="54" r="7" fill="#333"/>
+       <circle cx="20" cy="54" r="2.6" fill="#ddd"/><circle cx="46" cy="54" r="2.6" fill="#ddd"/><circle cx="70" cy="54" r="2.6" fill="#ddd"/></g>
+  </symbol>
+  <symbol id="tram" viewBox="0 0 100 72">
+    <path d="M0 4 H100" stroke="#666" stroke-width="1.5"/>
+    <path d="M44 5 H56" stroke="#444" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M50 22 L42 13.5 L50 5 L58 13.5 Z" fill="none" stroke="#444" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="5" y="22" width="90" height="36" rx="9" fill="#4AA3DF" stroke="#333" stroke-width="2"/>
+    <rect x="6" y="47" width="88" height="4" fill="#fff" opacity=".75"/>
+    <g fill="#E8F6FF" stroke="#333" stroke-width="1.4"><rect x="12" y="28" width="14" height="12" rx="2"/><rect x="30" y="28" width="14" height="12" rx="2"/><rect x="48" y="28" width="14" height="12" rx="2"/><rect x="69" y="27" width="20" height="17" rx="4"/></g>
+    <g stroke="#333" stroke-width="1"><circle cx="75" cy="33" r="2.8" fill="#fff"/><circle cx="83" cy="33" r="2.8" fill="#fff"/></g>
+    <circle cx="75.6" cy="33.4" r="1.4" fill="#333"/><circle cx="83.6" cy="33.4" r="1.4" fill="#333"/>
+    <path d="M75 39 q4 2.8 8 0" fill="none" stroke="#333" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="22" cy="60" r="5" fill="#333"/><circle cx="78" cy="60" r="5" fill="#333"/>
+    <path d="M0 66 H100" stroke="#777" stroke-width="2"/>
+  </symbol>
+  <symbol id="star5" viewBox="0 0 20 20"><path d="M10 1.5 l2.5 5.4 5.9 .7 -4.4 4 1.2 5.8 -5.2 -3 -5.2 3 1.2 -5.8 -4.4 -4 5.9 -.7z" fill="#FFD43B" stroke="#C99A00" stroke-width=".8" stroke-linejoin="round"/></symbol>
+  <symbol id="flagend" viewBox="0 0 34 40"><path d="M6 2 V38" stroke="#555" stroke-width="2"/><rect x="7" y="4" width="24" height="16" fill="#fff" stroke="#333" stroke-width="1.2"/><g fill="#333"><rect x="7" y="4" width="6" height="4"/><rect x="19" y="4" width="6" height="4"/><rect x="13" y="8" width="6" height="4"/><rect x="25" y="8" width="6" height="4"/><rect x="7" y="12" width="6" height="4"/><rect x="19" y="12" width="6" height="4"/><rect x="13" y="16" width="6" height="4"/><rect x="25" y="16" width="6" height="4"/></g></symbol>
+ </defs>
+</svg>
+<div id="app"></div>
+<script src="assets/player.js"></script>
+<script>
+/* ---------- 그림 부품 ---------- */
+// 객차 한 칸. 색은 쓰임새로만 나눈다: 빨강 = 처음 있던 칸, 파랑 = 더 붙인 칸, 점선 = 빈자리
+const RED = '#E85D5D', BLUE = '#4AA3DF';
+function wagon(x, y, n, opt={}){
+  const fill = opt.empty ? '#fff' : (opt.color || RED);
+  const dash = opt.empty ? 'stroke-dasharray="10 8"' : '';
+  const attrs = opt.attrs || '';
+  return `<g transform="translate(${x},${y})"><g ${attrs}>
+    <rect x="4" y="0" width="84" height="58" rx="10" fill="${fill}" stroke="${opt.empty?'#c9a77a':'#333'}" stroke-width="3.5" ${dash}/>
+    ${opt.empty ? '' : `<rect x="14" y="9" width="64" height="20" rx="5" fill="#BDE6FA" stroke="#333" stroke-width="2.5"/>
+    <path d="M-6 44 H4" stroke="#555" stroke-width="5"/>
+    <circle cx="24" cy="62" r="10" fill="#333"/><circle cx="68" cy="62" r="10" fill="#333"/><circle cx="24" cy="62" r="4" fill="#ddd"/><circle cx="68" cy="62" r="4" fill="#ddd"/>`}
+    ${n!==undefined && n!=='' ? `<text x="46" y="${opt.empty?44:52}" font-size="${opt.empty?36:24}" font-weight="900" text-anchor="middle" fill="${opt.empty?'#c9a77a':'#fff'}">${n}</text>` : ''}
+  </g></g>`;
+}
+// 기관차(칙칙이) — 오른쪽을 본다
+function loco(x, y, w=170){ return `<use href="#train" x="${x}" y="${y}" width="${w}" height="${w*0.64}"/>`; }
+function rail(y){ return `<rect x="0" y="${y}" width="1280" height="8" fill="#8a6a4a"/>${Array.from({length:33},(_,i)=>`<rect x="${i*40+4}" y="${y+8}" width="22" height="10" fill="#b99470"/>`).join('')}`; }
+// 손 (손가락 5개)
+function hand(x, y, flip, step){
+  const fx = [0,34,68,102]; const s = flip ? -1 : 1;
+  return `<g transform="translate(${x},${y}) scale(${s},1)"><g data-in="${step}" class="pop">
+    <rect x="-10" y="120" width="150" height="150" rx="60" fill="#FCE3CF" stroke="#333" stroke-width="4"/>
+    ${fx.map((f,i)=>`<rect x="${f-6}" y="${i===0||i===3?40:10}" width="34" height="${i===0||i===3?110:140}" rx="17" fill="#FCE3CF" stroke="#333" stroke-width="4"/>`).join('')}
+    <rect x="126" y="150" width="34" height="90" rx="17" fill="#FCE3CF" stroke="#333" stroke-width="4" transform="rotate(-35 140 190)"/>
+  </g></g>`;
+}
+
+/* ---------- 장면 ---------- */
+const scenes = [
+{ id:'s01', title:'안녕! 오늘은 10 만들기', sub:'인사와 오늘 할 일',
+  bg:'#fff8e7',
+  html:`<div class="kd-sky"></div>
+  <div class="kd-h"><small>숫자 기차 3편</small>칙칙이의 <span style="color:#E85D5D">10</span> 만들기</div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0">
+    ${rail(560)}
+    <g data-in="0"><use href="#train" x="200" y="335" width="360" height="230"/></g>
+    <g data-in="1" class="pop"><use href="#bus" x="740" y="372" width="300" height="186"/></g>
+  </svg>
+  <div class="kd-bubble" data-in="1" data-out="2" style="left:780px;top:240px">부릉! 나도 왔어!</div>
+  <div class="kd-todo" style="top:150px" data-in="2">
+    <div class="t"><span class="n">1·2·3</span>칸 세기</div>
+    <div class="t"><span class="n">✋✋</span>손가락 10</div>
+    <div class="t"><span class="n">7+?</span>짝꿍 수</div>
+  </div>
+  `,
+  lines:[
+    ['peri','안녕, 친구들!',0],
+    ['peri','나는 칙칙이야.'],
+    ['pato','부릉부릉! 나는 방글이!',1],
+    ['pato','오늘은 뭐 해?'],
+    ['peri','기차 칸을 세어 볼 거야.',2],
+    ['peri','그리고 10을 만들 거야!'],
+    ['pato','10? 손가락만큼?'],
+    ['peri','맞아, 아주 좋아!'],
+  ],
+  src:'누리과정 자연탐구 · 수학적 탐구' },
+
+{ id:'s02', title:'하나부터 열까지 세기', sub:'기차 칸이 하나씩 붙어요',
+  bg:'#fff8e7',
+  html:`<div class="kd-sky"></div>
+  <div class="kd-h" style="top:40px"><small>함께 세어 봐요</small>기차 칸이 몇 개일까?</div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0">
+    ${rail(470)}
+    ${loco(1060, 360, 180)}
+    ${Array.from({length:10},(_,i)=>wagon(965-i*95, 398, i+1, {attrs:`data-in="${i+1}" class="pop"`})).join('')}
+  </svg>
+  <div style="position:absolute;left:0;right:0;top:205px;text-align:center" data-in="11" class="pop"><span class="kd-num" style="font-size:120px">10</span><span style="font-size:48px;font-weight:900;margin-left:14px">칸!</span></div>
+  `,
+  lines:[
+    ['peri','칙칙이 뒤에 칸을 붙여 볼게.',0],
+    ['peri','하나!',1],['pato','둘!',2],['peri','셋!',3],['pato','넷!',4],['peri','다섯!',5],
+    ['pato','헉헉, 많다!'],
+    ['peri','여섯!',6],['pato','일곱!',7],['peri','여덟!',8],['pato','아홉!',9],['peri','열!',10],
+    ['peri','칸이 모두 열 개야.',11],
+    ['pato','열은 숫자로 1하고 0!'],
+    ['peri','같이 말해 볼까? 열!'],
+  ],
+  src:'1학년 수학 「9까지의 수」 다음 단계: 10 (단원명 확인 필요)' },
+
+{ id:'s03', title:'손가락으로 10', sub:'다섯 하고 다섯',
+  bg:'#fff8e7',
+  html:`<div class="kd-h" style="top:40px"><small>손을 펴 볼까?</small>두 손을 쫙!</div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0">
+    ${hand(205, 190, false, 1)}
+    ${hand(1085, 190, true, 2)}
+  </svg>
+  <div class="kd-num" style="position:absolute;left:40px;top:250px;width:140px;text-align:center" data-in="1">5</div>
+  <div class="kd-num" style="position:absolute;left:1105px;top:250px;width:140px;text-align:center;color:#2f86c9;text-shadow:0 6px 0 #d4ebf9" data-in="2">5</div>
+  <div class="kd-eq" style="top:270px;font-size:80px" data-in="3"><b>5</b> + <i>5</i> = 10</div>
+  `,
+  lines:[
+    ['peri','이번엔 손을 펴 보자.',0],
+    ['peri','한 손을 쫙!',1],
+    ['peri','손가락이 다섯 개야.'],
+    ['pato','나도 쫙! 다섯 개!',2],
+    ['peri','두 손을 합치면?'],
+    ['pause','두 손을 보고 말해 봐!',undefined,5],
+    ['peri','열! 다섯하고 다섯은 열.',3],
+    ['pato','손가락이 10 만들기 선수네!'],
+  ],
+  src:'누리과정: 일상에서 수량에 관심 가지기' },
+
+{ id:'s04', title:'짝꿍 수 찾기', sub:'7칸에 몇 칸 더 붙이면 10?',
+  bg:'#fff8e7',
+  html:`<div class="kd-sky"></div>
+  <div class="kd-h" style="top:40px"><small>짝꿍 수</small>몇 칸 더 붙이면 <span style="color:#E85D5D">10</span>?</div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0">
+    ${rail(470)}
+    ${loco(1060, 360, 180)}
+    ${Array.from({length:7},(_,i)=>wagon(965-i*95, 398, i+1)).join('')}
+    <g data-out="3">${[7,8,9].map(i=>wagon(965-i*95, 398, '?', {empty:true})).join('')}</g>
+    ${[7,8,9].map((i,k)=>wagon(965-i*95, 398, k+1, {color:BLUE, attrs:`data-in="3" class="pop"`})).join('')}
+  </svg>
+  <div class="kd-ask" style="left:185px;top:200px;width:150px;height:150px;font-size:86px" data-in="2" data-out="3">?</div>
+  <div class="kd-eq" style="top:215px" data-in="3"><b>7</b> + <i>3</i> = 10</div>
+  `,
+  lines:[
+    ['peri','칸이 일곱 개 있어.',0],
+    ['pato','빈자리도 있어!',1],
+    ['peri','몇 칸 더 붙이면 열?'],
+    ['pause','말해 볼까? 빈칸을 세어 봐!',2,4],
+    ['peri','하나, 둘, 셋!',3],
+    ['peri','세 칸 더 붙이면 열!'],
+    ['pato','7하고 3은 짝꿍!'],
+    ['peri','맞아. 둘이 만나면 10이야.'],
+  ],
+  src:'2022 개정 1학년 수학: 10이 되는 더하기 (가르기와 모으기, 단원명 확인 필요)' },
+
+{ id:'s05', title:'방글이의 실수', sub:'틀린 곳을 찾아 줘!',
+  bg:'#fff8e7',
+  html:`<div class="kd-sky"></div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0">
+    ${rail(470)}
+    <g data-in="0"><use href="#flagend" x="48" y="300" width="90" height="106"/></g>
+    <path d="M104 330 V476" stroke="#E85D5D" stroke-width="5" stroke-dasharray="10 8" data-in="0"/>
+    ${loco(1060, 360, 180)}
+    ${Array.from({length:8},(_,i)=>wagon(965-i*95, 398, i+1)).join('')}
+    <g data-out="4">${[8,9,10].map((i,k)=>wagon(965-i*95, 398, k+1, {color:BLUE, attrs:`data-in="1" class="pop"`})).join('')}</g>
+    <g data-in="4">${[8,9].map((i,k)=>wagon(965-i*95, 398, k+1, {color:BLUE})).join('')}</g>
+    <g data-in="0"><use href="#bus" x="40" y="196" width="200" height="124"/></g>
+  </svg>
+  <div class="kd-h" style="top:40px"><small>방글이가 붙였어요</small><span data-out="4">8 하고 3이면 10?</span></div>
+  <div class="kd-h" style="top:118px;font-size:56px" data-in="4"><b style="color:#E85D5D">8</b> + <b style="color:#2f86c9">2</b> = 10</div>
+  <div class="kd-bubble" style="left:270px;top:205px" data-in="1" data-out="3">8 하고 3이면 10이지?</div>
+  <div class="kd-bubble" style="left:270px;top:205px;border-color:#2f86c9" data-in="3" data-out="5">어? 하나 삐져나왔네!</div>
+  <div class="kd-bubble" style="left:270px;top:205px" data-in="5">고마워, 친구들!</div>
+  <div class="kd-ask" style="left:1030px;top:190px;width:140px;height:140px;font-size:80px" data-in="2" data-out="3">?</div>
+  `,
+  lines:[
+    ['peri','방글이가 칸을 붙였대.',0],
+    ['pato','8칸에 3칸 더!',1],
+    ['pato','짠! 10 완성!'],
+    ['peri','음… 정말 그럴까?'],
+    ['pause','깃발을 넘었을까? 세어 봐!',2,4],
+    ['peri','하나 삐져나왔지?',3],
+    ['peri','8하고 3은 11이야.'],
+    ['pato','아이코, 내가 틀렸네!'],
+    ['peri','한 칸을 떼어 볼게.',4],
+    ['peri','8하고 2가 짝꿍이야.'],
+    ['pato','도와줘서 고마워!',5],
+  ],
+  src:'틀린 답 고치기: 근거(칸 세기)로 확인하는 습관' },
+
+{ id:'s06', title:'10이면 출발!', sub:'짝꿍 수 놀이',
+  bg:'#fff8e7',
+  html:`<div class="kd-h" style="top:34px"><small>짝꿍을 찾으면</small>기차가 <span style="color:#E85D5D">출발!</span></div>
+  <div class="kd-pairs">
+    ${[[1,9],[2,8],[3,7],[4,6],[5,5]].map(([a,b],i)=>`<div class="kd-pair" data-in="${i+1}" ${i+1===3?'':''}>
+      <div class="a">${a}<span>+</span><i>${b}</i></div>
+      <div class="d">${'<s></s>'.repeat(a)}${'<s class="b"></s>'.repeat(b)}</div></div>`).join('')}
+  </div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0">
+    ${rail(480)}
+    <g class="kd-go" data-in="6">
+      ${loco(1060, 370, 180)}
+      ${Array.from({length:10},(_,i)=>wagon(965-i*95, 408, '', {color: i<5?RED:BLUE})).join('')}
+    </g>
+  </svg>
+  <div style="position:absolute;left:0;right:0;top:300px;text-align:center;font-size:72px;font-weight:900;color:#E85D5D;line-height:1" data-in="6" class="pop">출발!</div>
+  `,
+  lines:[
+    ['peri','짝꿍 놀이 해 볼까?',0],
+    ['peri','1하고 9!',1],
+    ['pato','2하고 8!',2],
+    ['peri','3하고…'],
+    ['pause','3의 짝꿍은 뭘까?',undefined,3],
+    ['pato','7! 3하고 7!',3],
+    ['peri','4하고 6!',4],
+    ['pato','5하고 5!',5],
+    ['peri','모두 10이 됐어!'],
+    ['peri','칙칙폭폭, 출발!',6],
+    ['pato','빵빵! 잘 가!'],
+  ],
+  src:'10의 보수(짝꿍 수) 익히기' },
+
+{ id:'s07', title:'찌릿이의 형님 미션', sub:'10칸 상자와 거꾸로 셈 (첫째용)',
+  bg:'#f2f9ff',
+  html:`<div class="kd-older">형님 미션 · 동생은 여기까지 봐도 돼요 🙂</div>
+  <div class="kd-h" style="top:82px"><small>찌릿이의 형님 미션</small>10칸 상자에 담아 볼까?</div>
+  <div class="kd-frame">
+    ${Array.from({length:10},(_,i)=>`<div class="cell" style="background:${i<5?RED:BLUE}" data-in="${i<5?1:2}" ${i>=7?'data-dim="4"':''}></div>`).join('')}
+  </div>
+  <div class="kd-eq kd-eq-r" data-in="3" data-out="4"><b>5</b> + <i style="font-style:normal;color:#2f86c9">5</i> = 10</div>
+  <div class="kd-eq kd-eq-r" data-in="4"><b>10</b> − 3 = <span data-in="5" class="pop" style="color:#2f86c9">7</span></div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0;pointer-events:none">
+    <g data-in="0"><use href="#tram" x="1040" y="470" width="180" height="130"/></g>
+  </svg>`,
+  lines:[
+    ['jji','형님 미션이야!',0],
+    ['jji','동생은 쉬어도 돼.'],
+    ['jji','10칸 상자가 있어.'],
+    ['jji','빨간 칸 다섯 개.',1],
+    ['jji','파란 칸 다섯 개.',2],
+    ['pato','위에 다섯, 아래 다섯!'],
+    ['jji','다섯하고 다섯은 열!',3],
+    ['jji','이번엔 거꾸로 해 볼까?'],
+    ['jji','열 칸에서 세 칸이 내려.',4],
+    ['pause','몇 칸 남았을까?',4,4],
+    ['jji','일곱 칸! 10 빼기 3은 7.',5],
+    ['pato','7하고 3은 짝꿍이었지!'],
+    ['jji','맞아. 짝꿍은 거꾸로도 돼.'],
+  ],
+  src:'2022 개정 1학년 수학: 10을 가르기·모으기, 덧셈과 뺄셈의 관계 (단원명 확인 필요)' },
+
+{ id:'s08', title:'오늘 배운 것', sub:'복습 · 딱지 · 다음 편',
+  bg:'#fff8e7',
+  html:`<div class="kd-h" style="top:34px"><small>오늘 배운 것</small>10을 만드는 <span style="color:#E85D5D">짝꿍</span></div>
+  <div class="kd-stars" style="top:136px;right:420px" data-in="1">${'<svg width="64" height="64"><use href="#star5"/></svg>'.repeat(3)}</div>
+  <div class="kd-who" style="top:225px;right:400px;left:40px" data-in="2">
+    <div class="w"><b>동생 (4살)</b><div class="bigline">1부터 5까지 세기</div>한 손 손가락으로 세어요</div>
+    <div class="w"><b>형 (6살)</b><div class="bigline">10 짝꿍 수 찾기</div>7하고 3, 8하고 2 …</div>
+  </div>
+  <div class="kd-badge pop" data-in="4"><div class="m">10</div><b>10 만들기 딱지</b><span>오늘 얻은 딱지</span></div>
+  <div class="kd-nextw" style="top:440px" data-in="5"><span class="kd-next">다음 편: 찌릿이와 칸 더하기</span></div>
+  <svg width="1280" height="720" style="position:absolute;left:0;top:0;pointer-events:none">
+    <g data-in="5"><use href="#tram" x="1000" y="420" width="170" height="122"/></g>
+  </svg>
+  `,
+  lines:[
+    ['peri','오늘 정말 잘했어!',0],
+    ['pato','별 세 개 줄게!',1],
+    ['peri','동생은 다섯까지 세기.',2],
+    ['peri','형은 10 짝꿍 찾기.'],
+    ['pato','7의 짝꿍은?'],
+    ['pause','크게 말해 봐!',undefined,3],
+    ['peri','3! 정말 잘했어.'],
+    ['peri','오늘의 딱지를 줄게!',4],
+    ['pato','10 만들기 딱지! 와!'],
+    ['peri','다음엔 찌릿이가 와.',5],
+    ['pato','안녕! 또 만나!'],
+  ],
+  src:'부모 확인 질문: "7의 짝꿍은?", "손가락 몇 개 펴면 10?"' },
+];
+
+Peripato.watch({
+  kind:'kids',
+  device:'거실 태블릿', avatar:'아',
+  charsPerSec:3.6, pauseSec:4,
+  lesson:{
+    title:'칙칙이의 기차 칸 세기: 10 만들기',
+    series:'숫자 기차 (수학)', seriesIndex:'3/10편', seriesMeta:'칙칙이·방글이 · 하루 1편',
+    channelFace:'칙',
+    created:'2026-11-28 생성 · 약 5분 (시안 추정)',
+    voices:'아이용 밝은 목소리 2개 (로컬 TTS)',
+    desc:'<b>부모님께</b> — 기차 칸을 붙였다 떼며 <b>10을 만드는 두 수(짝꿍 수)</b>를 익힙니다. 하루 1편, 10분 안쪽으로 보고, 끝나면 아래 확인 질문을 한두 개 물어봐 주세요.',
+    goals:[
+      '1부터 10까지 순서대로 센다 (만 4세는 5까지).',
+      '손가락 두 손으로 10을 만든다: 5와 5.',
+      '7·8·9에 몇을 더하면 10인지 말한다 (만 6세).',
+      '틀린 답을 칸을 세어 고친다: "8과 3은 11"',
+      '10칸 상자(5와 5)로 10을 보고, 10−3=7처럼 거꾸로 센다 (만 6세 형님 미션).',
+    ],
+    extra:`<b>아이 강의 제작 방식</b>
+      <ol style="margin:6px 0;padding-left:20px">
+        <li><b>연령별 성취기준</b>: 누리과정(만 3~5세) 수학적 탐구와 2022 개정 초1 수학에서 목표를 고르고, 형(6세)·동생(4세) 난이도를 나눕니다.</li>
+        <li><b>하루 1편 짧게</b>: 장면 6~8개, 5~10분. 한 줄은 15자 안팎, 천천히, 같은 말을 반복합니다.</li>
+        <li><b>관심사 소재</b>: 자동차·기차·전철과 직접 만든 캐릭터(칙칙이·방글이·찌릿이). 실제 캐릭터는 쓰지 않습니다.</li>
+        <li><b>멈춤과 따라 말하기</b>: 질문 뒤 멈춤(동생용 질문 5초, 형용 질문 3~4초), 감초 캐릭터가 일부러 틀려 아이가 고치게 합니다.</li>
+        <li><b>부모 확인 질문</b>: 강의 끝에 부모가 물어볼 질문 2~3개를 설명란에 둡니다.</li>
+      </ol>
+      <b>부모 확인 질문</b>
+      <ul><li>"7의 짝꿍은 뭐야?" (3)</li><li>"손가락 몇 개를 펴면 10이야?" (두 손 모두)</li><li>"8하고 3을 붙이면 10이야?" (아니, 11)</li></ul>
+      <b>같은 틀로 만드는 다른 과목</b>
+      <ul><li>한글 기차: 자음 칸 + 모음 칸 = 글자 (기+차)</li><li>영어 기차: Choo-choo! 숫자·색깔 영어 노래</li><li>과학 기차: 전철은 어디서 힘을 얻을까? (찌릿이)</li></ul>`,
+    tags:['아이강의','수학','10만들기','짝꿍수','만4세','만6세'],
+  },
+  speakers:{
+    peri:{name:'칙칙이', role:'선생님', color:'#E85D5D', face:'칙', pitch:1.15, rate:0.95},
+    pato:{name:'방글이', role:'장난꾸러기', color:'#FFC93C', face:'방', pitch:1.5, rate:1.0, voiceIdx:1},
+    jji:{name:'찌릿이', role:'형님 미션', color:'#4AA3DF', face:'찌', pitch:1.3, rate:1.0, voiceIdx:2},
+  },
+  series:[
+    {title:'1편 · 칙칙이와 1부터 5까지', short:'1~5 세기', dur:'4:30', progress:1, art:'linear-gradient(135deg,#ffd6d6,#fff3d6)'},
+    {title:'2편 · 칸을 붙이면 하나 더', short:'하나 더', dur:'4:50', progress:1, art:'linear-gradient(135deg,#ffe8b0,#fff3d6)'},
+    {title:'3편 · 10 만들기 (짝꿍 수)', short:'10 만들기', dur:'4:10', cur:true, progress:.35, art:'linear-gradient(135deg,#ffc2c2,#ffe8b0)'},
+    {title:'4편 · 찌릿이와 칸 더하기', short:'칸 더하기', dur:'5:00', art:'linear-gradient(135deg,#cfe9fb,#fff3d6)'},
+    {title:'5편 · 칸 떼어 내기 (빼기)', short:'빼기', dur:'5:00', art:'linear-gradient(135deg,#d8f3dc,#fff3d6)'},
+    {title:'6편 · 몇 번째 칸일까? (순서)', short:'몇 번째', dur:'4:40', art:'linear-gradient(135deg,#e9ddff,#fff3d6)'},
+    {title:'7편 · 더 길다, 더 짧다', short:'길이 비교', dur:'4:20', art:'linear-gradient(135deg,#ffe0f0,#fff3d6)'},
+    {title:'8편 · 동그라미 바퀴, 네모 창문', short:'모양', dur:'4:30', art:'linear-gradient(135deg,#fff0b3,#fff3d6)'},
+    {title:'9편 · 10칸씩 묶어 세기', short:'10씩 묶기', dur:'5:10', art:'linear-gradient(135deg,#ffd6d6,#cfe9fb)'},
+    {title:'10편 · 기차역 시계 읽기', short:'시계', dur:'5:00', art:'linear-gradient(135deg,#cfe9fb,#e9ddff)'},
+  ],
+  otherDevice:'3편 1:10',
+  qa:[
+    {scene:'s08', q:'4살 둘째에게는 어디까지 보여 주면 돼요?',
+     a:'둘째는 <b>장면 1~3(5까지 세기, 한 손 손가락)</b>까지가 알맞습니다. 짝꿍 수(장면 4~6)와 찌릿이의 형님 미션(장면 7, 10칸 상자·거꾸로 셈)은 형용입니다. 둘째 진도는 거실 태블릿에 따로 저장되니, 둘째 이름으로 기기를 하나 더 등록하면 형과 진도가 섞이지 않습니다.',
+     src:'누리과정 수학적 탐구(만 3~5세: 수량에 관심) · 이 강의 학습 목표', mode:'부모 질문 · 빠른 답변'},
+    {scene:'s04', q:'짝꿍 수를 외우게 해야 하나요?',
+     a:'외우기보다 <b>빈칸을 세어 찾는 경험</b>이 먼저입니다. 기차 칸·손가락처럼 눈에 보이는 것으로 여러 번 해 본 뒤, 자연스럽게 바로 말하게 되면 충분합니다. 다음 편(4편)에서 더하기로 이어집니다.',
+     src:'2022 개정 1학년 수학: 모으기와 가르기 (단원명 확인 필요)', mode:'부모 질문 · 빠른 답변'},
+  ],
+  sources:[
+    {t:'누리과정(2019 개정) 자연탐구 영역 · 수학적 탐구', d:'일상에서 수와 양에 관심을 가진다 (만 3~5세). 문구는 원문 확인 필요'},
+    {t:'2022 개정 교육과정 초1 수학 · 수와 연산', d:'「9까지의 수」, 「덧셈과 뺄셈」(모으기·가르기, 10이 되는 더하기), 「50까지의 수」 — 교과서 단원명은 출판사별로 확인 필요'},
+    {t:'캐릭터: 방글이·칙칙이·찌릿이', d:'예비초등 국어학습지 v3(2026-11-13)의 직접 만든 캐릭터. 실제 캐릭터는 쓰지 않음'},
+  ],
+  notice:'아이 강의 시안 · 실제 강의는 로컬 TTS의 밝은 목소리 2개로 읽고, 멈춤(🤔)에서는 4초 기다립니다. 글자 수로 시간을 추정하므로 길이는 실제와 다릅니다. ▶ 아래 스피커 단추로 브라우저 음성 미리 듣기.',
+  scenes,
+});
+</script>
+</body>
+</html>

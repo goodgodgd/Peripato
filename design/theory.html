@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정책 경사 · Peripato</title>
+<link rel="stylesheet" href="assets/peripato.css">
+<style>
+/* 원천 이론 템플릿 전용 — 유형색 초록 */
+.stage{--sc:#3ecf8e}
+.th-green{color:#3ecf8e}
+.th-red{color:#ff7b72}
+.th-mut{color:var(--st-tx2)}
+.th-card-h{font-size:18px;font-weight:800;letter-spacing:.06em;color:#3ecf8e;margin-bottom:10px}
+.th-q{position:absolute;left:72px;right:72px;bottom:100px;padding:22px 30px;border-radius:18px;background:rgba(62,207,142,.12);border:2px solid #3ecf8e;font-size:30px;font-weight:700;line-height:1.4}
+.th-q small{display:block;font-size:20px;font-weight:600;color:#3ecf8e;margin-bottom:4px;letter-spacing:.04em}
+/* Q 테이블 */
+.qtab{border-collapse:collapse;font-size:22px;margin-top:6px}
+.qtab td,.qtab th{border:1px solid var(--st-line);padding:6px 14px;text-align:center}
+.qtab th{color:var(--st-tx2);font-weight:600;font-size:18px}
+.qtab td.mx{background:rgba(62,207,142,.18);color:#3ecf8e;font-weight:800}
+/* 막대 */
+.bars{position:absolute;left:96px;top:190px;width:600px;height:410px}
+.bars .col{position:absolute;bottom:60px;width:150px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:350px}
+.bars .fill{width:120px;border-radius:12px 12px 4px 4px;background:linear-gradient(#3ecf8e,#1f8f5f);transition:height .9s cubic-bezier(.3,.8,.3,1);height:0}
+.bars .col:nth-child(1) .fill{background:linear-gradient(#ff9b8f,#b3473f)}
+.bars .col:nth-child(2) .fill{background:linear-gradient(#a8b3c2,#59626e)}
+.bars .pct{font-size:28px;font-weight:800;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.bars .lab{position:absolute;bottom:0;width:170px;text-align:center;font-size:22px;color:var(--st-tx2)}
+.bars .axis{position:absolute;left:0;right:0;bottom:58px;border-top:2px solid var(--st-line)}
+.evlog{position:absolute;left:760px;top:150px;width:460px;display:flex;flex-direction:column;gap:8px}
+.ev{padding:10px 16px;border-radius:14px;background:var(--st-panel);border:1px solid var(--st-line);font-size:20px;line-height:1.4}
+.ev b{font-size:18px;display:block;color:var(--st-tx2);font-weight:700}
+.ev.good{border-color:#3ecf8e}
+.ev.bad{border-color:#ff7b72}
+/* 수식 전개 */
+.drow{position:absolute;left:72px;right:60px;height:72px;display:flex;align-items:center;gap:18px}
+.drow .no{flex:none;width:34px;height:34px;border-radius:50%;background:#1d2a24;color:#3ecf8e;font-weight:800;font-size:18px;display:grid;place-items:center}
+.drow .lb{flex:none;width:210px;font-size:19px;font-weight:700;color:var(--st-tx2);line-height:1.25}
+.drow .tex{font-size:27px}
+.drow.hl{filter:none}
+.drow.hl .no{background:#3ecf8e;color:#0d1117}
+.drow.hl .lb{color:#3ecf8e}
+.envnote{position:absolute;right:60px;top:500px;padding:6px 14px;border-radius:10px;background:rgba(255,123,114,.14);border:1px solid #ff7b72;color:#ffb3ad;font-size:19px;font-weight:700}
+/* 루프 */
+.node{position:absolute;background:var(--st-panel);border:2px solid var(--st-line);border-radius:20px;padding:18px 22px}
+.node .h{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800}
+.node .h i{font-style:normal;width:38px;height:38px;border-radius:50%;background:#3ecf8e;color:#0d1117;display:grid;place-items:center;font-size:20px}
+.node .d{font-size:21px;color:var(--st-tx2);margin-top:8px;line-height:1.45}
+.node.hl{border-color:#3ecf8e;box-shadow:0 0 0 4px rgba(62,207,142,.18);filter:none}
+/* 분산 패널 */
+.vpan{position:absolute;top:160px;width:540px;height:250px;border-radius:18px;background:var(--st-panel);border:1px solid var(--st-line)}
+.vpan .h{position:absolute;left:20px;top:14px;font-size:22px;font-weight:800}
+.vpan .h span{font-size:18px;font-weight:600;color:var(--st-tx2);margin-left:8px}
+/* 코드 */
+.cl{display:block;padding:0 8px;margin:0 -8px;border-radius:6px;transition:background .3s}
+.cl.hl{background:rgba(62,207,142,.16);filter:none}
+.chk{display:flex;gap:12px;align-items:flex-start;font-size:22px;line-height:1.45;padding:14px 16px;border-radius:14px;background:var(--st-panel);border:1px solid var(--st-line)}
+.chk i{font-style:normal;flex:none;width:30px;height:30px;border-radius:8px;background:#3ecf8e;color:#0d1117;font-weight:900;display:grid;place-items:center;font-size:18px;margin-top:2px}
+.chk code{font-size:20px;color:#a5d6ff}
+/* 지도 */
+.mapn rect{fill:#161b22;stroke:#30363d;stroke-width:2}
+.mapn.today rect{fill:rgba(62,207,142,.16);stroke:#3ecf8e;stroke-width:3}
+.mapn text{fill:#e6edf3;font-size:22px;font-weight:700}
+.mapn text.s{fill:#9da7b3;font-size:18px;font-weight:600}
+.mapn.hl{filter:drop-shadow(0 0 12px #3ecf8e)}
+/* 퀴즈 */
+.qz{position:absolute;left:72px;right:72px;padding:22px 28px;border-radius:18px;background:var(--st-panel);border:1px solid var(--st-line)}
+.qz .qq{font-size:28px;font-weight:700;line-height:1.4}
+.qz .qq b{color:#3ecf8e;margin-right:10px}
+.qz .ans{margin-top:12px;font-size:23px;line-height:1.5;color:#c5f2dc;padding-top:12px;border-top:1px dashed var(--st-line)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/player.js"></script>
+<script>
+/* 수식 한 줄: data-tex에 넣는다 */
+const TX = (s, attrs='', cls='') => `<div class="tex ${cls}" ${attrs} data-tex="${s.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></div>`;
+const R = String.raw;
+
+/* ---------- 장면 2: 막대가 보상에 따라 움직인다 ---------- */
+const PROBS = [[.33,.34,.33],[.33,.34,.33],[.25,.30,.45],[.15,.32,.53],[.07,.21,.72],[.07,.21,.72]];
+function barsStep(step, el){
+  const p = PROBS[Math.min(step, PROBS.length-1)];
+  el.querySelectorAll('.bars .col').forEach((c,i)=>{
+    c.querySelector('.fill').style.height = Math.round(p[i]*420) + 'px';
+    c.querySelector('.pct').textContent = Math.round(p[i]*100) + '%';
+  });
+}
+
+/* ---------- 장면 5: 기울기 화살표 (흔들림 비교) ---------- */
+function arrows(cx, cy, list, color){
+  return list.map(([dx,dy])=>`<line x1="${cx}" y1="${cy}" x2="${cx+dx}" y2="${cy+dy}" stroke="${color}" stroke-width="4" stroke-linecap="round" marker-end="url(#ah-${color.slice(1)})" opacity=".85"/>`).join('');
+}
+const NOISY = [[150,-60],[-110,-70],[60,95],[175,20],[-40,-105],[130,85],[-150,30],[20,-115],[95,-95]];
+const TIGHT = [[150,-40],[135,-62],[160,-20],[125,-50],[145,-75],[118,-30],[165,-48],[140,-12],[128,-66]];
+const marker = c => `<marker id="ah-${c.slice(1)}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+
+const scenes = [
+/* 0 ─ 복습 + 오늘의 질문 */
+{ id:'s01', title:'지난 편 30초 복습', sub:'Q-러닝 → 오늘의 질문', src:'Sutton & Barto 2판 6.5절, 13장 도입',
+  html:`
+  <div class="s-title"><div class="kick">4편 · 지난 편 복습</div><h2>점수표를 먼저 만들던 방법, Q-러닝</h2></div>
+  <div class="card" style="position:absolute;left:72px;top:186px;width:520px" data-in="1">
+    <div class="th-card-h">3편 · 가치 기반 (value-based)</div>
+    <table class="qtab"><tr><th>상태 \\ 행동</th><th>왼쪽</th><th>가만히</th><th>오른쪽</th></tr>
+      <tr><th>기울어짐 ←</th><td class="mx">8.1</td><td>3.2</td><td>0.4</td></tr>
+      <tr><th>똑바로</th><td>4.0</td><td class="mx">6.3</td><td>4.1</td></tr>
+      <tr><th>기울어짐 →</th><td>0.7</td><td>2.9</td><td class="mx">7.8</td></tr></table>
+    <div class="mid" style="margin-top:14px">Q(s,a) 표를 배우고 → <span class="th-green">가장 큰 값</span>을 고른다</div>
+  </div>
+  <div class="card" style="position:absolute;left:640px;top:186px;width:568px" data-in="2">
+    <div class="th-card-h" style="color:#ff7b72">한계</div>
+    <div class="mid">행동이 수천 개거나, 관절 각도처럼 <b>연속</b>이면?</div>
+    <svg width="520" height="110" viewBox="0 0 520 110" style="margin-top:14px">
+      <defs><linearGradient id="cont" x1="0" x2="1"><stop offset="0" stop-color="#ff7b72"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#3ecf8e"/></linearGradient></defs>
+      <rect x="10" y="30" width="500" height="22" rx="11" fill="url(#cont)"/>
+      <text x="10" y="90" fill="#9da7b3" font-size="20">−90°</text><text x="470" y="90" fill="#9da7b3" font-size="20">+90°</text>
+      <text x="260" y="90" fill="#e6edf3" font-size="20" text-anchor="middle">행동이 무한히 많다 → 표로 못 만든다</text>
+    </svg>
+  </div>
+  <div class="th-q" style="padding:12px 26px;font-size:26px" data-in="3"><small>오늘의 질문</small>점수표를 거치지 않고, <span class="th-green">행동하는 방식(정책) 자체</span>를 바로 배울 수 없을까?</div>
+  <div class="srcnote">Sutton &amp; Barto 2판 6.5절 · 13장 도입</div>`,
+  lines:[
+    ['peri','강화학습 기초, 네 번째 시간입니다. 시작하기 전에 지난 편을 30초만 되짚어 볼게요.',0],
+    ['peri','지난 시간에는 Q-러닝(Q-learning)을 봤습니다. 상태와 행동마다 앞으로 받을 보상의 합을 점수로 매기고, 점수가 가장 높은 행동을 고르는 방식이었죠.',1],
+    ['pato','점수표를 먼저 만들고 행동은 그 표에서 고르는 거였죠. 시험 전에 족보부터 외우는 느낌이랄까요.'],
+    ['peri','좋은 비유네요. 이렇게 점수, 즉 가치를 먼저 배우는 방식을 가치 기반(value-based) 방법이라고 부릅니다.'],
+    ['peri','그런데 행동이 수천 가지거나, 로봇 관절 각도처럼 연속적인 값이면 표에서 가장 큰 값을 찾는 일 자체가 어려워집니다.',2],
+    ['pato','그럼 족보 없이 그냥 바로 시험을 보면 되잖아요?'],
+    ['peri','바로 그게 오늘의 질문입니다. 점수표를 거치지 않고, 행동하는 방식 자체를 바로 배울 수는 없을까?',3],
+    ['peri','그 답이 오늘 배울 정책 경사(Policy Gradient)입니다.']
+  ]},
+
+/* 1 ─ 비유: 자유투 */
+{ id:'s02', title:'비유: 자유투 연습', sub:'좋았던 자세를 더 자주', src:'비유 (원문 없음)',
+  html:`
+  <div class="s-title"><div class="kick">비유</div><h2>자유투: 들어간 자세를 더 자주 쓴다</h2></div>
+  <svg style="position:absolute;left:0;top:0" width="1280" height="720" viewBox="0 0 1280 720">
+    <g transform="translate(150,70) scale(0.82)">
+    <!-- 골대 -->
+    <rect x="1086" y="190" width="10" height="400" fill="#30363d"/>
+    <rect x="1040" y="170" width="70" height="90" rx="4" fill="none" stroke="#9da7b3" stroke-width="4"/>
+    <line x1="990" y1="270" x2="1060" y2="270" stroke="#ff7b72" stroke-width="6" stroke-linecap="round"/>
+    <path d="M995 272 L1005 320 L1045 320 L1055 272" fill="none" stroke="#9da7b3" stroke-width="2" stroke-dasharray="5 4"/>
+    <!-- 사람 -->
+    <circle cx="200" cy="430" r="26" fill="#6ea8ff"/>
+    <path d="M200 456 V560 M200 560 L170 640 M200 560 L230 640 M200 480 L250 450" stroke="#6ea8ff" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <!-- 궤적 -->
+    <path class="draw" pathLength="1" data-in="1" d="M255 440 Q 540 250 800 540" fill="none" stroke="#9da7b3" stroke-width="5"/>
+    <text data-in="1" x="800" y="572" text-anchor="middle" fill="#9da7b3" font-size="22" font-weight="700">A · 팔꿈치 낮게</text>
+    <path class="draw" pathLength="1" data-in="1" d="M255 440 Q 640 30 1025 262" fill="none" stroke="#9da7b3" stroke-width="5"/>
+    <text data-in="1" x="640" y="250" text-anchor="middle" fill="#9da7b3" font-size="22" font-weight="700">B · 팔꿈치 높게</text>
+    <path class="draw" pathLength="1" data-in="1" d="M255 440 Q 760 0 1180 170" fill="none" stroke="#9da7b3" stroke-width="5"/>
+    <text data-in="1" x="1180" y="300" text-anchor="middle" fill="#9da7b3" font-size="22" font-weight="700">C · 손목 많이</text>
+    <g data-in="2"><path d="M255 440 Q 640 30 1025 262" fill="none" stroke="#3ecf8e" stroke-width="8"/>
+      <rect x="880" y="300" width="230" height="44" rx="10" fill="rgba(62,207,142,.18)" stroke="#3ecf8e"/>
+      <text x="995" y="330" text-anchor="middle" fill="#3ecf8e" font-size="22" font-weight="800">들어감 → 확률 ↑</text></g>
+    <g data-in="3">
+      <path d="M255 440 Q 540 250 800 540" fill="none" stroke="#ff7b72" stroke-width="5" stroke-dasharray="10 8"/>
+      <path d="M255 440 Q 760 0 1180 170" fill="none" stroke="#ff7b72" stroke-width="5" stroke-dasharray="10 8"/>
+      <rect x="840" y="470" width="220" height="44" rx="10" fill="rgba(255,123,114,.14)" stroke="#ff7b72"/>
+      <text x="950" y="500" text-anchor="middle" fill="#ff7b72" font-size="22" font-weight="800">빗나감 → 확률 ↓</text>
+      <rect x="1040" y="100" width="210" height="40" rx="10" fill="rgba(255,123,114,.14)" stroke="#ff7b72"/>
+      <text x="1145" y="127" text-anchor="middle" fill="#ff7b72" font-size="22" font-weight="800">빗나감 → 확률 ↓</text></g>
+      </g>
+  </svg>
+  <div class="th-q" style="top:168px;bottom:auto;left:72px;right:auto;width:300px;padding:16px 22px;font-size:24px" data-in="4"><small>핵심 한 줄</small>결과가 좋았던 행동의 확률은 올리고, 나빴던 행동의 확률은 내린다</div>
+  <div class="srcnote">비유 · 원문 없음</div>`,
+  lines:[
+    ['peri','농구 자유투 연습을 떠올려 봅시다. 같은 자리에서 공을 백 번 던진다고 해 볼게요.',0],
+    ['peri','던질 때마다 자세가 조금씩 다릅니다. 팔꿈치를 낮게 든 자세, 높게 든 자세, 손목을 많이 꺾은 자세.',1],
+    ['pato','저는 매번 자세가 다른데, 다 안 들어가요.'],
+    ['peri','하하, 그래도 가끔은 들어가죠. 들어갔을 때의 자세를 기억했다가, 다음에는 그 자세로 조금 더 자주 던지는 겁니다.',2],
+    ['peri','반대로 크게 빗나간 자세는 조금 덜 쓰게 되고요.',3],
+    ['peri','핵심은 이겁니다. 결과가 좋았던 행동의 확률은 올리고, 나빴던 행동의 확률은 내린다.',4],
+    ['pato','왜 들어갔는지 분석은 안 하고요?'],
+    ['peri','네. 공이 왜 들어갔는지 물리 법칙을 몰라도 됩니다. 결과만 보고, 각 자세를 고르는 확률을 조정합니다. 정책 경사가 하는 일이 정확히 이것입니다.']
+  ]},
+
+/* 2 ─ 정책 = 확률분포 */
+{ id:'s03', title:'정책은 확률분포', sub:'보상에 따라 막대가 움직인다', src:'Sutton & Barto 2판 13.1절',
+  html:`
+  <div class="s-title"><div class="kick">그림</div><h2>정책 π(a|s): 행동마다 고를 확률</h2></div>
+  <div class="bars" data-in="1">
+    <div class="axis"></div>
+    <div class="col" style="left:0"><div class="pct">33%</div><div class="fill"></div></div>
+    <div class="col" style="left:200px"><div class="pct">34%</div><div class="fill"></div></div>
+    <div class="col" style="left:400px"><div class="pct">33%</div><div class="fill"></div></div>
+    <div class="lab" style="left:-10px">← 왼쪽 밀기</div><div class="lab" style="left:190px">가만히</div><div class="lab" style="left:390px">오른쪽 밀기 →</div>
+  </div>
+  <div class="evlog">
+    <div class="ev" data-in="1"><b>환경: 막대 세우기 (CartPole)</b>수레를 밀어 막대가 쓰러지지 않게 버틴다. 버틴 시간만큼 보상.</div>
+    <div class="ev good" data-in="2"><b>1판</b>오른쪽으로 민 뒤 오래 버팀 · 보상 <span class="th-green">+38</span> → 오른쪽 확률 ↑</div>
+    <div class="ev bad" data-in="3"><b>2판</b>왼쪽으로 민 뒤 금방 쓰러짐 · 보상 <span class="th-red">+6</span> → 왼쪽 확률 ↓</div>
+    <div class="ev" data-in="4"><b>… 수천 판 반복</b>확률이 좋은 행동 쪽으로 쏠린다</div>
+    <div class="ev good" data-in="5" style="display:flex;align-items:center;gap:16px">${TX(R`\pi_{\color{#3ecf8e}\theta}(a\mid s)`, 'style="font-size:30px"')}<span>손잡이 <span class="th-green">θ</span> = 신경망 가중치</span></div>
+  </div>
+  <div class="srcnote">Sutton &amp; Barto 2판 13.1절 · 예시 수치는 설명용</div>`,
+  onStep: barsStep,
+  lines:[
+    ['peri','이제 이 생각을 그림으로 옮겨 보겠습니다. 정책(policy)은 지금 상태를 보고 각 행동을 고를 확률을 내놓는 함수입니다. 그리스 문자 파이로 씁니다.',0],
+    ['peri','막대 세우기 게임을 예로 들겠습니다. 수레를 왼쪽으로 밀기, 가만히 두기, 오른쪽으로 밀기, 세 가지 행동이 있습니다. 처음에는 셋을 거의 3분의 1씩 고릅니다.',1],
+    ['peri','한 판을 해 봤더니, 오른쪽으로 민 뒤에 막대가 오래 버텼습니다. 보상이 컸죠. 그래서 오른쪽을 고를 확률을 조금 올립니다.',2],
+    ['pato','그럼 왼쪽이랑 가만히는 손해 보는 거네요?'],
+    ['peri','그렇습니다. 확률을 다 더하면 항상 1이라서, 하나가 오르면 나머지가 조금씩 내려갑니다.'],
+    ['peri','다음 판에서는 왼쪽으로 밀었다가 막대가 금방 쓰러졌습니다. 그러면 왼쪽 확률을 내립니다.',3],
+    ['peri','이걸 수천 판 반복하면, 확률이 점점 좋은 행동 쪽으로 쏠립니다. 지금은 오른쪽이 70퍼센트를 넘었네요.',4],
+    ['pato','확률을 움직이는 손잡이 같은 게 있는 거네요.'],
+    ['peri','그 손잡이가 신경망의 가중치, 세타입니다. 정책 경사는 이 세타를 어느 방향으로 돌려야 보상이 커지는지 알려 주는 방법입니다.',5]
+  ]},
+
+/* 3 ─ 수식 전개 */
+{ id:'s04', title:'목적함수와 로그 미분 트릭', sub:'수식을 한 줄씩, 말로 풀어서', src:'Sutton & Barto 2판 13.2–13.3절; Spinning Up Part 3',
+  html:`
+  <div class="s-title" style="top:36px"><div class="kick">수식</div><h2 style="font-size:38px">정책 경사 정리, 여섯 줄로</h2></div>
+  <div class="drow" style="top:140px" data-in="1" data-hl="1"><span class="no">1</span><span class="lb">목표: 한 판의<br>총보상 기대값</span>${TX(R`J(\theta)=\mathbb{E}_{\tau\sim\pi_\theta}\big[R(\tau)\big]`)}</div>
+  <div class="drow" style="top:210px" data-in="2" data-hl="2"><span class="no">2</span><span class="lb">그대로 미분하면<br>모든 궤적의 합</span>${TX(R`\nabla_\theta J(\theta)=\int \nabla_\theta\, p_\theta(\tau)\,R(\tau)\,d\tau`)}</div>
+  <div class="drow" style="top:280px" data-in="3" data-hl="3"><span class="no">3</span><span class="lb">로그 미분 트릭<br><span style="font-weight:600">(log-derivative)</span></span>${TX(R`\nabla_\theta\, p_\theta(\tau)=p_\theta(\tau)\,\nabla_\theta \log p_\theta(\tau)`)}</div>
+  <div class="drow" style="top:350px" data-in="4" data-hl="4"><span class="no">4</span><span class="lb">다시 기대값 →<br>여러 판 평균으로</span>${TX(R`\nabla_\theta J(\theta)=\mathbb{E}_{\tau}\big[\nabla_\theta \log p_\theta(\tau)\;R(\tau)\big]`)}</div>
+  <div class="drow" style="top:420px" data-in="5" data-hl="5,6"><span class="no">5</span><span class="lb">궤적 = 시작<br>+ 정책 + 환경</span>${TX(R`\log p_\theta(\tau)=\log\rho_0(s_0)+\sum_t\big[\textcolor{#3ecf8e}{\log\pi_\theta(a_t\mid s_t)}+\log P(s_{t+1}\mid s_t,a_t)\big]`, 'style="font-size:24px"')}</div>
+  <div class="envnote" data-in="6" style="top:490px;padding:4px 12px">시작·환경 항은 θ와 무관 → 미분하면 0</div>
+  <div class="drow" style="top:534px;height:84px;border-radius:16px;background:rgba(62,207,142,.10);border:2px solid #3ecf8e;padding:0 14px;left:58px" data-in="7"><span class="no" style="background:#3ecf8e;color:#0d1117">6</span><span class="lb th-green" style="color:#3ecf8e">정책 경사 정리<br>(REINFORCE 형태)</span>${TX(R`\nabla_\theta J(\theta)=\mathbb{E}_{\tau}\Big[\sum_t \nabla_\theta \log\pi_\theta(a_t\mid s_t)\,G_t\Big],\;\; G_t=\sum_{k=t}^{T} r_k`, 'style="font-size:25px"')}</div>
+  <div class="srcnote">Sutton &amp; Barto 2판 13.2–13.3절 · OpenAI Spinning Up Part 3</div>`,
+  lines:[
+    ['peri','이제 같은 이야기를 수식으로 해 보겠습니다. 한 줄씩 말로 풀어 읽을 테니, 운전 중이시면 귀로만 들으셔도 됩니다.',0],
+    ['peri','첫째 줄. 우리가 키우고 싶은 목표, 제이 세타는 정책 파이 세타로 한 판을 했을 때 받는 총보상의 기대값입니다. 한 판의 기록 전체를 궤적(trajectory), 타우라고 부릅니다.',1],
+    ['peri','둘째 줄. 이것을 세타로 미분하면, 각 궤적이 나올 확률을 미분하고 그 궤적의 보상을 곱해서, 가능한 모든 궤적에 대해 더한 것이 됩니다.',2],
+    ['pato','그런데 가능한 궤적을 전부 더할 수는 없잖아요. 우주 끝까지 가야 할 텐데요.'],
+    ['peri','정확합니다. 그래서 셋째 줄, 로그 미분 트릭(log-derivative trick)을 씁니다. 확률의 미분은, 확률 곱하기 로그 확률의 미분과 같습니다. 로그를 미분하면 원래 값으로 나눈 것이 되니까 성립하죠.',3],
+    ['peri','넷째 줄. 이렇게 바꾸면 앞에 확률이 다시 곱해져서, 전체가 기대값 모양이 됩니다. 기대값은 실제로 여러 판을 해 보고 평균을 내면 근사할 수 있습니다.',4],
+    ['pato','아, 계산할 수 없던 걸, 해 보면 알 수 있는 걸로 바꾼 거군요!'],
+    ['peri','그게 이 트릭의 전부입니다. 다섯째 줄. 궤적의 로그 확률은 세 가지를 더한 것입니다. 시작 상태가 나올 확률, 매 순간 정책이 행동을 고를 확률, 그리고 환경이 다음 상태로 넘어갈 확률의 로그입니다.',5],
+    ['peri','이 중에서 세타에 달린 것은 가운데, 정책 항뿐입니다. 시작 상태와 환경의 물리 법칙은 세타로 미분하면 0이 됩니다. 그래서 환경의 법칙을 몰라도 됩니다.',6],
+    ['peri','마지막 여섯째 줄. 그래서 기울기는, 매 시점마다 고른 행동의 로그 확률 기울기에, 그 시점 이후로 받은 보상의 합 지 티(G_t)를 곱해 모두 더한 것의 기대값입니다.',7],
+    ['pato','자유투로 말하면, 그 자세로 던질 확률을 올리는 방향에 결과 점수를 곱한 거네요.'],
+    ['peri','바로 그겁니다. 점수가 크면 크게 움직이고, 점수가 나쁘면 적게 움직입니다. 그리고 지 티는 그 시점 이후의 보상만 씁니다. 지금 한 행동이 이미 지나간 보상을 바꿀 수는 없으니까요.']
+  ]},
+
+/* 4 ─ REINFORCE 루프 */
+{ id:'s05', title:'REINFORCE 알고리즘', sub:'굴리고 → 거꾸로 더하고 → 옮긴다', src:'Williams (1992); Sutton & Barto 2판 13.3절',
+  html:`
+  <div class="s-title"><div class="kick">알고리즘</div><h2>REINFORCE <span style="font-size:26px;color:var(--st-tx2);font-weight:600">· Williams, 1992</span></h2></div>
+  <svg style="position:absolute;left:0;top:0" width="1280" height="720" viewBox="0 0 1280 720">
+    <defs><marker id="lp" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3ecf8e"/></marker></defs>
+    <path class="draw" pathLength="1" data-in="2" d="M860 220 Q 1010 240 1010 312" fill="none" stroke="#3ecf8e" stroke-width="5" marker-end="url(#lp)"/>
+    <path class="draw" pathLength="1" data-in="3" d="M820 440 L 560 440" fill="none" stroke="#3ecf8e" stroke-width="5" marker-end="url(#lp)"/>
+    <path class="draw" pathLength="1" data-in="4" d="M300 315 Q 300 230 420 215" fill="none" stroke="#3ecf8e" stroke-width="5" marker-end="url(#lp)"/>
+    <text x="690" y="330" text-anchor="middle" fill="#3ecf8e" font-size="26" font-weight="800" data-in="4">↻ 반복</text>
+  </svg>
+  <div class="node" style="left:430px;top:150px;width:420px" data-in="1" data-hl="1"><div class="h"><i>1</i>한 판 해 보기</div><div class="d">지금 정책 π<sub>θ</sub>로 끝까지 진행하며<br>상태 · 행동 · 보상을 기록</div></div>
+  <div class="node" style="left:830px;top:320px;width:380px" data-in="2" data-hl="2"><div class="h"><i>2</i>거꾸로 더하기</div><div class="d">각 시점 이후 보상의 합 G<sub>t</sub> 계산</div>${TX(R`G_t=r_t+r_{t+1}+\cdots+r_T`, 'style="font-size:24px;margin-top:8px"')}</div>
+  <div class="node" style="left:72px;top:320px;width:480px" data-in="3" data-hl="3"><div class="h"><i>3</i>θ를 조금 옮기기</div><div class="d">유도한 기울기 방향으로 학습률 α만큼</div>${TX(R`\theta\leftarrow\theta+\alpha\sum_t \nabla_\theta\log\pi_\theta(a_t\mid s_t)\,G_t`, 'style="font-size:23px;margin-top:8px"')}</div>
+  <div class="card" style="position:absolute;left:72px;right:72px;top:512px;padding:12px 22px;font-size:21px;border-color:#ffd166" data-in="5"><b style="color:#ffd166">온-폴리시(on-policy)</b> — 지난 판 데이터는 버린다. 기울기 식이 '지금 정책으로 모은 데이터'에서만 맞기 때문. → 데이터를 많이 먹는다 → 6편 PPO가 손보는 지점</div>
+  <div class="srcnote">Williams (1992) · Sutton &amp; Barto 2판 13.3절</div>`,
+  lines:[
+    ['peri','방금 유도한 식을 그대로 알고리즘으로 만든 것이 리인포스(REINFORCE)입니다. 1992년 로널드 윌리엄스(Ronald Williams)가 발표했습니다.',0],
+    ['peri','첫째 단계. 지금의 정책으로 한 판을 끝까지 해 봅니다. 그 과정의 상태, 행동, 보상을 모두 기록합니다.',1],
+    ['peri','둘째 단계. 기록을 끝에서부터 거꾸로 훑으면서, 각 시점 이후에 받은 보상의 합, 지 티를 계산합니다.',2],
+    ['pato','끝까지 가 봐야 점수를 매길 수 있으니까 거꾸로 가는 거군요.'],
+    ['peri','맞습니다. 셋째 단계. 각 시점의 로그 확률 기울기에 지 티를 곱해 더하고, 세타를 그 방향으로 학습률 알파만큼 조금 옮깁니다.',3],
+    ['peri','그리고 다시 첫째 단계로 돌아갑니다. 바뀐 정책으로 새 판을 하는 거죠.',4],
+    ['pato','그럼 예전 판 기록은요? 버리기 아깝잖아요.'],
+    ['peri','버립니다. 이 기울기 식은 지금 정책으로 모은 데이터에서만 맞기 때문입니다. 이런 성질을 온-폴리시(on-policy)라고 합니다. 데이터를 많이 먹는 이유이고, 나중에 PPO가 손보는 부분이기도 합니다.',5]
+  ]},
+
+/* 5 ─ 분산과 베이스라인 */
+{ id:'s06', title:'분산 문제와 베이스라인', sub:'평균보다 잘했을 때만 올린다', src:'Sutton & Barto 2판 13.4절; Spinning Up Part 3',
+  html:`
+  <div class="s-title" style="top:40px"><div class="kick">약점과 처방</div><h2 style="font-size:40px">모두 칭찬하면 누가 잘했는지 모른다</h2></div>
+  <div class="vpan" style="left:72px" data-in="1"><div class="h th-red">베이스라인 없음<span>기울기가 판마다 제각각</span></div>
+    <svg width="466" height="250" viewBox="0 0 540 290" style="margin-left:37px"><defs>${marker('#ff7b72')}</defs>${arrows(270,165,NOISY,'#ff7b72')}<circle cx="270" cy="165" r="6" fill="#e6edf3"/></svg></div>
+  <div class="vpan" style="left:668px" data-in="2"><div class="h th-green">b를 뺀 뒤<span>방향은 같고 흔들림만 작게</span></div>
+    <svg width="466" height="250" viewBox="0 0 540 290" style="margin-left:37px"><defs>${marker('#3ecf8e')}</defs>${arrows(200,175,TIGHT,'#3ecf8e')}<circle cx="200" cy="175" r="6" fill="#e6edf3"/></svg></div>
+  <div style="position:absolute;left:72px;top:424px;display:flex;align-items:center;gap:22px" data-in="3"><span class="chipx" style="background:rgba(62,207,142,.15);color:#3ecf8e">어드밴티지 (advantage)</span>${TX(R`A_t = G_t - b(s_t)`, 'style="font-size:30px"')}<span class="sm">평균보다 얼마나 나았나</span></div>
+  <div style="position:absolute;left:72px;top:490px;display:flex;align-items:center;gap:22px" data-in="4"><span class="chipx">왜 기대값이 그대로?</span>${TX(R`\mathbb{E}_{a\sim\pi_\theta}\big[\nabla_\theta\log\pi_\theta(a\mid s)\,b\big]=b\,\nabla_\theta\!\sum_a\pi_\theta(a\mid s)=b\,\nabla_\theta 1=0`, 'style="font-size:25px"')}</div>
+  <div class="card" style="position:absolute;left:72px;top:556px;padding:10px 20px;font-size:22px;border-color:#3ecf8e" data-in="6">보통 <b class="th-green">b(s) = V(s)</b> (그 상태의 가치) → V를 신경망으로 배우면 <b>5편 Actor-Critic</b></div>
+  <div class="srcnote">Sutton &amp; Barto 2판 13.4절 · 화살표는 설명용 그림</div>`,
+  lines:[
+    ['peri','리인포스에는 큰 약점이 있습니다. 기울기의 분산(variance)이 매우 큽니다.',0],
+    ['peri','막대 세우기에서 모든 판의 보상이 백 점 근처라고 해 봅시다. 그러면 무슨 행동을 했든 전부 좋았다며 확률을 올리게 됩니다. 판마다 운도 섞여서, 기울기 방향이 이리저리 흔들립니다.',1],
+    ['pato','반 전체가 다 칭찬받으면, 누가 진짜 잘했는지 모르는 거네요.'],
+    ['peri','정확합니다. 그래서 기준점, 베이스라인(baseline) 비를 뺍니다. 평소 받던 점수보다 잘했을 때만 확률을 올리고, 못했으면 내리는 거죠. 기울기 방향은 그대로 두고 흔들림만 줄어듭니다.',2],
+    ['peri','지 티에서 베이스라인을 뺀 값을 어드밴티지(advantage), 에이라고 부릅니다. 평균보다 얼마나 나았는가, 라는 뜻입니다.',3],
+    ['pato','그런데 아무 숫자나 빼도 돼요? 답이 바뀔 것 같은데요.'],
+    ['peri','좋은 질문입니다. 행동과 상관없는 값이라면 기대값은 바뀌지 않습니다. 직관은 이렇습니다. 한 상태에서 모든 행동의 확률을 더하면 항상 1이죠. 1은 상수라서, 미분하면 0입니다.',4],
+    ['peri','그래서 상수 비에 로그 확률 기울기를 곱해 평균을 내면, 비 곱하기 1의 미분, 곧 0이 됩니다. 평균은 그대로 두고 흔들림만 줄이는 셈입니다.',5],
+    ['peri','보통은 그 상태의 가치, 브이 에스(V(s))를 베이스라인으로 씁니다. 이 브이를 따로 신경망으로 배우면, 그것이 다음 편의 액터-크리틱(Actor-Critic)입니다.',6]
+  ]},
+
+/* 6 ─ 구현: 코드 + 지시 체크리스트 */
+{ id:'s07', title:'구현을 지시하려면', sub:'PyTorch 9줄 + AI 지시 체크리스트', src:'OpenAI Spinning Up — VPG 구현; PyTorch torch.distributions 문서',
+  html:`
+  <div class="s-title" style="top:40px"><div class="kick">구현 · 코드 레벨</div><h2 style="font-size:40px">수식이 코드에서는 이렇게 생겼다</h2></div>
+  <div class="code" style="position:absolute;left:60px;top:150px;width:760px;font-size:19px;padding:18px 20px" data-in="1"><span class="cl" data-hl="1">logits = policy(obs)                      <span class="c"># 행동별 점수</span></span><span class="cl" data-hl="1">dist = torch.distributions.<span class="f">Categorical</span>(logits=logits)</span><span class="cl" data-hl="2">action = dist.<span class="f">sample</span>()</span><span class="cl" data-hl="2">logp = dist.<span class="f">log_prob</span>(action)            <span class="c"># log πθ(a|s)</span></span><span class="cl"><span class="c"># … 한 판이 끝난 뒤</span></span><span class="cl" data-hl="3">G = <span class="f">discounted_returns</span>(rewards, gamma=<span class="n">0.99</span>)</span><span class="cl" data-hl="3">adv = (G - G.<span class="f">mean</span>()) / (G.<span class="f">std</span>() + <span class="n">1e-8</span>) <span class="c"># b = 평균</span></span><span class="cl" data-hl="4">loss = <span class="k">-</span>(logp * adv.<span class="f">detach</span>()).<span class="f">mean</span>()</span><span class="cl" data-hl="4">opt.<span class="f">zero_grad</span>()</span><span class="cl" data-hl="4">loss.<span class="f">backward</span>()</span><span class="cl" data-hl="4">opt.<span class="f">step</span>()</span></div>
+  <div style="position:absolute;left:850px;top:150px;width:370px;display:flex;flex-direction:column;gap:14px">
+    <div class="th-card-h" data-in="5" style="margin:0">AI에게 이렇게 지시하라</div>
+    <div class="chk" data-in="6"><i>1</i><div>어드밴티지는 <code>detach()</code> — 기울기가 흐르지 않게</div></div>
+    <div class="chk" data-in="6"><i>2</i><div>손실의 <b>부호</b>와 리턴 정규화를 확인</div></div>
+    <div class="chk" data-in="6"><i>3</i><div>에피소드 평균 보상 곡선을 로그로 남겨라</div></div>
+  </div>
+  <div class="card" style="position:absolute;left:60px;top:480px;width:760px;padding:12px 20px;font-size:22px" data-in="4">부호 <b class="th-red">−</b>: 옵티마이저는 손실을 <b>줄인다</b> → 보상을 <b>키우려면</b> 마이너스를 붙인다</div>
+  <div class="srcnote">OpenAI Spinning Up VPG · PyTorch torch.distributions 문서</div>`,
+  lines:[
+    ['peri','이제 구현을 지시할 때 꼭 알아야 할 부분만 코드로 보겠습니다. 파이토치(PyTorch)로 아홉 줄입니다.',0],
+    ['peri','첫 두 줄은 정책 신경망이 행동마다 점수, 로짓(logits)을 내놓고, 그것을 범주형 분포(Categorical)로 감싸는 부분입니다.',1],
+    ['peri','그 분포에서 행동을 하나 뽑고, 뽑은 행동의 로그 확률, 로그 프롭(log_prob)을 함께 저장합니다. 이것이 수식의 로그 파이 항입니다.',2],
+    ['pato','아까 그 무서운 기호가 함수 한 줄이었어요?'],
+    ['peri','네. 한 판이 끝나면 보상을 거꾸로 더해 지 티를 만들고, 평균을 빼고 표준편차로 나눠서 어드밴티지로 씁니다. 여기서는 평균이 베이스라인 역할을 합니다.',3],
+    ['peri','손실은 로그 확률 곱하기 어드밴티지의 평균에 마이너스를 붙인 값입니다. 옵티마이저는 손실을 줄이는 쪽으로 움직이니까, 마이너스를 붙여야 보상을 키우는 쪽으로 갑니다.',4],
+    ['pato','부호 하나 빼먹으면 일부러 지는 법을 열심히 배우겠네요.'],
+    ['peri','실제로 자주 나는 버그입니다. 그래서 AI에게 구현을 맡길 때는 세 가지를 꼭 말하세요.',5],
+    ['peri','하나, 어드밴티지는 디태치(detach)해서 기울기가 흐르지 않게 할 것. 둘, 손실의 부호와 리턴 정규화를 확인할 것. 셋, 에피소드 평균 보상 곡선을 로그로 남길 것.',6]
+  ]},
+
+/* 7 ─ 다음 편 지도 */
+{ id:'s08', title:'다음 편 예고: 지도', sub:'Actor-Critic → TRPO → PPO → RLHF', src:'Schulman et al. 2015 (TRPO), 2017 (PPO); Ouyang et al. 2022',
+  html:`
+  <div class="s-title"><div class="kick">지도 · 다음 편 예고</div><h2>오늘 배운 것은 어디쯤일까</h2></div>
+  <svg style="position:absolute;left:0;top:0" width="1280" height="720" viewBox="0 0 1280 720">
+    <defs><marker id="mp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9da7b3"/></marker></defs>
+    <g class="mapn" opacity=".55"><rect x="72" y="200" width="230" height="80" rx="14"/><text x="187" y="236" text-anchor="middle">Q-러닝 · DQN</text><text class="s" x="187" y="262" text-anchor="middle">3편 · 가치 기반</text></g>
+    <g class="mapn today" data-in="0"><rect x="72" y="360" width="230" height="90" rx="14"/><text x="187" y="398" text-anchor="middle">REINFORCE</text><text class="s" x="187" y="426" text-anchor="middle" style="fill:#3ecf8e">4편 · 오늘</text></g>
+    <path class="draw" pathLength="1" data-in="1" d="M302 405 L 400 405" stroke="#9da7b3" stroke-width="3" marker-end="url(#mp)"/>
+    <g class="mapn" data-in="1" data-hl="1"><rect x="405" y="360" width="250" height="90" rx="14"/><text x="530" y="398" text-anchor="middle">Actor-Critic</text><text class="s" x="530" y="426" text-anchor="middle">5편 · 배우 + 비평가 V(s)</text></g>
+    <path class="draw" pathLength="1" data-in="2" d="M655 405 Q 700 300 760 280" stroke="#9da7b3" stroke-width="3" fill="none" marker-end="url(#mp)"/>
+    <g class="mapn" data-in="3" data-hl="3"><rect x="765" y="230" width="230" height="90" rx="14"/><text x="880" y="268" text-anchor="middle">TRPO</text><text class="s" x="880" y="296" text-anchor="middle">KL 발산으로 이동 제한</text></g>
+    <path class="draw" pathLength="1" data-in="4" d="M880 320 L 880 400" stroke="#9da7b3" stroke-width="3" marker-end="url(#mp)"/>
+    <g class="mapn" data-in="4" data-hl="4"><rect x="765" y="405" width="230" height="90" rx="14"/><text x="880" y="443" text-anchor="middle">PPO</text><text class="s" x="880" y="471" text-anchor="middle">6편 · 비율 클리핑</text></g>
+    <path class="draw" pathLength="1" data-in="5" d="M995 450 L 1040 450" stroke="#9da7b3" stroke-width="3" marker-end="url(#mp)"/>
+    <g class="mapn" data-in="5" data-hl="5"><rect x="1045" y="405" width="170" height="90" rx="14"/><text x="1130" y="443" text-anchor="middle">RLHF</text><text class="s" x="1130" y="471" text-anchor="middle">12편 · LLM</text></g>
+    <g data-in="2"><rect x="405" y="520" width="590" height="70" rx="14" fill="rgba(255,209,102,.10)" stroke="#ffd166"/><text x="700" y="563" text-anchor="middle" fill="#ffd166" font-size="23" font-weight="700">다음 문제: 한 번에 너무 멀리 움직이면 학습이 무너진다</text></g>
+  </svg>
+  <div class="srcnote">Schulman et al. 2015 (TRPO), 2017 (PPO) · Ouyang et al. 2022 (InstructGPT)</div>`,
+  lines:[
+    ['peri','오늘 배운 리인포스가 강화학습 지도에서 어디쯤인지 보고 마치겠습니다.',0],
+    ['peri','리인포스에 베이스라인을 더했죠. 그 베이스라인을 신경망으로 배우면 액터-크리틱이 됩니다. 행동하는 배우와 점수를 매기는 비평가가 함께 학습합니다. 다음 5편의 주제입니다.',1],
+    ['pato','배우랑 비평가가 한 팀이라니, 드라마 촬영장 같네요.'],
+    ['peri','그다음 문제는 한 번에 너무 멀리 움직이는 것입니다. 정책이 한 번에 크게 바뀌면 학습이 무너질 수 있거든요.',2],
+    ['peri','그래서 티알피오(TRPO)는 이전 정책과 새 정책의 차이를 케이엘 발산(KL divergence)으로 재서, 정해진 한도 안에서만 움직이게 합니다.',3],
+    ['peri','피피오(PPO)는 같은 생각을 더 간단하게, 새 정책과 옛 정책의 확률 비율을 일정 범위로 잘라 내는 클리핑(clipping)으로 구현합니다. 6편에서 다룹니다.',4],
+    ['pato','그 피피오가 챗봇 훈련에도 쓰인다는 거죠?'],
+    ['peri','네, 12편 알엘에이치에프(RLHF)에서 다시 만납니다. 오늘 배운 로그 확률 곱하기 어드밴티지가 거기서도 그대로 나옵니다.',5]
+  ]},
+
+/* 8 ─ 복습 퀴즈 */
+{ id:'s09', title:'복습 퀴즈', sub:'소리 내서 답해 보기', src:'이 강의 장면 s04, s06',
+  html:`
+  <div class="s-title"><div class="kick">복습</div><h2>퀴즈 두 개 — 소리 내서 답해 보세요</h2></div>
+  <div class="qz" style="top:200px" data-in="1"><div class="qq"><b>Q1</b>모든 궤적을 더할 수 없는 문제를 무엇으로 풀었나?</div>
+    <div class="ans" data-in="2"><b>로그 미분 트릭.</b> 기울기를 기대값 모양으로 바꿔, 여러 판의 평균으로 근사할 수 있게 했다.</div></div>
+  <div class="qz" style="top:420px" data-in="3"><div class="qq"><b>Q2</b>베이스라인을 빼도 기울기의 기대값이 그대로인 이유는?</div>
+    <div class="ans" data-in="4"><b>확률의 합은 항상 1</b>이고, 상수 1의 미분은 0. 평균은 그대로, 흔들림만 줄어든다.</div></div>
+  <div class="srcnote">이 강의 s04 · s06</div>`,
+  lines:[
+    ['peri','마지막으로 복습 퀴즈 두 개입니다. 운전 중이시면 소리 내서 답해 보세요.',0],
+    ['peri','첫 번째. 가능한 모든 궤적을 더할 수 없다는 문제를, 무엇으로 해결했을까요?',1],
+    ['pause','답을 소리 내서 말해 보세요'],
+    ['peri','정답은 로그 미분 트릭입니다. 기울기를 기대값 모양으로 바꿔서, 여러 판을 해 보고 평균을 내면 되게 만들었죠.',2],
+    ['peri','두 번째. 베이스라인을 빼도 기울기의 기대값이 그대로인 이유는 무엇일까요?',3],
+    ['pause','답을 소리 내서 말해 보세요'],
+    ['peri','한 상태에서 정책의 확률을 모두 더하면 항상 1이고, 상수의 미분은 0이기 때문입니다. 평균은 그대로 두고 흔들림만 줄입니다.',4],
+    ['pato','둘 다 맞히셨으면, 오늘 자유투는 성공입니다!'],
+    ['peri','다음 5편, 액터-크리틱에서 뵙겠습니다.']
+  ]}
+];
+
+Peripato.watch({
+  kind:'theory',
+  device:'갤럭시 S25', avatar:'최',
+  lesson:{
+    title:'정책 경사(Policy Gradient): 좋았던 행동을 더 자주',
+    series:'강화학습 기초', seriesIndex:'4/12편', seriesMeta:'원천 이론 시리즈 · 편당 12–18분',
+    created:'2026-11-28 생성 · 장면 9개',
+    voices:'음성: 페리 Supertonic M3 · 파토 Supertonic F2 (서버 로컬 TTS)',
+    channelFace:'페',
+    desc:'가치를 거치지 않고 정책을 직접 배우는 방법. 자유투 비유 → 확률 막대 그림 → 로그 미분 트릭 수식 → REINFORCE → 베이스라인 → PyTorch 9줄 순서로 설명합니다.',
+    goals:[
+      '정책을 "상태별 행동 확률"로 이해하고, 정책 경사가 그 확률을 어떻게 움직이는지 말로 설명할 수 있다',
+      '로그 미분 트릭이 왜 필요한지(계산 불가 → 샘플 평균) 설명할 수 있다',
+      '베이스라인이 기대값은 그대로 두고 분산만 줄이는 이유를 설명할 수 있다',
+      'REINFORCE 구현을 AI에게 지시할 때 확인할 세 가지(detach, 부호, 학습 곡선)를 안다'
+    ],
+    extra:`<b>이 유형(원천 이론 시리즈)의 제작 방식</b><ol style="margin:6px 0;padding-left:20px">
+      <li><b>개념 지도</b>: 주제(강화학습)를 개념 노드와 선수 관계로 그린다.</li>
+      <li><b>선수 개념 순서</b>: 지도를 위상 정렬해 배우는 순서를 정한다 (MDP → 가치 → 정책 → Actor-Critic → PPO …).</li>
+      <li><b>시리즈 분할</b>: 편당 10–20분, 한 편에 새 개념 1–2개. 이 시리즈는 12편.</li>
+      <li><b>표준 교재 기준</b>: Sutton &amp; Barto 2판, OpenAI Spinning Up을 뼈대로 표기·용어를 맞추고, 원 논문(Williams 1992 등)으로 확인한다.</li>
+      <li><b>편 구성</b>: 지난 편 30초 복습 → 오늘의 질문 → 비유 → 그림 → 수식(말로 풀기) → 알고리즘 → 짧은 코드 + AI 지시 체크리스트 → 다음 편 지도 → 소리 내어 답하는 퀴즈.</li></ol>`,
+    tags:['강화학습','PolicyGradient','REINFORCE','베이스라인','이론']
+  },
+  speakers:{
+    peri:{name:'페리', role:'강의자', color:'#6ea8ff', face:'페', pitch:0.9, rate:1.05, voiceIdx:0},
+    pato:{name:'파토', role:'감초', color:'#ffb547', face:'파', pitch:1.25, rate:1.1, voiceIdx:1}
+  },
+  series:[
+    {title:'강화학습이란: 에이전트·환경·보상', short:'1 에이전트·환경·보상', dur:'13:20', progress:1},
+    {title:'마르코프 결정 과정(MDP)과 벨만 방정식', short:'2 MDP와 벨만', dur:'16:05', progress:1},
+    {title:'가치 기반 학습: Q-러닝과 DQN', short:'3 Q-러닝·DQN', dur:'17:40', progress:1},
+    {title:'정책 경사(Policy Gradient): 좋았던 행동을 더 자주', short:'4 정책 경사', dur:'14:50', progress:.35, cur:true},
+    {title:'Actor-Critic: 배우와 비평가', short:'5 Actor-Critic', dur:'15:10'},
+    {title:'TRPO와 PPO: 너무 멀리 가지 않기', short:'6 TRPO·PPO', dur:'18:30'},
+    {title:'탐험과 엔트로피 보너스', short:'7 탐험', dur:'12:45'},
+    {title:'연속 행동: DDPG · TD3 · SAC', short:'8 연속 행동', dur:'17:55'},
+    {title:'모델 기반 강화학습: 세계 모델 배우기', short:'9 모델 기반', dur:'16:20'},
+    {title:'오프라인 강화학습: 모아 둔 데이터로만', short:'10 오프라인 RL', dur:'15:40'},
+    {title:'모방 학습과 역강화학습', short:'11 모방 학습', dur:'14:30'},
+    {title:'RLHF: 언어 모델과 강화학습', short:'12 RLHF', dur:'19:10', note:'생성 예약됨 · 오늘 밤'}
+  ],
+  otherDevice:'4편 3:10',
+  qa:[
+    {scene:'s04', q:'로그 미분 트릭은 왜 "트릭"이라고 불러요? 그냥 미분 공식 아닌가요?',
+     a:'수학적으로는 ∇log p = ∇p / p 라는 공식 하나입니다. 트릭인 이유는 <b>계산할 수 없는 합(모든 궤적)</b>을 <b>샘플 평균으로 추정할 수 있는 기대값</b>으로 바꿔 주기 때문입니다. 통계에서는 점수 함수(score function) 추정량, 또는 우도비(likelihood ratio) 방법이라고도 부릅니다.',
+     src:'Sutton &amp; Barto 2판 13.3절 · Williams (1992)'},
+    {scene:'s06', q:'베이스라인으로 왜 하필 V(s)를 써요?',
+     a:'상태마다 "평소에 기대하는 점수"를 빼 주면, 좋은 상태에 있었다는 <b>운</b>과 좋은 행동을 골랐다는 <b>실력</b>이 분리됩니다. 분산을 최소로 하는 엄밀한 베이스라인은 따로 있지만, V(s)가 그에 가깝고 배우기 쉬워 표준이 되었습니다.',
+     src:'Sutton &amp; Barto 2판 13.4절 · OpenAI Spinning Up Part 3'},
+    {scene:'s07', mode:'깊게 파기 (생성 세션 재개)', q:'loss에 마이너스를 붙이는 대신 옵티마이저를 최대화로 바꿔도 되나요?',
+     a:'됩니다. 최근 PyTorch의 SGD·Adam 등에는 <code>maximize=True</code> 옵션이 있습니다. 다만 실제 구현은 정책 손실에 가치 손실·엔트로피 항을 더해 한 번에 backward 하는 경우가 많아서, 관례적으로 부호를 붙여 "최소화" 하나로 통일합니다. AI에게 지시할 때도 "손실은 최소화 기준으로, 정책 항은 부호를 붙여서"라고 말하면 헷갈리지 않습니다.',
+     src:'PyTorch torch.optim 문서 · Spinning Up VPG 코드'}
+  ],
+  sources:[
+    {t:'Sutton &amp; Barto, <i>Reinforcement Learning: An Introduction</i> 2판 (2018), 13장', d:'13.1 정책 근사 · 13.2 정책 경사 정리 · 13.3 REINFORCE · 13.4 베이스라인 — 장면 s03–s06'},
+    {t:'Williams (1992), Simple statistical gradient-following algorithms for connectionist reinforcement learning', d:'Machine Learning 8 · REINFORCE 원 논문 — 장면 s05'},
+    {t:'Sutton, McAllester, Singh, Mansour (2000), Policy Gradient Methods for RL with Function Approximation', d:'NeurIPS · 정책 경사 정리'},
+    {t:'OpenAI Spinning Up, Part 3: Intro to Policy Optimization', d:'유도 과정과 VPG 구현 — 장면 s04, s07'},
+    {t:'Schulman et al. (2015) TRPO · (2017) PPO', d:'다음 편 예고 — 장면 s08'}
+  ],
+  notice:'<b>템플릿 시안</b> · 장면 길이는 대본 글자 수로 추정합니다. 실제 강의는 서버의 로컬 TTS로 2인 음성을 만들고 강제 정렬로 단어 시각을 맞춥니다. 🔊 버튼을 누르면 브라우저 음성으로 미리 들을 수 있습니다. 주소 끝에 <code>?s=3&amp;step=4</code>를 붙이면 그 장면·단계로 바로 갑니다.',
+  scenes
+});
+</script>
+</body>
+</html>
