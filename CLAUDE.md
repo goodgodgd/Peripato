@@ -97,7 +97,8 @@ Peripato/
 ├── SPEC.html          # 기술 사양, 결정 사항, 강의 유형별 설계 (브라우저로 열기)
 ├── research/          # 심화 조사 결과 (TTS, 강제 정렬, headless, 논문·코드 파이프라인 등)
 ├── design/            # 화면·슬라이드 디자인 시안 (index.html = 홈, 유형별 시청 화면 4종)
-│   └── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
+│   ├── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
+│   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md)
 ├── server/            # API 서버, 작업 큐, claude -p 호출 (Python/FastAPI 예정)
 ├── studio/            # 서버의 Claude Code가 작업하는 공간의 템플릿
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)

@@ -56,3 +56,4 @@ description: 강화학습·SLAM·확률 추론처럼 원천적인 분야나 개�
 - [ ] 코드는 실행 가능 형태이거나 "의사코드"라고 밝혔다.
 - [ ] `scene-author` 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/theory.html`
+- 페이지 형식 견본(장면 유형마다 한 장): `/home/ian/work/Peripato/design/themes/<테마>/theory.html` — 같은 장면 유형은 이 견본의 배치와 클래스를 그대로 쓴다.

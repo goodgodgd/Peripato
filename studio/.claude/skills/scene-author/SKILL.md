@@ -17,6 +17,14 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 - 대본 줄 형식은 `[who, text, step, sec]` (sec는 pause 줄의 멈춤 초).
 - 공용 부품: `.card`, `.chipx`, `.big`/`.mid`/`.sm`, `.code`(+ `.k .f .s .c .n` 강조), `.tex`(KaTeX).
 
+## 1.5 테마와 페이지 형식 (모양은 여기를 따른다)
+
+- 최종 테마는 4개다: `quarterly`(밝음·학술지), `linen`(밝음·카드), `commit`(어두움·터미널), `sumi`(어두움·먹색). 위치: `/home/ian/work/Peripato/design/themes/` (`README.md`, `index.html`).
+- 강의 유형마다 **페이지 형식 견본 덱**이 있다: `design/themes/<테마>/<유형>.html` (원본은 `src/<유형>.html`). 장면을 만들 때 그 유형 덱에서 같은 페이지 유형을 찾아 배치와 클래스를 그대로 쓴다. 한 강의는 테마 하나만 쓴다.
+- 색·서체·모양은 `<테마>/theme.css`의 토큰으로만 쓴다. 장면에 색을 직접 적지 않는다.
+- **글자 크기·여백은 테마 규칙이 1절보다 우선한다**: 본문 32px 이상, 보조·표 셀·코드 26px 이상, 라벨·출처 22px 이상, 제목 52px 한 줄, 보이는 요소는 y 32–640(아래 80px이 자막 자리). 1절의 수치(44px 제목, 24px 본문, y 620)와 유형색은 `design/assets` 예시 엔진 기준이다.
+- 검사: `design/themes/check.sh` (결과 CLEAN).
+
 ## 2. 단계 규약 (대사와 맞물림)
 
 - 대본 줄의 `cue` 값 = 장면의 현재 단계. 단계가 바뀌면:

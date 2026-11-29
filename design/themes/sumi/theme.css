@@ -1,0 +1,32 @@
+/* Sumi — 어두움 · 먹색 슬레이트. 회색 기운의 먹색 바탕, 고딕, 구리색 + 청회색.
+   시그니처: 강조 카드의 모서리 ㄱ자 눈금(왼쪽 위·오른쪽 아래), 마름모 구간 표시. */
+:root{--bg:#1d1f22;--card:#272a2f;--tx:#e5e3dc;--sub:#acaeb3;--line:#3c4048;--hair:#3c4048;
+--ac:#cf9172;--ac2:#97adc4;--k3:#b9b38a;--ac-soft:#332a26;--ac2-soft:#262d36;
+--bad:#d48a8a;--bad-soft:#342628;--good:#9dbf9f;--good-soft:#253029;
+--flow:#acaeb3;--cnd:#cf9172;--main:#cf9172;
+--shell-bg:#141517;--shell-rail:#181a1d;--shell-accent:#cf9172;
+--f-title:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-body:var(--f-title);--f-mono:'IBM Plex Mono','Pretendard','Noto Sans KR',monospace;--f-label:var(--f-title);--f-num:var(--f-title);
+--w-title:700;--w-num:700;--rx:10px;--rxp:10px;--bw:1px;--fw:2px;--dash:6 6}
+.slide .kick{font-weight:600}
+.slide .kick::before{content:"";width:10px;height:10px;background:var(--ac);transform:rotate(45deg);margin:0 4px 0 2px}
+.slide .card.hl::before,.slide .card.hl::after,.slide .stats li:first-child::before,.slide .stats li:first-child::after{content:"";position:absolute;width:16px;height:16px;border:0 solid var(--ac);pointer-events:none}
+.slide .card.hl::before,.slide .stats li:first-child::before{top:-1px;left:-1px;border-width:3px 0 0 3px;border-top-left-radius:10px}
+.slide .card.hl::after,.slide .stats li:first-child::after{bottom:-1px;right:-1px;border-width:0 3px 3px 0;border-bottom-right-radius:10px}
+.slide .stats li:first-child{background:var(--ac-soft);border-color:var(--ac)}
+.slide .stats li:first-child .lb{color:var(--ac)}
+.slide .lbl,.slide .lb{font-family:var(--f-mono);font-weight:500}
+.slide .brand::after{content:"";order:-1;width:72px;height:2px;background:var(--ac);margin-bottom:22px}
+.slide .toc li{border:1px solid var(--line);border-radius:10px;background:var(--card);height:92px;margin-bottom:12px;padding:0 24px}
+.slide .toc li:last-child{margin-bottom:0}
+.slide .toc b{font:600 26px var(--f-mono)}
+.slide .toc li:nth-child(even) b{color:var(--ac2)}
+.slide .toc li.now{background:var(--ac-soft);border-color:var(--ac)}
+.slide .nd{fill:var(--bg);stroke:var(--ac2);stroke-width:2.5px;r:9px}
+.slide .nd.hl{fill:var(--ac);stroke:var(--ac);r:11px}
+.slide .fl.main{stroke-width:2.5px}
+.slide .rule{display:none}
+.slide .cmp .hl td{border-bottom-color:var(--ac)}
+.slide .tex.big{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.slide .bub{border:1px solid var(--line);border-top:4px solid var(--bc)}
+.slide .ch.hl{border-left-width:3px}
+.slide .chip.todo{border-style:solid;background:none}

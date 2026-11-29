@@ -1,0 +1,115 @@
+@@ 표지 | 샘플 강의 · 시리즈 3/8
+<div class="body cover">
+<div class="brand a1"><p class="lbl">원천 이론 · 확률 추론 기초 3/8</p><h1>KL 발산</h1><p class="tag">두 분포는<br>얼마나 다른가?</p><p class="sub">선수 편 · 엔트로피 · 약 15분</p></div>
+<ol class="toc"><li class="a2"><b>01</b><span>확률과 기댓값</span><em>지난 편</em></li><li class="a2"><b>02</b><span>엔트로피</span><em>지난 편</em></li><li class="now a3"><b>03</b><span>KL 발산</span><em>오늘</em></li><li class="a4"><b>04</b><span>교차 엔트로피</span><em>다음 편</em></li><li class="a5"><b>05</b><span>변분 추론</span><em>그다음</em></li></ol>
+</div>
+
+@@ 지난 편 30초 | 시리즈 2편 요약
+<h2>지난 편: 엔트로피는 놀람의 평균</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card a1"><span class="lbl">지난 편 한 줄</span><div class="ctr"><p class="ct">엔트로피 = 놀람의 평균</p><p class="mid28">분포 하나가 얼마나<br>예측하기 어려운지 잰다</p></div></div>
+<div class="card a2"><span class="lbl">그 한계</span><div class="ctr"><p class="ct">분포가 둘이면?</p><p class="mid28">내 예측이 실제와 얼마나<br>다른지는 말해 주지 않는다</p></div></div></div>
+<div class="card hl a3"><span class="lbl">오늘의 질문</span><p class="ask">틀린 분포를 믿으면 얼마나 손해일까?</p></div>
+</div>
+
+@@ 비유 · 극소 예시 | 샘플 숫자 · 개념 설명용
+<h2>틀린 지도로 걷는 손해</h2>
+<div class="body two">
+<div class="card a1"><span class="lbl">비유</span>
+<svg class="grow" width="470" height="250" viewBox="0 0 470 250">
+<path class="cQ f2" d="M50 180 C150 270 400 280 450 52"/><path class="cP dr" pathLength="1" d="M50 180 C180 160 320 80 450 52"/>
+<circle class="dotT" cx="50" cy="180" r="11"/><circle class="dotT" cx="450" cy="52" r="11"/>
+<text class="ts" x="8" y="152">출발</text><text class="ts mid" x="440" y="26">도착</text>
+<text class="tr tP" x="130" y="98">P 진짜 길</text><text class="tr tQ f2" x="232" y="198">Q 믿은 길</text></svg>
+<p class="say a3">틀린 지도 Q를 믿고 걸으면,<br><span class="mk">돌아간 만큼</span>이 KL 발산이다.</p></div>
+<div class="card a2"><span class="lbl">극소 예시 · 날씨 세 가지</span>
+<div class="ctr"><table class="cmp auto"><tbody><tr class="hd"><td></td><td>맑음</td><td>흐림</td><td>비</td></tr><tr><td>P 실제</td><td>0.5</td><td>0.3</td><td>0.2</td></tr><tr><td>Q 예보</td><td>0.8</td><td>0.1</td><td>0.1</td></tr></tbody></table>
+<p class="sub a4">단순화 선언 · 경우는 셋뿐이다.<br>연속 분포는 나중 편에서 다룬다.</p></div></div>
+</div>
+
+@@ 그림 | 샘플 숫자 · 극소 예시 그대로
+<h2>그림으로: 어디서 손해가 큰가</h2>
+<div class="body split">
+<div class="card a1"><span class="lbl">실제 P와 예보 Q</span>
+<svg class="grow" width="690" height="400" viewBox="0 0 690 400">
+<path class="ax" d="M20 340 H680"/>
+<g class="f1"><rect class="barP" x="70" y="160" width="76" height="180"/><rect class="barQ" x="150" y="52" width="76" height="288"/><text class="tm mid" x="108" y="148">0.5</text><text class="tm mid" x="188" y="40">0.8</text><text class="tn mid" x="148" y="384">맑음</text></g>
+<g class="f2"><rect class="barP" x="290" y="232" width="76" height="108"/><rect class="barQ" x="370" y="304" width="76" height="36"/><text class="tm mid" x="328" y="220">0.3</text><text class="tm mid" x="408" y="292">0.1</text><text class="tn ta mid" x="368" y="384">흐림</text></g>
+<g class="f3"><rect class="barP" x="510" y="268" width="76" height="72"/><rect class="barQ" x="590" y="304" width="76" height="36"/><text class="tm mid" x="548" y="256">0.2</text><text class="tm mid" x="628" y="292">0.1</text><text class="tn mid" x="628" y="384">비</text></g>
+<text class="tr tP" x="470" y="40">P 실제</text><text class="tr tQ" x="580" y="40">Q 예보</text>
+<g class="f4"><text class="tr ta mid" x="368" y="146" font-weight="700">실제의 1/3만</text><text class="tr ta mid" x="368" y="180" font-weight="700">예보했다</text></g></svg></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">읽는 법</span><p class="say">P는 큰데 Q가 작은 곳에서<br><span class="mk">손해가 크다</span></p></div><div class="card grow a5"><span class="lbl">반대는?</span><p>맑음처럼 Q가 더 크면<br>오히려 값이 깎인다</p></div></div>
+</div>
+
+@@ 수식 전개 | Kullback & Leibler, 1951 · 이산형 정의
+<h2>수식 한 줄씩: 놀람의 차이를 평균한다</h2>
+<div class="body derive">
+<div class="card dv a1"><b>1</b><div class="tex" data-tex="\htmlClass{kc}{\log\dfrac{1}{Q(x)}-\log\dfrac{1}{P(x)}}\;=\;\log\dfrac{P(x)}{Q(x)}">log 1/Q − log 1/P = log P/Q</div><p>Q를 믿어서<br>더 놀란 양</p></div>
+<div class="card dv a2"><b>2</b><div class="tex" data-tex="\htmlClass{ka}{\sum_{x}}\;\htmlClass{kb}{P(x)}\;\htmlClass{kc}{\log\dfrac{P(x)}{Q(x)}}">Σ P(x) log P(x)/Q(x)</div><p>실제로 일어나는<br>만큼 무게를 준다</p></div>
+<div class="card hl dv a3"><b>3</b><div class="tex" data-tex="D_{\mathrm{KL}}(P\,\|\,Q)\;\ge\;0">KL(P‖Q) ≥ 0</div><p>이름을 붙인다.<br>같을 때만 0이다</p></div>
+</div>
+
+@@ 수식 항 읽기 | Kullback & Leibler, 1951 · 이산형 정의
+<h2>KL 수식을 항마다 읽기</h2>
+<div class="body fx"><div class="tex big a1" data-tex="D_{\mathrm{KL}}(P\,\|\,Q)\;=\;\htmlClass{ka}{\sum_{x}}\;\htmlClass{kb}{P(x)}\;\htmlClass{kc}{\log\dfrac{P(x)}{Q(x)}}">KL(P‖Q) = Σ P(x) log P(x)/Q(x)</div>
+<div class="bubs">
+<div class="bub a a2"><div class="tex" data-tex="\sum_{x}">Σ</div><p>모든 경우 x를<br>더한다</p></div>
+<div class="bub b a3"><div class="tex" data-tex="P(x)">P(x)</div><p>실제로 자주 일어나는<br>만큼 무게를 준다</p></div>
+<div class="bub c a4"><div class="tex" data-tex="\log\dfrac{P(x)}{Q(x)}">log P/Q</div><p>Q가 얼마나<br>빗나갔는지 잰다</p></div>
+</div>
+<p class="fine c a5">같으면 0, 다를수록 커진다. <span class="mk">순서를 바꾸면 값이 달라진다.</span></p></div>
+
+@@ 중간 요약 | 여기까지 장면 1–5
+<h2>중간 요약: 여기까지 한 줄로</h2>
+<div class="body recap">
+<div class="chips a1"><span class="chip done">비유</span><span class="chip done">그림</span><span class="chip done">수식</span><span class="chip now">알고리즘</span><span class="chip todo">실패 사례</span><span class="chip todo">구현</span></div>
+<div class="card hl grow a2"><span class="lbl">한 줄로 줄이면</span><div class="ctr"><p class="ask">KL 발산은 틀린 분포를 믿어서<br>생기는 <span class="mk">평균 추가 놀람</span>이다.</p></div></div>
+<p class="fine a3">다음 · 날씨 예시로 직접 계산해 본다.</p>
+</div>
+
+@@ 알고리즘 | 극소 예시 계산 · 자연로그(nat)
+<h2>계산 절차: 나누고, 로그, 가중, 더하기</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<g class="f1"><rect class="bx" x="0" y="60" width="250" height="120"/><text class="tm" x="0" y="44">1 단계</text><text class="tn mid" x="125" y="116">비율을 구한다</text><text class="tr mid tsub" x="125" y="156">P(x) / Q(x)</text><text class="tc mid" x="125" y="226">0.3 / 0.1 = 3</text></g>
+<path class="fl dr" pathLength="1" d="M254 120 H306" marker-end="url(#m)"/>
+<g class="f2"><rect class="bx" x="310" y="60" width="250" height="120"/><text class="tm" x="310" y="44">2 단계</text><text class="tn mid" x="435" y="116">로그를 씌운다</text><text class="tr mid tsub" x="435" y="156">log 비율</text><text class="tc mid" x="435" y="226">ln 3 = 1.10</text></g>
+<path class="fl dr" pathLength="1" d="M564 120 H616" marker-end="url(#m)"/>
+<g class="f3"><rect class="bx" x="620" y="60" width="250" height="120"/><text class="tm" x="620" y="44">3 단계</text><text class="tn mid" x="745" y="116">P로 무게를 준다</text><text class="tr mid tsub" x="745" y="156">P(x) × 로그</text><text class="tc mid" x="745" y="226">0.3 × 1.10 = 0.33</text></g>
+<path class="fl dr" pathLength="1" d="M874 120 H946" marker-end="url(#m)"/>
+<g class="f5"><rect class="bx hl" x="950" y="60" width="250" height="120"/><text class="tm" x="950" y="44">4 단계</text><text class="tn mid" x="1075" y="116">모두 더한다</text><text class="tr mid tsub" x="1075" y="156">Σ</text><text class="tc mid ta" x="1075" y="226" font-weight="700">KL = 0.23 nat</text></g>
+<g class="f4"><path class="fl cnd" d="M745 250 V296 H125 V254" marker-end="url(#c)"/><text class="tr ta mid" x="435" y="336" font-weight="700">다음 x로 — 맑음 · 흐림 · 비를 모두 돈다</text></g>
+<g class="f5"><rect class="bx grp" x="0" y="376" width="1200" height="120"/><text class="ts" x="24" y="412">세 경우의 값</text><text class="tc" x="24" y="462">맑음 −0.24</text><text class="tc ta" x="330" y="462" font-weight="700">흐림 +0.33</text><text class="tc" x="640" y="462">비 +0.14</text><text class="tc" x="950" y="462">합 0.23</text></g>
+</svg></div>
+
+@@ 실패 사례 | 극소 예시 계산 · 자연로그(nat)
+<h2>흔한 오해: KL은 거리가 아니다</h2>
+<div class="body col">
+<div class="bugfix grow"><div class="card bad a1"><span class="lbl">오해</span><div class="ctr"><p class="ct">순서는 상관없다</p><div class="pre">KL(P‖Q) = 0.23
+KL(Q‖P) = 0.20</div><p class="sub">바꾸면 값이 달라진다</p></div></div><i class="arw"></i>
+<div class="card good a2"><span class="lbl">처방</span><div class="ctr"><p class="ct">순서를 정해 두고 쓴다</p><div class="pre">P = 실제 (데이터)
+Q = 모델 (근사)</div><p class="sub">앞이 기준, 뒤가 평가 대상</p></div></div></div>
+<p class="fine c a3">실제로 깨지는 곳 · <span class="mk">Q(x)=0인데 P(x)&gt;0</span>이면 무한대가 된다</p>
+</div>
+
+@@ 구현 지시 | 샘플 · 값 0.2332는 계산 확인 · 코드 실행 전
+<h2>아홉 줄 구현과 지시하는 법</h2>
+<div class="body codeex"><div class="card code"><div class="l gp"><i>1</i><span class="k">import</span> numpy <span class="k">as</span> np</div>
+<div class="l gp"><i>2</i></div>
+<div class="ch a1"><span class="tagx">1 · 입력 정리</span><div class="l"><i>3</i><span class="k">def</span> kl(p, q, eps=1e-12):</div><div class="l"><i>4</i>    p = np.asarray(p, float)</div><div class="l"><i>5</i>    q = np.asarray(q, float)</div></div>
+<div class="ch hl a2"><span class="tagx">2 · 0 막기</span><div class="l"><i>6</i>    q = np.clip(q, eps, None)</div><div class="l"><i>7</i>    m = p &gt; 0</div></div>
+<div class="ch a3"><span class="tagx">3 · 가중 합</span><div class="l"><i>8</i>    r = p[m] / q[m]</div><div class="l"><i>9</i>    <span class="k">return</span> np.sum(p[m] * np.log(r))</div></div></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">AI에게 이렇게 지시</span><ul class="checks fill"><li>P와 Q 중 무엇이 실제인지</li><li>확률 0을 어떻게 처리할지</li><li>단위가 nat인지 bit인지</li></ul></div><div class="card a5"><span class="lbl">실행 결과</span><div class="pre">kl(P, Q) → 0.2332</div></div></div>
+</div>
+
+@@ 다음 편 지도 · 복습 | 시리즈 지도
+<h2>다음 편으로: 교차 엔트로피</h2>
+<div class="body split">
+<div class="card a1"><span class="lbl">오늘 개념이 이어지는 곳</span>
+<svg class="grow" width="690" height="400" viewBox="0 0 690 400">
+<path class="fl main dr" pathLength="1" d="M60 200 H432" marker-end="url(#m)"/><path class="fl alt f3" d="M450 200 C530 200 520 100 600 100"/><path class="fl alt f3" d="M450 200 C530 200 520 300 600 300"/>
+<g class="f1"><circle class="nd" cx="60" cy="200" r="9"/><text class="tn mid" x="64" y="160">엔트로피</text><text class="ts mid" x="60" y="246">2편</text></g>
+<g class="f2"><circle class="nd hl" cx="230" cy="200" r="12"/><text class="tn ta mid" x="230" y="160">KL 발산</text><text class="ts mid" x="230" y="246">오늘</text></g>
+<g class="f3"><circle class="nd" cx="450" cy="200" r="9"/><text class="tn end" x="474" y="160">교차 엔트로피</text><text class="ts mid" x="440" y="246">다음 편</text></g>
+<g class="f4"><circle class="nd alt" cx="600" cy="100" r="9"/><text class="tn mid" x="600" y="64">변분 추론</text><text class="ts mid" x="600" y="140">5편</text><circle class="nd alt" cx="600" cy="300" r="9"/><text class="tn mid" x="600" y="350">확산 모델</text><text class="ts mid" x="600" y="382">응용</text></g></svg></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">퀴즈 1</span><p>KL(P‖Q)가 0이 되는 것은<br>언제일까요?</p></div><div class="card grow a5"><span class="lbl">퀴즈 2</span><p>P와 Q를 바꾸면 값은<br>그대로일까요?</p></div></div>
+</div>
