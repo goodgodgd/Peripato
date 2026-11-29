@@ -1,0 +1,30 @@
+/* Peripato v2 deck shell — shared by every theme page. Do not edit per theme. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--shell-bg,#1b1b1b);font-family:var(--font-ui,system-ui,sans-serif)}
+#pp-wrap{position:fixed;inset:0;display:flex}
+#pp-rail{flex:0 0 var(--rail-w,150px);overflow-y:auto;padding:10px 8px;background:var(--shell-rail,rgba(0,0,0,.28));scrollbar-width:thin}
+.pp-thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;margin-bottom:8px;border:2px solid transparent;border-radius:4px;overflow:hidden;cursor:pointer;opacity:.7}
+.pp-thumb.on{border-color:var(--shell-accent,#d9a441);opacity:1}
+.pp-thumb:hover{opacity:1}
+.pp-thumb>.pp-scale{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;pointer-events:none}
+.pp-thumb>i{position:absolute;left:4px;bottom:2px;z-index:2;font:700 11px/1 system-ui;color:#fff;background:rgba(0,0,0,.55);padding:2px 4px;border-radius:3px;font-style:normal}
+#pp-main{position:relative;flex:1;min-width:0;overflow:hidden}
+#pp-stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+#pp-stage>.slide,.pp-scale>.slide{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden}
+#pp-stage>.slide{display:none}
+#pp-stage>.slide.active{display:block}
+.pp-hot{position:absolute;top:0;bottom:0;width:22%;z-index:5;display:flex;align-items:center;opacity:0;transition:opacity .2s;cursor:pointer;border:0;background:none;padding:0;color:inherit}
+.pp-hot:hover,.pp-hot:focus-visible{opacity:1}
+.pp-hot.l{left:0;justify-content:flex-start;padding-left:12px}
+.pp-hot.r{right:0;justify-content:flex-end;padding-right:12px}
+.pp-hot span{width:52px;height:52px;border-radius:50%;background:rgba(20,20,20,.62);color:#fff;font:400 30px/52px system-ui;text-align:center}
+.pp-hot[disabled]{display:none}
+#pp-count{position:absolute;right:10px;top:8px;z-index:6;font:600 13px system-ui;color:#fff;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:10px;opacity:.0;transition:opacity .2s}
+#pp-main:hover #pp-count{opacity:.9}
+#pp-tog{display:none}
+@media (max-width:760px){
+  #pp-rail{position:absolute;z-index:8;left:0;top:0;bottom:0;width:130px;transform:translateX(-100%);transition:transform .2s;background:rgba(0,0,0,.82)}
+  #pp-wrap.rail-open #pp-rail{transform:none}
+  #pp-tog{display:block;position:absolute;z-index:9;left:6px;top:6px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:18px/34px system-ui;opacity:.7}
+}

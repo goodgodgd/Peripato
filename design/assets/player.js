@@ -1,7 +1,7 @@
 /* Peripato player — 유튜브형 시청 화면을 만들고 장면을 대본 시간에 맞춰 구동한다.
  *
  * 템플릿은 Peripato.watch({...}) 하나만 부른다. 데이터 형식:
- *   kind:    'paper' | 'lineage' | 'theory' | 'stack' | 'kids'
+ *   kind:    'paper' | 'lineage' | 'theory' | 'stack'
  *   lesson:  { title, series, seriesIndex, created, voices, desc(html), goals[], tags[] }
  *   speakers:{ peri:{name, role, color, face}, pato:{...} }   // 키는 대본의 who
  *   series:  [{ title, dur, progress(0..1), cur, kind, art }]  // 오른쪽 재생목록
@@ -12,14 +12,14 @@
  * 장면 규약 (실제 장면 HTML 규약의 축소판):
  *   - 장면 html은 1280x720 무대 안에 들어간다. 위치는 px로 쓴다.
  *   - 대본 한 줄 = [who, text, step, sec]. step을 주면 그 줄이 시작될 때 장면 단계가 그 값이 된다.
- *     sec는 'pause' 줄의 멈춤 길이(초). 없으면 cfg.pauseSec(기본 4). 만 4세 질문 4~5초, 만 6세 3~4초.
+ *     sec는 'pause' 줄의 멈춤 길이(초). 없으면 cfg.pauseSec(기본 4).
  *   - 장면 안 요소: data-in="k"  → 단계 >= k이면 나타남(.on)
  *                    data-out="k" → 단계 >= k이면 사라짐(.off)
  *                    data-hl="k,m" → 단계가 k 또는 m일 때 강조(.hl)
  *                    data-dim="k" → 단계 >= k이면 흐려짐(.dim)
  *                    class="draw" (SVG path, pathLength="1") → 나타날 때 선이 그려짐
  *                    class="tex" data-tex="..." → KaTeX로 그림
- *   - who 가 'pause'인 줄은 아이 강의용 "생각하고 말해 보기" 멈춤(text = 화면 안내).
+ *   - who 가 'pause'인 줄은 퀴즈용 "생각해 보기" 멈춤(text = 화면 안내).
  *   - 실제 서비스에서는 줄마다 TTS 음성과 강제 정렬로 얻은 시각을 쓴다. 이 시안은 글자 수로 길이를 추정한다.
  */
 (function(){
@@ -28,7 +28,6 @@ const KIND = {
   lineage:{label:'논문 계보', color:'var(--k-lineage)'},
   theory: {label:'원천 이론', color:'var(--k-theory)'},
   stack:  {label:'기술 스택', color:'var(--k-stack)'},
-  kids:   {label:'아이 강의', color:'var(--k-kids)'}
 };
 const I = { // 아이콘 (stroke)
   play:'<svg class="ic" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></svg>',
@@ -71,11 +70,10 @@ const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
 
 /* ---------- 공통: 상단 바, 테마, 토스트, KaTeX ---------- */
 Peripato.topbar = function(opts={}){
-  const kids = opts.kids;
   return `<header class="topbar">
     <button class="btn icon" aria-label="메뉴">${I.menu}</button>
-    <a class="logo" href="index.html"><span class="mark"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>Peripato<small>${kids?'키즈':'tailnet'}</small></a>
-    <form class="search" onsubmit="return false"><input placeholder="${kids?'무엇을 배울까?':'강의, 논문, 개념 검색'}"><button aria-label="검색">${I.search}</button></form>
+    <a class="logo" href="index.html"><span class="mark"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>Peripato<small>tailnet</small></a>
+    <form class="search" onsubmit="return false"><input placeholder="강의, 논문, 개념 검색"><button aria-label="검색">${I.search}</button></form>
     <div class="tb-right">
       <a class="btn" href="index.html#new">${I.plus}<span>새 강의</span></a>
       <button class="btn icon" aria-label="알림" title="생성 완료 알림">${I.bell}</button>
@@ -140,12 +138,10 @@ Peripato.watch = function(cfg){
   const missing = ['lesson','speakers','scenes'].filter(k=>!cfg[k]);
   if(missing.length){ document.getElementById('app').innerHTML = `<p style="padding:24px;color:#f2555a">Peripato.watch: 빠진 설정 ${missing.join(', ')}</p>`; return; }
   const kind = KIND[cfg.kind] || KIND.paper;
-  const kids = cfg.kind === 'kids';
   const SPK = cfg.speakers;
-  const cps = cfg.charsPerSec || (kids ? 5.2 : 7.4);   // 1배속 기준 읽는 속도(추정)
+  const cps = cfg.charsPerSec || 7.4;   // 1배속 기준 읽는 속도(추정)
   const L = cfg.lesson;
   document.title = L.title + ' · Peripato';
-  if(kids) document.body.classList.add('kids');
 
   // 타임라인 만들기
   let T = 0;
@@ -163,7 +159,7 @@ Peripato.watch = function(cfg){
   const TOTAL = T;
 
   const app = document.getElementById('app');
-  app.innerHTML = Peripato.topbar({kids, device: cfg.device, avatar: cfg.avatar}) + `
+  app.innerHTML = Peripato.topbar({device: cfg.device, avatar: cfg.avatar}) + `
   <div class="watch">
     <div class="main">
       <div class="player" id="player" tabindex="0">
@@ -228,7 +224,7 @@ Peripato.watch = function(cfg){
       <div class="panel" id="p-ch"><div class="chlist" id="chlist">${cfg.scenes.map((s,i)=>`<div class="chi" data-i="${i}"><span class="t">${fmt(s.t0)}</span><div><b>${esc(s.title)}</b><span>${esc(s.sub||'')}</span></div></div>`).join('')}</div></div>
       <div class="panel" id="p-qa"><div class="qa">
         <div class="qctx" id="qctx"></div>
-        <div class="qbox"><input placeholder="${kids?'궁금한 걸 말해 봐!':'지금 장면에 대해 질문하기'}"><button class="mic" title="눌러서 말하기 (서버 Whisper)">${I.mic}</button></div>
+        <div class="qbox"><input placeholder="지금 장면에 대해 질문하기"><button class="mic" title="눌러서 말하기 (서버 Whisper)">${I.mic}</button></div>
         ${(cfg.qa||[]).map(q=>`<div class="qitem"><div class="q">${q.q}</div><div class="qm">${q.scene?'장면 '+q.scene+' · ':''}${q.mode||'빠른 답변 (맥락 패키지)'}</div><div class="a">${q.a}</div>${q.src?`<div class="src">근거: ${q.src}</div>`:''}<div class="qbtns"><button class="btn" onclick="Peripato.toast('답변을 음성으로 재생합니다')">${I.voice}듣기</button><button class="btn" onclick="Peripato.toast('강의를 만든 세션을 이어서 더 깊게 답합니다 (보충 장면 생성 가능)')">깊게 파기</button></div></div>`).join('')}
       </div></div>
       <div class="panel" id="p-src"><div class="srclist">${(cfg.sources||[]).map(s=>`<div class="s"><b>${s.t}</b><span>${s.d||''}</span></div>`).join('')}</div></div>

@@ -329,8 +329,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <a class="l2" href="#t-review">6.3 논문 리뷰 고정 형식</a>
   <a class="l2" href="#t-arch">6.4 모델 구조도 그리기</a>
   <a class="l2" href="#t-voice">6.5 2인 대본 규칙</a>
-  <a class="l2" href="#t-kids">6.6 아이 강의</a>
-  <a class="l2" href="#t-youtube">6.7 유튜브 조사 · 시각화 문법</a>
+  <a class="l2" href="#t-youtube">6.6 유튜브 조사 · 시각화 문법</a>
   <a href="#share">7. 공유 · 진도 · 웹 앱</a>
   <a href="#stack">8. 확정 구성</a>
   <a href="#roadmap">9. 로드맵</a>
@@ -513,7 +512,6 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
 │   │   ├── <span class="s">lecture-lineage</span>/  <span class="c"># 유형: 논문 계보 (조사·선정·타임라인)</span>
 │   │   ├── <span class="s">lecture-theory</span>/  <span class="c"># 유형: 원천 이론 시리즈</span>
 │   │   ├── <span class="s">lecture-stack</span>/  <span class="c"># 유형: 기술 스택 (예제 실행 검증)</span>
-│   │   ├── <span class="s">lecture-kids</span>/  <span class="c"># 유형: 아이 강의 (만 4·6세)</span>
 │   │   ├── <span class="s">dialogue-script</span>/  <span class="c"># 공통: 2인 대본, 귀로만 들어도 완성</span>
 │   │   ├── <span class="s">arch-diagram</span>/  <span class="c"># 공통: 코드로 확인한 구조도</span>
 │   │   └── <span class="s">scene-author</span>/  <span class="c"># 공통: 장면 HTML 규약 · 스크린샷 검수</span>
@@ -784,18 +782,18 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <h2><span class="no">6</span>강의 유형별 설계</h2>
   <p class="desc">강의 방향은 <b>이론에 무게</b>를 둡니다. 구현은 AI가 잘하므로 사용자는 <b>무엇을, 어떻게, 왜</b>에 집중하고, 구현을 잘 지시할 수 있을 만큼의 기술 스택과 아주 짧은 코드 예제를 곁들입니다. 유형마다 <b>자료를 조사하는 방법, 강의 순서, 말하는 스타일</b>이 다르므로 생성용 Claude는 유형별 스킬(<code>studio/.claude/skills/</code>)을 읽고 일합니다. 유형별 스킬은 모두 <b>1. 자료조사 방법</b>과 <b>2. 강의 구현 방법</b>으로 되어 있고, 자료조사에는 <b>antigravity(Gemini 4 Neon medium)로 유튜브의 우수 강의를 조사하는 단계가 반드시</b> 들어갑니다(6.7). 사용자는 주제만 짧게 말하면 됩니다. 이 장은 Claude와 antigravity가 유튜브 사례 조사(research/07–09)를 바탕으로 합의한 최종안이고, 최종 결정은 Claude가 했습니다. 각 유형의 화면 시안은 <code>design/</code>에 있습니다.</p>
   <div class="designlinks">
-    <a href="design/index.html">홈 화면</a><a href="design/paper-review.html">논문 리뷰</a><a href="design/lineage.html">논문 계보</a><a href="design/theory.html">원천 이론</a><a href="design/stack.html">기술 스택</a><a href="design/kids.html">아이 강의</a>
+    <a href="design/index.html">홈 화면</a><a href="design/paper-review.html">논문 리뷰</a><a href="design/lineage.html">논문 계보</a><a href="design/theory.html">원천 이론</a><a href="design/stack.html">기술 스택</a>
   </div>
 
   <h3 id="t-flow"><span class="no">6.1</span>공통 생성 흐름</h3>
   <div class="panel">
     <ol class="fmt">
-      <li><b>유형 판별</b>입력(주제, arXiv, PDF, 논문 묶음, 대상)을 보고 다섯 유형 중 하나와 길이를 정한다.</li>
-      <li><b>조사</b>유형별 1차 원천(6.2)을 <code>sources/</code>에 받고, <b>동시에</b> antigravity로 유튜브 조사 → <code>youtube_research.json</code>(6.7).</li>
+      <li><b>유형 판별</b>입력(주제, arXiv, PDF, 논문 묶음, 대상)을 보고 네 유형 중 하나와 길이를 정한다.</li>
+      <li><b>조사</b>유형별 1차 원천(6.2)을 <code>sources/</code>에 받고, <b>동시에</b> antigravity로 유튜브 조사 → <code>youtube_research.json</code>(6.6).</li>
       <li><b>노트·구조 IR</b><code>notes.md</code>(유튜브 참고 절 포함), <code>arch.json</code>(모델 구조), <code>glossary.json</code>(용어·발음).</li>
       <li><b>아웃라인 승인</b>장면 목록과 학습 목표를 웹 앱에 먼저 보여 주고 승인받는다. 시리즈면 편 목록까지.</li>
       <li><b>2인 대본</b>장면별 <code>script.json</code>. 귀로만 들어도 완성(6.5).</li>
-      <li><b>장면 시각화</b>시각화 문법 14개(6.7) 중에서 고르고, 단계 큐(<code>data-in</code>)로 대사에 맞춰 움직인다.</li>
+      <li><b>장면 시각화</b>시각화 문법 12개(6.6) 중에서 고르고, 단계 큐(<code>data-in</code>)로 대사에 맞춰 움직인다.</li>
       <li><b>음성·정렬</b>한 줄씩 로컬 TTS → 강제 정렬로 큐 시각.</li>
       <li><b>검수</b>자동 레이아웃 검사(아래 100px·18px) → 스크린샷 검수 → 수치·주장을 원문·코드와 대조. 확인 못 한 것은 "확인 필요".</li>
     </ol>
@@ -827,12 +825,6 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
       <dt>순서</dt><dd>왜 필요한가 + 대안 비교 → <b>참조 시스템 하나</b>로 전체 그림 → 구성 요소 → 최소 코드(한 줄 한 동작) → 설계 이유 → 버그→1줄 수정 + 검증 명령 → 지시 체크리스트</dd>
       <dt>스타일</dt><dd>코드를 줄 단위로 읽지 않고 "무엇을 하는 줄인지" 말함. 목표는 직접 짜는 것이 아니라 잘 지시하고 검토하는 것</dd>
       <dd><a href="design/stack.html">시안 보기 →</a></dd></dl></div>
-    <div class="typecard" style="--c:#db2777"><h4>아이 강의</h4><div class="ex">예: 숫자 기차 3편 — 10 만들기 · 1편 4–8분</div>
-      <dl><dt>조사</dt><dd>누리과정(만 4세)·2022 개정 초1 성취기준 → 단원 목표 하나 → 아이 관심사(탈것·과학) 소재</dd>
-      <dt>유튜브 조사</dt><dd>아동 영상은 자막이 막혀 웹 우선 — Numberblocks 교사 가이드, Alphablocks, EBS 한글이 야호·호기심딱지 → 물체 조작, 반복, 멈춤, 보상</dd>
-      <dt>순서</dt><dd>인사·미션 → 공통 탐구(형제 함께, 쉬운 질문 → 확장 질문) → 감초의 실수 → 첫째용 심화 미션("동생은 여기까지") → 배지·부모 미션. 수학은 Ten-Frame, 한글·영어는 블록 합체 → 사물 보상</dd>
-      <dt>스타일</dt><dd>6.6 참고. 방글이·칙칙이·찌릿이(직접 만든 캐릭터), 짧은 말, 질문 뒤 멈춤</dd>
-      <dd><a href="design/kids.html">시안 보기 →</a></dd></dl></div>
   </div>
 
   <h3 id="t-review"><span class="no">6.3</span>논문 리뷰 고정 형식</h3>
@@ -884,26 +876,13 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
       </ul></div>
   </div>
 
-  <h3 id="t-kids"><span class="no">6.6</span>아이 강의 (2020년생 · 2022년생)</h3>
-  <table class="cmp">
-    <tr><th>항목</th><th>만 4세 (둘째)</th><th>만 6세 (첫째, 2027년 초1)</th></tr>
-    <tr><td>1편 길이</td><td>3–6분</td><td>6–10분</td></tr>
-    <tr><td>장면 전환</td><td>20–34초 이상 (빠른 컷 금지)</td><td>15–25초 이상</td></tr>
-    <tr><td>말 빠르기</td><td>초당 약 3–3.8음절</td><td>초당 약 3.5–4.2음절</td></tr>
-    <tr><td>질문 뒤 멈춤</td><td>4–5초</td><td>3–4초 (이유 묻기는 5초)</td></tr>
-    <tr><td>참여</td><td>캐릭터가 직접 말 걸기, 따라 말하기, 같은 편 반복 시청</td><td>예측 → 관찰 → 설명, "어디에 나왔지?" 근거 찾기, 학습지 연결</td></tr>
-    <tr><td>화면 시간</td><td>하루 1시간 이내, 부모와 함께 (WHO·AAP)</td><td>가정 규칙 안에서, 하루 1편 권장</td></tr>
-  </table>
-  <div class="note"><b>캐릭터와 구성:</b> steward 국어학습지의 직접 만든 캐릭터를 그대로 씁니다 — 방글이(노란 버스: 한글·생활), 칙칙이(빨간 기차: 수학), 찌릿이(파란 전철: 과학·심화 미션). 형제가 함께 볼 때는 <b>공통 4–5분</b>(쉬운 질문 → 확장 질문을 번갈아)에 <b>첫째용 심화 2–3분</b>을 붙이고, 둘째는 공통 부분만 봅니다. 공룡은 피하고 탈것·과학 소재를 씁니다. 수치 근거는 research/05 (연령 세분화 일부는 추정).</div>
-
-  <h3 id="t-youtube"><span class="no">6.7</span>유튜브 조사 (antigravity) · 시각화 문법</h3>
+  <h3 id="t-youtube"><span class="no">6.6</span>유튜브 조사 (antigravity) · 시각화 문법</h3>
   <p class="desc">유튜브에는 논문·이론을 잘 설명하고 시각화한 영상이 많습니다. 그래서 <b>모든 강의의 자료조사에 antigravity(Gemini 4 Neon medium) 유튜브 조사를 반드시 넣습니다</b>. 무엇을 어떤 순서로 설명하는지, 어떤 비유를 쓰는지, 어떻게 시각화하는지를 참고하고, 사실·수치·수식·코드의 근거는 1차 원천에서만 가져옵니다. 스킬: <code>youtube-research</code>.</p>
   <div class="subgrid">
     <div class="panel"><h4 style="margin-top:0">조사 단계</h4>
       <ul style="margin:0;padding-left:18px;font-size:14px">
         <li>생성용 Claude가 1차 원천 조사와 <b>병렬로</b> <code>agy -p … --model gemini-4-neon-medium</code>을 띄운다. 상한 20분, 실패하면 한 번 다시, 그래도 실패면 아웃라인 승인 화면에 표시.</li>
         <li>antigravity는 검색어 2–3개로 후보를 모아 2–3편을 고르고(저자 발표·연구자·교육자 우선, AI 자동 생성 팟캐스트 제외), <code>yt-dlp</code>로 챕터·자막만 <b>한 편씩</b> 받아(429 방지) 읽는다. 영상은 받지 않는다.</li>
-        <li>아이 강의는 아동 영상 자막이 막히는 경우가 많아 웹(교사용 가이드, 방송사 교육 자료)을 먼저 본다.</li>
         <li>결과: <code>sources/youtube_research.json</code> — 영상별 구성 순서(타임스탬프), 훅·장난감 반례, 비유, 오해와 푸는 법, 시각화 패턴과 구현 힌트, 가져올 것/피할 것 + <code>synthesis</code>.</li>
         <li>Diffusion Policy로 시험 실행: 저자 발표·연구자 해설·Hidden State 3편, 유튜브 작업 약 30초, Gemini 정리까지 약 14분 (research/09).</li>
       </ul></div>
@@ -915,7 +894,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
         <li>출처 탭에 "설명 구성 참고: 채널, 영상 제목"을 남긴다. 조사 과정은 <code>agy -r &lt;conversation_id&gt;</code>로 열어 볼 수 있다.</li>
       </ul></div>
   </div>
-  <h4 style="margin:18px 0 8px">시각화 문법 14개 — 유튜브 우수 사례 약 20편에서 뽑음 (research/07 C절)</h4>
+  <h4 style="margin:18px 0 8px">시각화 문법 12개 — 유튜브 우수 사례 약 20편에서 뽑음 (research/07 C절)</h4>
   <table class="cmp">
     <tr><th>패턴</th><th>언제</th><th>참고한 사례</th></tr>
     <tr><td>거시→미시 줌</td><td>복잡한 모델·시스템 구조</td><td>Umar Jamil, Karpathy</td></tr>
@@ -930,8 +909,6 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
     <tr><td>덩어리 코드 강조 + 옆 설명</td><td>10–20줄 코드</td><td>Karpathy</td></tr>
     <tr><td>버그→수정 대조</td><td>흔한 실수, AI 결과 검토</td><td>Karpathy, Cyrill Stachniss</td></tr>
     <tr><td>누적 진행 체크포인트</td><td>3–5분마다 중간 요약</td><td>Karpathy, AI Coffee Break</td></tr>
-    <tr><td>Ten-Frame · 블록 분해·합체</td><td>아이 수학</td><td>Numberblocks</td></tr>
-    <tr><td>합체 → 사물 보상</td><td>아이 한글·영어·과학</td><td>Alphablocks, EBS 한글이 야호</td></tr>
   </table>
   <div class="note"><b>합의 과정:</b> antigravity가 유튜브 영상 약 20편의 챕터·자막을 읽고 유형별 사례와 지금 스킬·시안의 결함을 줄 단위로 지적했습니다(research/07, 08). Claude가 대부분 받아들이고 세 가지를 바꿨습니다 — 시간 상한(180초 → 20분, 시험 실행 결과 반영), 유튜브 조사는 "실패해도 무중단"이 아니라 필수 실행 + 실패 시 승인 화면 표시, 연구 분야는 <code>studio/CLAUDE.md</code> 한 곳에만. antigravity가 시험 실행으로 yt-dlp 경로·429·AI 팟캐스트 문제를 찾아 템플릿을 고쳤습니다(research/09).</div>
 
@@ -960,7 +937,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
 
   <h3>7.2 기기별 진도</h3>
   <div class="panel">
-    <p style="margin-top:0">한 사람이 휴대폰(차), 연구실 PC, 집 태블릿에서 볼 수 있고, 아이는 거실 태블릿에서 봅니다. 그래서 진도의 키는 <b>(사람, 기기)</b>입니다.</p>
+    <p style="margin-top:0">한 사람이 휴대폰(차), 연구실 PC, 집 태블릿에서 볼 수 있습니다. 그래서 진도의 키는 <b>(사람, 기기)</b>입니다.</p>
     <ul style="margin:0;padding-left:18px;font-size:14px">
       <li><b>기기 ID</b>: 처음 접속할 때 브라우저가 UUID를 만들어 IndexedDB·localStorage에 둡니다. 오프라인에서도 진도가 쌓이고, 연결되면 서버로 올립니다.</li>
       <li><b>기기 이름</b>: 온라인일 때 Tailscale whois의 기기 이름을 별칭으로 붙입니다("갤럭시 S25", "연구실 PC").</li>
@@ -971,12 +948,11 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <h3>7.3 유튜브형 화면</h3>
   <div class="panel">
     <ul style="margin:0;padding-left:18px;font-size:14px">
-      <li><b>홈</b>: 이어서 보기(기기별 진도), 유형 칩 필터, 강의 피드, 생성 중 카드(단계 진행), 공유받은 재생목록, 아이 채널, 새 강의 만들기(유형 선택 → 입력 → 대상·길이·깊이 → 아웃라인 승인).</li>
+      <li><b>홈</b>: 이어서 보기(기기별 진도), 유형 칩 필터, 강의 피드, 생성 중 카드(단계 진행), 공유받은 재생목록, 새 강의 만들기(유형 선택 → 입력 → 대상·길이·깊이 → 아웃라인 승인).</li>
       <li><b>시청</b>: 16:9 플레이어(장면 = 챕터로 나뉜 진행바, 자막에 화자 표시, 배속, 오디오 모드), 아래에 제목·재생목록·공유·오프라인 저장·이 장면 다시 만들기, 오른쪽에 재생목록·챕터·질문·출처 탭.</li>
       <li><b>질문</b>: 질문하면 현재 장면 ID·재생 위치·대본·출처가 함께 갑니다. 답은 글과 음성, 근거 표시, "깊게 파기".</li>
-      <li><b>아이 모드</b>: 큰 버튼, 단순한 패널, 밝은 화면, 검색·공유 숨김.</li>
     </ul>
-    <div class="designlinks"><a href="design/index.html">홈 시안 열기</a><a href="design/paper-review.html">시청 화면 시안 열기</a><a href="design/kids.html">아이 모드 시안 열기</a></div>
+    <div class="designlinks"><a href="design/index.html">홈 시안 열기</a><a href="design/paper-review.html">시청 화면 시안 열기</a></div>
     <p class="small" style="margin:10px 0 0">시안은 공통 엔진(<code>design/assets/player.js</code>, <code>peripato.css</code>)으로 동작합니다. 음성은 글자 수로 길이를 추정하고, 원하면 브라우저 음성으로 읽어 봅니다(실제 강의는 서버 로컬 TTS 2인 음성). 오픈소스 참고: Piped·Invidious의 화면 배치, 플레이어 조작 부품은 Media Chrome(MIT) (research/06).</p>
   </div>
 
@@ -1019,8 +995,8 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
     <div class="phase" style="--c:#db2777"><div class="pn">PHASE 2 · 질문 & 이동성</div><h4>보다가 묻고, 끊김 없이 듣기</h4>
       <ul><li>텍스트·음성 질문 → 스트리밍 음성 답변</li><li>"깊게 파기" + 보충 장면 생성</li><li>오프라인 저장, 백그라운드 재생, 잠금화면·차량 버튼</li><li>재생목록 공유 (보기 전용) · 기기별 진도</li></ul>
       <div class="done"><b>완료 기준</b> 지하철에서 오프라인 재생, 내려서 질문 → 3초 내 음성 답변 시작</div></div>
-    <div class="phase" style="--c:#4f46e5"><div class="pn">PHASE 3 · 깊이</div><h4>시리즈 · 계보 · 아이 채널</h4>
-      <ul><li>논문 계보 강의 (조사 → 선정 → 발전 순서)</li><li>원천 주제 → 시리즈 · 개념 지도</li><li>아이 채널 (한글 · 수학 · 영어 · 과학)</li><li>복습 퀴즈 · 간격 반복</li><li>RTX 3090 이전 시 TTS 재평가</li></ul>
+    <div class="phase" style="--c:#4f46e5"><div class="pn">PHASE 3 · 깊이</div><h4>시리즈 · 계보</h4>
+      <ul><li>논문 계보 강의 (조사 → 선정 → 발전 순서)</li><li>원천 주제 → 시리즈 · 개념 지도</li><li>복습 퀴즈 · 간격 반복</li><li>RTX 3090 이전 시 TTS 재평가</li></ul>
       <div class="done"><b>완료 기준</b> 새 분야 하나를 한 달간 시리즈로 따라가며 복습까지 앱 안에서</div></div>
   </div>
 </section>

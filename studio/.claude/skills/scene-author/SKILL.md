@@ -5,7 +5,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 
 # 장면 HTML
 
-시안과 동작하는 엔진: `/home/ian/work/Peripato/design/` (`assets/player.js`, `assets/peripato.css`, 유형별 예시 5종). 새 장면은 이 예시들과 같은 문법으로 쓴다.
+시안과 동작하는 엔진: `/home/ian/work/Peripato/design/` (`assets/player.js`, `assets/peripato.css`, 유형별 예시 4종). 새 장면은 이 예시들과 같은 문법으로 쓴다.
 
 ## 1. 무대
 
@@ -13,7 +13,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 - **아래 100px(y > 620)은 비운다** — 재생 중 자막이 그 자리에 뜬다. 보이는 요소는 모두 y 40–620 안에.
 - 제목: `.s-title` (작은 머리말 `.kick` + `h2` 44px). 본문 글자 **24px 이상**, 보조 설명 18px 이상.
 - 출처: `.srcnote` (오른쪽 위 작은 글씨). 모든 장면에 있다.
-- 색: 유형색 하나 + 중립색. 논문 리뷰 파랑 `#6ea8ff`, 계보 보라 `#c084fc`, 이론 초록 `#3ecf8e`, 스택 주황 `#f5a524`, 아이 분홍 `#ff7eb6`(아이는 밝은 배경). 색은 의미 구분에만 쓴다.
+- 색: 유형색 하나 + 중립색. 논문 리뷰 파랑 `#6ea8ff`, 계보 보라 `#c084fc`, 이론 초록 `#3ecf8e`, 스택 주황 `#f5a524`. 색은 의미 구분에만 쓴다.
 - 대본 줄 형식은 `[who, text, step, sec]` (sec는 pause 줄의 멈춤 초).
 - 공용 부품: `.card`, `.chipx`, `.big`/`.mid`/`.sm`, `.code`(+ `.k .f .s .c .n` 강조), `.tex`(KaTeX).
 
@@ -30,7 +30,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 - 한 장면에 단계는 3–8개. 대사 한두 줄마다 화면이 한 번 바뀌는 정도.
 - 실제 패키지에서는 장면이 `window.scene = { duration, seek(t), play(), pause() }`를 노출하고, 플레이어가 오디오 시각으로 `seek(t)`를 부른다. 단계 규약은 그 안에서 같은 방식으로 동작한다.
 
-## 3. 시각화 문법 (유튜브 우수 사례에서 뽑은 14개, research/07 C절)
+## 3. 시각화 문법 (유튜브 우수 사례에서 뽑은 12개, research/07 C절)
 
 | # | 패턴 | 언제 | 구현 힌트 |
 |---|---|---|---|
@@ -46,8 +46,6 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 | 10 | 덩어리 코드 강조 + 옆 설명 | 10–20줄 코드 | 현재 덩어리만 진하게, 오른쪽 설명 카드 교체 (`data-in`/`data-out`) |
 | 11 | 버그→수정 대조 | 흔한 실수 | 빨간 카드(버그·증상) → 초록 카드(1줄 수정·정상) |
 | 12 | 누적 진행 체크포인트 | 3–5분마다 중간 요약 | 0장 목차 칩 재등장: 끝난 구간 체크, 현재 강조, 남은 구간 흐림 |
-| 13 | Ten-Frame·블록 분해·합체 | 아이 수학 | 1×10 ↔ 2×5 배열 `translate`, 의미 색 고정 |
-| 14 | 합체 → 사물 보상 | 아이 한글·영어·과학 | 블록이 가운데로 모여 합체 → `.pop`으로 그림·배지 |
 
 장면마다 패턴 하나를 주로 쓰고, `youtube_research.json`의 `visual_patterns` 제안을 먼저 본다.
 

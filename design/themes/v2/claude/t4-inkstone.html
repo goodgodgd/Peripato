@@ -1,0 +1,310 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peripato v2 · t4 Inkstone (먹색 유리)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="../shell/deck.css">
+<style>
+/* Peripato v2 theme t4 Inkstone — 회색 기운의 먹색 · 고딕 · 얇은 테두리 유리 카드 · 점으로 끝나는 선과 모서리 눈금. All colours live in :root. */
+:root{--bg:#1f2023;--card:#2a2b30;--tx:#e8e5de;--sub:#a9aaaf;--line:#4a4c54;--hair:#3b3d44;--ac:#b5abde;--ac2:#dba98e;--k3:#94bfae;--ac-soft:#343243;--ac2-soft:#3a3230;--flow:#9a9ca4;--cnd:#b5abde;--main:#9a9ca4;--shell-bg:#151618;--shell-rail:#1a1b1e;--shell-accent:#b5abde;--f-title:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-body:var(--f-title);--f-label:var(--f-title);--f-mono:'IBM Plex Mono','Noto Sans KR',monospace;--f-num:var(--f-title);--w-title:700;--w-num:500;--rx:14px;--bw:1px;--fw:2px;--dash:7 7;}
+.slide{background:var(--bg);color:var(--tx);font-family:var(--f-body);font-weight:500;font-size:32px;line-height:1.35;letter-spacing:-.01em;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.slide *{margin:0;padding:0;box-sizing:border-box}
+.slide .top{position:absolute;left:40px;right:40px;top:32px;height:28px;display:flex;justify-content:space-between;align-items:center;white-space:nowrap}
+.slide .kick{display:flex;align-items:center;gap:12px;color:var(--ac);font:700 22px/28px var(--f-label)}
+.slide .kick i{font-style:normal}
+.slide .srcnote{color:var(--sub);font:500 22px/28px var(--f-label)}
+.slide h2{position:absolute;left:40px;right:40px;top:66px;height:66px;font:var(--w-title) 52px/66px var(--f-title);white-space:nowrap;letter-spacing:-.025em}
+.slide .body{position:absolute;left:40px;right:40px;top:144px;bottom:80px}
+.slide .lbl{font:700 22px/28px var(--f-label);color:var(--sub)}
+.slide svg{display:block;overflow:visible}
+.slide svg text{font-family:var(--f-body);fill:var(--tx)}
+.slide .tn{font-size:28px;font-weight:700}
+.slide .tb{font-size:32px;font-weight:700}
+.slide .tr{font-size:26px;font-weight:500}
+.slide .ts{font-size:22px;font-weight:500;fill:var(--sub);font-family:var(--f-label)}
+.slide .tm{font-size:22px;font-weight:500;fill:var(--sub);font-family:var(--f-mono)}
+.slide .tc{font-size:26px;font-weight:500;font-family:var(--f-mono)}
+.slide .ta{fill:var(--cnd)}
+.slide .tsub{fill:var(--sub)}
+.slide .mid{text-anchor:middle}
+.slide .end{text-anchor:end}
+.slide .bx{fill:var(--card);stroke:var(--line);stroke-width:var(--bw);rx:var(--rx)}
+.slide .bx.hl{fill:var(--ac-soft);stroke:var(--ac);stroke-width:2.5px}
+.slide .bx.grp{fill:none;stroke:var(--hair);stroke-width:1.5px}
+.slide .fl{fill:none;stroke:var(--flow);stroke-width:var(--fw);stroke-linecap:round;stroke-linejoin:round}
+.slide .fl.thin{stroke-width:2px;stroke:var(--sub)}
+.slide .fl.cnd{stroke:var(--cnd);stroke-dasharray:var(--dash)}
+.slide .fl.alt{stroke:var(--ac2);stroke-dasharray:var(--dash)}
+.slide .fl.join{stroke:var(--k3)}
+.slide .fl.main{stroke:var(--main)}
+.slide .mh{fill:var(--flow);stroke:none}
+.slide .mh.o{fill:none;stroke:var(--flow);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.slide .mh.c{fill:var(--cnd);stroke:var(--cnd)}
+.slide .mh.c.o{fill:none}
+.slide .mh.a{fill:var(--ac2);stroke:var(--ac2)}
+.slide .mh.a.o{fill:none}
+.slide .mh.t{fill:var(--sub);stroke:var(--sub)}
+.slide .mh.t.o{fill:none}
+.slide .nd{fill:var(--tx);r:9px}
+.slide .ring{display:none;fill:none;stroke:var(--ac);stroke-width:2px}
+.slide .bx.warn{fill:var(--ac2-soft);stroke:var(--ac2)}
+.slide .plus{fill:var(--bg);stroke:var(--flow);stroke-width:2px}
+.slide .ax{stroke:var(--hair);stroke-width:1.5px;fill:none}
+/* 1 title */
+.slide .hero{top:66px}
+.slide h1{font:var(--w-title) 140px/1 var(--f-title);letter-spacing:-.035em}
+.slide .tag{font-size:40px;font-weight:700;margin-top:16px}
+.slide .today{font-size:28px;color:var(--sub);margin-top:8px}
+.slide .toc{list-style:none}
+.slide .toc .no{font:700 30px var(--f-num);color:var(--ac)}
+.slide .toc .ty{font-size:36px;font-weight:700}
+.slide .toc .tp{font-size:28px;color:var(--sub)}
+/* 2 glance */
+.slide .paper{font-size:30px;font-weight:700}
+.slide .by{font-size:26px;color:var(--sub);margin-top:2px}
+.slide .sum{font-size:42px;line-height:1.4;font-weight:700;margin-top:26px}
+.slide .stats{list-style:none}
+.slide .lb{display:block;font:700 22px/28px var(--f-label);color:var(--sub)}
+.slide .num{display:block;font:var(--w-num) 104px/1.05 var(--f-num);letter-spacing:-.03em;white-space:nowrap}
+.slide .num i{font-style:normal;font-size:36px;margin-left:8px;letter-spacing:0}
+.slide .ds{display:block;font-size:26px;color:var(--sub)}
+/* 5 table */
+.slide .cmp{width:100%;height:100%;border-collapse:collapse;table-layout:fixed}
+.slide .cmp th{font:700 22px/28px var(--f-label);color:var(--sub);text-align:left;height:46px;padding:0 20px}
+.slide .cmp td{font-size:28px;padding:0 20px;vertical-align:middle}
+.slide .cmp td:first-child{font-size:32px;font-weight:700;white-space:nowrap}
+.slide .cmp td i{font:500 22px var(--f-mono);color:var(--sub);margin-left:12px;font-style:normal}
+.slide .cmp .hl td{font-weight:700}
+/* 6 analogy */
+.slide .two{display:grid;grid-template-columns:540px 1fr;gap:40px}
+.slide .say{font-size:34px;line-height:1.4;font-weight:700;margin-top:10px}
+.slide .cP{stroke:var(--ac);fill:none;stroke-width:4px;stroke-linecap:round}
+.slide .cQ{stroke:var(--ac2);fill:none;stroke-width:4px;stroke-linecap:round;stroke-dasharray:12 9}
+.slide .gap{fill:var(--ac-soft);stroke:none}
+.slide .dotP{fill:var(--ac)} .slide .dotQ{fill:var(--ac2)} .slide .dotT{fill:var(--tx)}
+.slide .tP{fill:var(--ac);font-weight:700} .slide .tQ{fill:var(--ac2);font-weight:700}
+/* 7 formula */
+.slide .fx{display:flex;flex-direction:column;justify-content:space-between}
+.slide .tex.big{font-size:52px;text-align:center;height:186px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.slide .katex-display{margin:0}
+.slide .ka{color:var(--ac)} .slide .kb{color:var(--ac2)} .slide .kc{color:var(--k3)}
+.slide .bubs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.slide .bub{position:relative;height:192px;padding:22px 24px 0;background:var(--card);border-top:5px solid var(--bc);border-radius:var(--rx)}
+.slide .bub::before{content:"";position:absolute;left:50%;top:-19px;margin-left:-12px;border:12px solid transparent;border-top-width:0;border-bottom:15px solid var(--bc)}
+.slide .bub.a{--bc:var(--ac)} .slide .bub.b{--bc:var(--ac2)} .slide .bub.c{--bc:var(--k3)}
+.slide .bub .tex{font-size:30px;height:74px;display:flex;align-items:center;color:var(--bc)}
+.slide .bub p{font-size:28px;line-height:1.3;margin-top:6px}
+.slide .fine{font-size:32px;font-weight:700;text-align:center;line-height:46px}
+/* 9 code */
+.slide .codeex{display:grid;grid-template-columns:700px 1fr;gap:20px}
+.slide .code{background:var(--card);padding:20px 0;border-radius:var(--rx);height:496px}
+.slide .l{height:38px;font:500 26px/38px var(--f-mono);white-space:pre;letter-spacing:0}
+.slide .l i{display:inline-block;width:50px;font-size:22px;color:var(--sub);font-style:normal}
+.slide .ch,.slide .l.gp{position:relative;padding-left:16px;border-left:5px solid transparent}
+.slide .ch.hl{border-left-color:var(--ac);background:var(--ac-soft)}
+.slide .tagx{position:absolute;right:16px;top:5px;font:700 22px/28px var(--f-label);color:var(--sub)}
+.slide .ch.hl .tagx{color:var(--ac)}
+.slide .k{color:var(--ac);font-weight:700} .slide .s{color:var(--ac2)}
+.slide .out{background:var(--card);padding:20px 28px;border-radius:var(--rx);height:496px}
+.slide .mono{font:500 26px/36px var(--f-mono);white-space:pre;letter-spacing:0;margin:6px 0 22px}
+/* motion */
+@keyframes pp-rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes pp-fade{from{opacity:0}}
+@keyframes pp-draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+.slide.active .a1{animation:pp-rise .5s both .05s}
+.slide.active .a2{animation:pp-rise .5s both .3s}
+.slide.active .a3{animation:pp-rise .5s both .55s}
+.slide.active .a4{animation:pp-rise .5s both .8s}
+.slide.active .a5{animation:pp-rise .5s both 1.05s}
+.slide.active .f1{animation:pp-fade .5s both .05s}
+.slide.active .f2{animation:pp-fade .5s both .3s}
+.slide.active .f3{animation:pp-fade .5s both .55s}
+.slide.active .f4{animation:pp-fade .5s both .8s}
+.slide.active .f5{animation:pp-fade .5s both 1.05s}
+.slide.active .dr{animation:pp-draw .9s both .35s}
+@media (prefers-reduced-motion:reduce){.slide.active *{animation:none!important}}
+/* ---- theme t4 ---- */
+.slide .kick{color:var(--tx);font-weight:700}
+.slide .seg{display:flex;gap:5px;align-items:center}
+.slide .seg i{width:16px;height:5px;border-radius:3px;background:var(--line)}
+.slide .seg i.on{background:var(--ac);width:30px}
+.slide .mk{color:var(--ac);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:10px}
+.slide h2{letter-spacing:-.03em}
+/* 1 */
+.slide .brand{text-align:center;padding-top:60px}
+.slide h1{font-size:150px;font-weight:600;letter-spacing:-.045em}
+.slide .tag{font-weight:500;color:var(--ac)}
+.slide .toc{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.slide .toc li{position:relative;height:196px;padding:26px 26px 0;background:var(--card);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column}
+.slide .toc li::before,.slide .stats li:first-child::before,.slide .bub::after{content:"";position:absolute;left:26px;top:-1px;width:46px;height:3px;background:var(--ac)}
+.slide .toc .no{font-weight:500;color:var(--sub)}
+.slide .toc .ty{margin-top:10px}
+/* 2 */
+.slide .glance{display:flex;flex-direction:column-reverse;justify-content:space-between}
+.slide .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.slide .stats li{position:relative;height:258px;padding:28px 30px 0;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.slide .num{font-size:124px;margin:10px 0 8px;letter-spacing:-.045em}
+.slide .num i{color:var(--sub);font-weight:500}
+.slide .stats li:first-child .num{color:var(--ac)}
+.slide .lede{display:flex;flex-direction:column;justify-content:center;height:222px}
+.slide .lede .sum{order:-1;margin:0 0 14px;font-size:42px}
+.slide .paper{font-size:26px;font-weight:500;color:var(--sub)}
+/* diagrams */
+.slide .bx.hl{stroke-width:1.5px}
+.slide .bx.grp{fill:none;stroke:var(--hair);stroke-width:1px;rx:22px}
+.slide .nd{fill:var(--tx);r:7px}
+.slide .ring{display:block;stroke:var(--line);stroke-width:1.5px;r:17px}
+.slide .nd.hl{fill:var(--ac);r:9px}
+.slide .hlring{stroke:var(--ac);r:21px}
+.slide .fl.main{stroke-width:2.5px;stroke:var(--tx)}
+.slide .fl.join,.slide .fl.alt{stroke-width:2.5px}
+.slide .band{fill:var(--card);stroke:var(--line);stroke-width:1px;rx:18px}
+.slide .band.hl{fill:var(--ac-soft);stroke:var(--ac)}
+.slide .rule{display:none}
+/* 5 */
+.slide .cmp{border-collapse:separate;border-spacing:0 10px;margin-top:-10px;height:calc(100% + 10px)}
+.slide .cmp th{height:34px}
+.slide .cmp td{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.slide .cmp td:first-child{border-left:1px solid var(--line);border-radius:16px 0 0 16px}
+.slide .cmp td:last-child{border-right:1px solid var(--line);border-radius:0 16px 16px 0}
+.slide .cmp .hl td{background:var(--ac-soft);border-color:var(--ac)}
+.slide .cmp .hl td:first-child{color:var(--ac)}
+/* 6 */
+.slide .two{gap:20px;grid-template-columns:540px 1fr}
+.slide .two>div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 24px 0}
+/* 7 */
+.slide .bub{border:1px solid var(--line);border-radius:18px}
+.slide .bub::before{display:none}
+.slide .bub::after{background:var(--bc)}
+/* 9 */
+.slide .code,.slide .out{border:1px solid var(--line);border-radius:18px}
+.slide .ch.hl{border-left-width:3px}
+</style></head>
+<body><main id="deck">
+<section class="slide s1">
+<div class="top"><span class="kick"><span class="seg"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>오늘의 강의</span><span class="srcnote">샘플 덱 · 테마 Inkstone</span></div>
+<div class="body hero">
+ <div class="brand a1"><h1>Peripato</h1><p class="tag">보고 듣고 묻는 개념 강의</p><p class="today">오늘의 강의 네 편</p></div>
+ <ol class="toc"><li class="a2"><b class="no">01</b><span class="ty">논문 리뷰</span><span class="tp">DiT 한눈에 · 구조도</span></li><li class="a3"><b class="no">02</b><span class="ty">논문 계보</span><span class="tp">확산 모델의 발전</span></li><li class="a4"><b class="no">03</b><span class="ty">원천 이론</span><span class="tp">KL 발산</span></li><li class="a5"><b class="no">04</b><span class="ty">기술 스택</span><span class="tp">FastAPI</span></li></ol>
+</div></section>
+<section class="slide s2">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>논문 리뷰 · 한눈에</span><span class="srcnote">샘플 수치 · Peebles &amp; Xie, ICCV 2023</span></div>
+<h2>DiT: 확산 모델의 뼈대를 트랜스포머로</h2>
+<div class="body glance">
+ <div class="lede a1"><p class="paper">Scalable Diffusion Models with Transformers</p><p class="by">Peebles &amp; Xie · ICCV 2023</p>
+  <p class="sum">U-Net을 <span class="mk">트랜스포머(Transformer)</span>로<br>바꿨다. 키울수록 그림이 좋아진다.</p></div>
+ <ul class="stats">
+  <li class="a2"><span class="lb">FID · ImageNet 256</span><b class="num">2.27</b><span class="ds">낮을수록 좋다</span></li>
+  <li class="a3"><span class="lb">연산량 · DiT-XL/2</span><b class="num">118<i>Gflops</i></b><span class="ds">클수록 좋아진다</span></li>
+  <li class="a4"><span class="lb">파라미터</span><b class="num">675<i>M</i></b><span class="ds">가장 큰 모델</span></li>
+ </ul>
+</div></section>
+<section class="slide s3">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>논문 리뷰 · 모델 구조</span><span class="srcnote">샘플 · DiT 3절 · models.py 확인 필요</span></div>
+<h2>DiT 블록: 조건은 adaLN-Zero로 넣는다</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496"><defs><marker id="t4-s3-m" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s3-c" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh c" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s3-a" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh a" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s3-t" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh t" cx="10" cy="10" r="5.5"/></marker></defs><g class="f1"><rect class="bx" x="0" y="0" width="200" height="92"/><text class="tn mid" x="100" y="40">잠재 z</text><text class="ts mid" x="100" y="72">Latent</text><text class="tm mid" x="100" y="124">32×32×4</text></g><path class="fl dr" pathLength="1" d="M204 46 H246" marker-end="url(#t4-s3-m)"/><g class="f2"><rect class="bx" x="250" y="0" width="200" height="92"/><text class="tn mid" x="350" y="40">패치화</text><text class="ts mid" x="350" y="72">Patchify · p=2</text><text class="tm mid" x="350" y="124">256 토큰 × 1152</text></g><path class="fl dr" pathLength="1" d="M454 46 H496" marker-end="url(#t4-s3-m)"/><g class="f3"><rect class="bx hl" x="500" y="0" width="200" height="92"/><text class="tn mid" x="600" y="40">DiT 블록 ×28</text><text class="ts mid" x="600" y="72">Transformer</text></g><path class="fl dr" pathLength="1" d="M704 46 H746" marker-end="url(#t4-s3-m)"/><g class="f4"><rect class="bx" x="750" y="0" width="200" height="92"/><text class="tn mid" x="850" y="40">역패치화</text><text class="ts mid" x="850" y="72">Unpatchify</text></g><path class="fl dr" pathLength="1" d="M954 46 H996" marker-end="url(#t4-s3-m)"/><g class="f5"><rect class="bx" x="1000" y="0" width="200" height="92"/><text class="tn mid" x="1100" y="40">잡음 ε, 분산 Σ</text><text class="ts mid" x="1100" y="72">출력</text><text class="tm mid" x="1100" y="124">32×32×8</text></g>
+<path class="fl cnd f3" d="M600 94 V158"/><text class="ts" x="616" y="134">한 블록 확대</text>
+<g class="f3"><rect class="bx grp" x="0" y="160" width="800" height="336"/>
+ <path class="fl thin" d="M36 290 V222 H424 V270" marker-end="url(#t4-s3-t)"/>
+ <path class="fl thin" d="M452 290 V222 H754 V270" marker-end="url(#t4-s3-t)"/>
+ <text class="ts mid" x="230" y="210">잔차 연결 (residual)</text>
+ <path class="fl" d="M14 290 H66" marker-end="url(#t4-s3-m)"/><path class="fl" d="M182 290 H210" marker-end="url(#t4-s3-m)"/><path class="fl" d="M386 290 H404" marker-end="url(#t4-s3-m)"/>
+ <path class="fl" d="M444 290 H466" marker-end="url(#t4-s3-m)"/><path class="fl" d="M582 290 H610" marker-end="url(#t4-s3-m)"/><path class="fl" d="M716 290 H734" marker-end="url(#t4-s3-m)"/><path class="fl" d="M774 290 H796"/>
+ <rect class="bx hl inner" x="70" y="248" width="110" height="84"/><text class="tn mid" x="125" y="300">adaLN</text>
+ <rect class="bx inner" x="214" y="248" width="170" height="84"/><text class="tn mid" x="299" y="284">셀프 어텐션</text><text class="ts mid" x="299" y="316">Self-Attention</text>
+ <circle class="plus" cx="424" cy="290" r="18"/><path class="fl thin" d="M414 290 H434 M424 280 V300"/>
+ <rect class="bx hl inner" x="470" y="248" width="110" height="84"/><text class="tn mid" x="525" y="300">adaLN</text>
+ <rect class="bx inner" x="614" y="248" width="100" height="84"/><text class="tn mid" x="664" y="300">MLP</text>
+ <circle class="plus" cx="754" cy="290" r="18"/><path class="fl thin" d="M744 290 H764 M754 280 V300"/>
+ <text class="tr" x="24" y="474">α는 0에서 시작 → 처음엔 항등 함수</text></g>
+<g class="f4"><rect class="bx grp" x="840" y="160" width="360" height="336"/>
+ <text class="ts" x="862" y="198">조건 (Conditioning)</text>
+ <rect class="bx inner" x="860" y="216" width="150" height="60"/><text class="tr mid" x="935" y="255">시간 t</text>
+ <rect class="bx inner" x="1030" y="216" width="150" height="60"/><text class="tr mid" x="1105" y="255">클래스 y</text>
+ <path class="fl thin" d="M935 278 V308" marker-end="url(#t4-s3-t)"/><path class="fl thin" d="M1105 278 V308" marker-end="url(#t4-s3-t)"/>
+ <rect class="bx inner" x="880" y="312" width="280" height="68"/><text class="tn mid" x="1020" y="356">임베딩 + MLP</text>
+ <text class="tb ta mid" x="1020" y="474">adaLN-Zero</text></g>
+<g class="f5"><path class="fl cnd" d="M1020 382 V424 H125 V336" marker-end="url(#t4-s3-c)"/><path class="fl cnd" d="M525 424 V336" marker-end="url(#t4-s3-c)"/>
+ <text class="tr ta mid" x="330" y="412" font-weight="700">γ, β, α</text></g></svg></div></section>
+<section class="slide s4">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>논문 계보 · 시간축</span><span class="srcnote">샘플 · 연도는 발표 학회 기준</span></div>
+<h2>확산 모델 계보: DDPM에서 DiT까지</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496"><defs><marker id="t4-s4-m" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s4-c" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh c" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s4-a" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh a" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s4-t" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh t" cx="10" cy="10" r="5.5"/></marker></defs><path class="ax" d="M0 46 H1200"/><path class="ax" d="M130 38 V54"/><text class="tm mid" x="130" y="26">2020</text><path class="ax" d="M470 38 V54"/><text class="tm mid" x="470" y="26">2021</text><path class="ax" d="M810 38 V54"/><text class="tm mid" x="810" y="26">2022</text><path class="ax" d="M1090 38 V54"/><text class="tm mid" x="1090" y="26">2023</text>
+<path class="fl alt f2" d="M130 270 C270 270 300 112 470 112"/>
+<path class="fl join f4" d="M470 430 H1040 Q1090 430 1090 380 V296"/>
+<path class="fl main dr" pathLength="1" d="M130 270 H1090"/>
+<g class="f1"><circle class="ring" cx="130" cy="270" r="17"/><circle class="nd " cx="130" cy="270" r="9"/><text class="tb mid" x="130" y="242">DDPM</text><text class="tr mid tsub" x="130" y="320">잡음 제거로 학습</text></g>
+<g class="f2"><circle class="ring" cx="470" cy="112" r="17"/><circle class="nd alt" cx="470" cy="112" r="9"/><text class="tb mid" x="470" y="84">Score SDE</text><text class="tr mid tsub" x="470" y="162">연속 시간 관점</text></g>
+<g class="f2"><circle class="ring" cx="470" cy="270" r="17"/><circle class="nd " cx="470" cy="270" r="9"/><text class="tb mid" x="470" y="242">DDIM</text><text class="tr mid tsub" x="470" y="320">적은 걸음 샘플링</text></g>
+<g class="f3"><circle class="ring" cx="810" cy="270" r="17"/><circle class="nd " cx="810" cy="270" r="9"/><text class="tb mid" x="810" y="242">LDM</text><text class="tr mid tsub" x="810" y="320">잠재 공간 확산</text></g>
+<g class="f4"><circle class="ring" cx="470" cy="430" r="17"/><circle class="nd jn" cx="470" cy="430" r="9"/><text class="tb mid" x="470" y="402">ViT</text><text class="tr mid tsub" x="470" y="480">이미지 패치 토큰</text></g>
+<g class="f5"><circle class="ring hlring" cx="1090" cy="270" r="17"/><circle class="nd hl" cx="1090" cy="270" r="9"/><text class="tb mid ta" x="1090" y="200">DiT</text><text class="tr mid tsub" x="1090" y="236">트랜스포머 백본</text></g>
+<g class="f1"><path class="fl main" d="M0 392 H54"/><text class="ts" x="68" y="400">계승</text>
+<path class="fl alt" d="M0 428 H54"/><text class="ts" x="68" y="436">대안 관점</text>
+<path class="fl join" d="M0 464 H54"/><text class="ts" x="68" y="472">결합</text></g></svg></div></section>
+<section class="slide s5">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>논문 계보 · 비교</span><span class="srcnote">샘플 · 각 논문 방법 절 요약</span></div>
+<h2>네 논문을 네 기준으로 비교</h2>
+<div class="body"><table class="cmp"><colgroup><col style="width:22%"><col style="width:19%"><col style="width:19%"><col style="width:21%"><col style="width:19%"></colgroup>
+<thead class="a1"><tr><th>논문</th><th>백본 Backbone</th><th>잠재공간</th><th>조건 주입</th><th>특징</th></tr></thead><tbody><tr class=" a2"><td>DDPM<i>2020</i></td><td>U-Net</td><td>픽셀</td><td>시간 임베딩</td><td>확산의 출발점</td></tr><tr class=" a3"><td>ADM<i>2021</i></td><td>U-Net</td><td>픽셀</td><td>분류기 가이던스</td><td>GAN을 넘음</td></tr><tr class=" a4"><td>LDM<i>2022</i></td><td>U-Net</td><td>잠재 (VAE)</td><td>교차 어텐션</td><td>계산량 절감</td></tr><tr class="hl a5"><td>DiT<i>2023</i></td><td>트랜스포머</td><td>잠재 (VAE)</td><td>adaLN-Zero</td><td>키울수록 향상</td></tr></tbody></table></div></section>
+<section class="slide s6">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>원천 이론 · 비유 → 그림</span><span class="srcnote">샘플 그림 · 개념 설명용</span></div>
+<h2>KL 발산: 틀린 지도로 걷는 손해</h2>
+<div class="body two"><div class="ana a1"><p class="lbl">비유</p><svg width="470" height="270" viewBox="0 0 470 270">
+<path class="cQ f2" d="M50 200 C150 290 400 300 450 62"/>
+<path class="cP dr" pathLength="1" d="M50 200 C180 180 320 90 450 62"/>
+<circle class="dotT" cx="50" cy="200" r="11"/><circle class="dotT" cx="450" cy="62" r="11"/>
+<text class="ts" x="8" y="172">출발</text><text class="ts mid" x="450" y="34">도착</text>
+<text class="tr tP" x="130" y="112">P 진짜 길</text><text class="tr tQ f2" x="232" y="212">Q 믿은 길</text></svg><p class="say a3">틀린 지도 Q를 믿고 걸으면,<br><span class="mk">돌아간 만큼</span>이 KL 발산이다.</p></div>
+<div class="fig a2"><p class="lbl">그림</p><svg width="580" height="440" viewBox="0 0 580 440">
+<path class="gap f3" d="M95 335.0 L100 331.5 L105 327.5 L110 322.9 L115 317.7 L120 311.7 L125 305.1 L130 297.7 L135 289.6 L140 280.6 L145 271.0 L150 260.6 L155 249.6 L160 238.0 L165 225.9 L170 213.5 L175 200.8 L180 188.0 L185 175.2 L190 162.7 L195 150.7 L200 139.2 L205 128.6 L210 118.9 L215 110.5 L220 103.3 L225 97.6 L230 93.4 L235 90.9 L240 90.0 L245 90.9 L250 93.4 L255 97.6 L260 103.3 L265 110.5 L270 118.9 L275 128.6 L280 139.2 L285 150.7 L290 162.7 L295 175.2 L300 188.0 L305 200.8 L305 201.2 L300 203.3 L295 205.6 L290 208.2 L285 211.1 L280 214.1 L275 217.3 L270 220.7 L265 224.3 L260 228.0 L255 231.8 L250 235.7 L245 239.7 L240 243.7 L235 247.9 L230 252.0 L225 256.2 L220 260.3 L215 264.5 L210 268.6 L205 272.7 L200 276.7 L195 280.6 L190 284.5 L185 288.3 L180 292.0 L175 295.6 L170 299.0 L165 302.4 L160 305.6 L155 308.7 L150 311.6 L145 314.5 L140 317.2 L135 319.7 L130 322.2 L125 324.5 L120 326.7 L115 328.7 L110 330.6 L105 332.4 L100 334.1 L95 335.7 Z"/>
+<path class="ax" d="M10 352 H575"/>
+<path class="cQ f2" d="M20 348.7 L25 348.3 L30 347.8 L35 347.3 L40 346.7 L45 346.1 L50 345.4 L55 344.7 L60 343.8 L65 342.9 L70 342.0 L75 340.9 L80 339.7 L85 338.5 L90 337.1 L95 335.7 L100 334.1 L105 332.4 L110 330.6 L115 328.7 L120 326.7 L125 324.5 L130 322.2 L135 319.7 L140 317.2 L145 314.5 L150 311.6 L155 308.7 L160 305.6 L165 302.4 L170 299.0 L175 295.6 L180 292.0 L185 288.3 L190 284.5 L195 280.6 L200 276.7 L205 272.7 L210 268.6 L215 264.5 L220 260.3 L225 256.2 L230 252.0 L235 247.9 L240 243.7 L245 239.7 L250 235.7 L255 231.8 L260 228.0 L265 224.3 L270 220.7 L275 217.3 L280 214.1 L285 211.1 L290 208.2 L295 205.6 L300 203.3 L305 201.2 L310 199.3 L315 197.7 L320 196.4 L325 195.3 L330 194.6 L335 194.1 L340 194.0 L345 194.1 L350 194.6 L355 195.3 L360 196.4 L365 197.7 L370 199.3 L375 201.2 L380 203.3 L385 205.6 L390 208.2 L395 211.1 L400 214.1 L405 217.3 L410 220.7 L415 224.3 L420 228.0 L425 231.8 L430 235.7 L435 239.7 L440 243.7 L445 247.9 L450 252.0 L455 256.2 L460 260.3 L465 264.5 L470 268.6 L475 272.7 L480 276.7 L485 280.6 L490 284.5 L495 288.3 L500 292.0 L505 295.6 L510 299.0 L515 302.4 L520 305.6 L525 308.7 L530 311.6 L535 314.5 L540 317.2 L545 319.7 L550 322.2 L555 324.5 L560 326.7 L565 328.7 L570 330.6"/><path class="cP dr" pathLength="1" d="M20 351.5 L25 351.4 L30 351.2 L35 350.9 L40 350.6 L45 350.1 L50 349.6 L55 348.9 L60 348.1 L65 347.1 L70 345.9 L75 344.4 L80 342.6 L85 340.5 L90 338.0 L95 335.0 L100 331.5 L105 327.5 L110 322.9 L115 317.7 L120 311.7 L125 305.1 L130 297.7 L135 289.6 L140 280.6 L145 271.0 L150 260.6 L155 249.6 L160 238.0 L165 225.9 L170 213.5 L175 200.8 L180 188.0 L185 175.2 L190 162.7 L195 150.7 L200 139.2 L205 128.6 L210 118.9 L215 110.5 L220 103.3 L225 97.6 L230 93.4 L235 90.9 L240 90.0 L245 90.9 L250 93.4 L255 97.6 L260 103.3 L265 110.5 L270 118.9 L275 128.6 L280 139.2 L285 150.7 L290 162.7 L295 175.2 L300 188.0 L305 200.8 L310 213.5 L315 225.9 L320 238.0 L325 249.6 L330 260.6 L335 271.0 L340 280.6 L345 289.6 L350 297.7 L355 305.1 L360 311.7 L365 317.7 L370 322.9 L375 327.5 L380 331.5 L385 335.0 L390 338.0 L395 340.5 L400 342.6 L405 344.4 L410 345.9 L415 347.1 L420 348.1 L425 348.9 L430 349.6 L435 350.1 L440 350.6 L445 350.9 L450 351.2 L455 351.4 L460 351.5 L465 351.6 L470 351.7 L475 351.8 L480 351.9 L485 351.9 L490 351.9 L495 351.9 L500 352.0 L505 352.0 L510 352.0 L515 352.0 L520 352.0 L525 352.0 L530 352.0 L535 352.0 L540 352.0 L545 352.0 L550 352.0 L555 352.0 L560 352.0 L565 352.0 L570 352.0"/>
+<text class="tr tP" x="296" y="84">P 실제 분포</text><text class="tr tQ f2" x="446" y="204">Q 근사 분포</text>
+<g class="f3"><circle class="dotT" cx="215" cy="188" r="6"/><path class="fl thin" d="M150 166 L215 188"/><text class="tr" x="2" y="160">손해가 큰 곳</text></g>
+<text class="ts mid" x="290" y="386">x (일어날 수 있는 경우)</text>
+<text class="tr mid f4" x="290" y="428">P는 큰데 Q가 작으면 손해가 크다</text></svg></div></div></section>
+<section class="slide s7">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i><i class=""></i></span>원천 이론 · 수식</span><span class="srcnote">Kullback &amp; Leibler, 1951 · 이산형 정의</span></div>
+<h2>KL 수식을 항마다 읽기</h2>
+<div class="body fx"><div class="tex big a1" data-disp="1" data-tex="D_{\mathrm{KL}}(P\,\|\,Q)\;=\;\htmlClass{ka}{\sum_{x}}\;\htmlClass{kb}{P(x)}\;\htmlClass{kc}{\log\dfrac{P(x)}{Q(x)}}">KL(P‖Q) = Σ P(x) log P(x)/Q(x)</div>
+<div class="bubs">
+ <div class="bub a a2"><div class="tex" data-tex="\sum_{x}">Σ</div><p>모든 경우 x를<br>더한다</p></div>
+ <div class="bub b a3"><div class="tex" data-tex="P(x)">P(x)</div><p>실제로 자주 일어나는<br>만큼 무게를 준다</p></div>
+ <div class="bub c a4"><div class="tex" data-tex="\log\dfrac{P(x)}{Q(x)}">log P/Q</div><p>Q가 얼마나<br>빗나갔는지 잰다</p></div>
+</div>
+<p class="fine a5">같으면 0, 다를수록 커진다. <span class="mk">순서를 바꾸면 값이 달라진다.</span></p></div></section>
+<section class="slide s8">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i><i class=""></i></span>기술 스택 · 구성 요소</span><span class="srcnote">샘플 · FastAPI 문서 개요</span></div>
+<h2>FastAPI: 요청이 지나가는 세 층</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496"><defs><marker id="t4-s8-m" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s8-c" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh c" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s8-a" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh a" cx="10" cy="10" r="5.5"/></marker><marker id="t4-s8-t" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="10" refY="10"><circle class="mh t" cx="10" cy="10" r="5.5"/></marker></defs>
+<g class="f1"><rect class="bx" x="0" y="0" width="400" height="64"/><text class="tn" x="26" y="42">요청</text><text class="tc" x="112" y="42">POST /items</text>
+<rect class="bx" x="800" y="0" width="400" height="64"/><text class="tn" x="826" y="42">응답</text><text class="tc" x="912" y="42">200 · JSON</text></g>
+<g class="f2"><rect class="band" x="0" y="110" width="1200" height="110"/><path class="rule" d="M0 110 H1200"/><text class="tb" x="120" y="176">Starlette 라우터</text><text class="tr" x="480" y="176">경로와 메서드로 함수를 고른다</text></g><g class="f3"><rect class="band" x="0" y="240" width="1200" height="110"/><path class="rule" d="M0 240 H1200"/><text class="tb" x="120" y="306">Pydantic 검증</text><text class="tr" x="480" y="306">타입을 확인하고 변환한다</text></g><g class="f4"><rect class="band hl" x="0" y="370" width="1200" height="110"/><path class="rule" d="M0 370 H1200"/><text class="tb ta" x="120" y="420">내 함수</text><text class="tr" x="480" y="420">내가 쓰는 코드는 여기뿐</text></g><path class="rule" d="M0 480 H1200"/>
+<text class="ts f4" x="240" y="420">path operation</text>
+<path class="fl main dr" pathLength="1" d="M70 66 V438 Q70 460 92 460 H1108 Q1130 460 1130 438 V70" marker-end="url(#t4-s8-m)"/>
+<g class="f3"><circle class="nd" cx="70" cy="165" r="9"/><circle class="nd" cx="70" cy="295" r="9"/><circle class="nd" cx="1130" cy="295" r="9"/><circle class="nd" cx="1130" cy="165" r="9"/></g>
+<g class="f5"><rect class="bx warn" x="896" y="268" width="170" height="54"/><text class="tr mid" x="981" y="304">틀리면 422</text>
+<path class="fl alt" d="M1070 295 H1112" marker-end="url(#t4-s8-a)"/></g>
+</svg></div></section>
+<section class="slide s9">
+<div class="top"><span class="kick"><span class="seg"><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class="on"></i></span>기술 스택 · 코드 예제</span><span class="srcnote">샘플 · 실행 검증 전</span></div>
+<h2>최소 FastAPI 서버, 열두 줄</h2>
+<div class="body codeex"><div class="code"><div class="ch a1"><span class="tagx">1 · 앱 만들기</span><div class="l"><i>1</i><span class="k">from</span> fastapi <span class="k">import</span> FastAPI</div><div class="l"><i>2</i><span class="k">from</span> pydantic <span class="k">import</span> BaseModel</div><div class="l"><i>3</i></div><div class="l"><i>4</i>app = FastAPI()</div></div>
+<div class="l gp"><i>5</i></div>
+<div class="ch a2"><span class="tagx">2 · 입력 모양</span><div class="l"><i>6</i><span class="k">class</span> Item(BaseModel):</div><div class="l"><i>7</i>    name: str</div><div class="l"><i>8</i>    price: float</div></div>
+<div class="l gp"><i>9</i></div>
+<div class="ch hl a3"><span class="tagx">3 · 경로 + 함수</span><div class="l"><i>10</i>@app.post(<span class="s">"/items"</span>)</div><div class="l"><i>11</i><span class="k">def</span> create(item: Item):</div><div class="l"><i>12</i>    <span class="k">return</span> {<span class="s">"ok"</span>: True, <span class="s">"item"</span>: item}</div></div></div><div class="out a4"><p class="lbl">요청</p><div class="mono">POST /items
+{"name":"펜","price":1.5}</div><p class="lbl">응답 · 200 OK</p><div class="mono">{
+  "ok": true,
+  "item": {
+    "name": "펜",
+    "price": 1.5
+  }
+}</div></div></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script>if(window.katex)document.querySelectorAll('.tex[data-tex]').forEach(function(e){try{katex.render(e.dataset.tex,e,{displayMode:true,throwOnError:false,trust:true,strict:false})}catch(_){}});</script>
+<script src="../shell/deck.js"></script></body></html>
