@@ -56,3 +56,4 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 - [ ] 유튜브 참고는 구조·비유만, 문장·그림 복제 없음. 출처 탭에 "설명 구성 참고" 표기.
 - [ ] `scene-author`의 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/paper-review.html`
+- 테마와 템플릿: `theme-templates` 스킬. 장면마다 `/home/ian/work/Peripato/design/themes/TEMPLATES.md`의 `paper-review` 템플릿에서 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다.

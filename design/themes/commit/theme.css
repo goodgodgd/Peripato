@@ -1,0 +1,52 @@
+/* Commit — 어두움 · 터미널과 git log. 웜 숯색 바탕, 모노 라벨 + 고딕 본문, 황토색 + 이끼색.
+   시그니처: 프롬프트 줄(~/peripato/유형 $ cat NN-장면.md), '# ' 제목, diff의 '+' 줄 강조. */
+:root{--bg:#1f1d1a;--card:#292622;--tx:#e9e4d8;--sub:#aba392;--line:#575146;--hair:#494439;
+--ac:#d8aa55;--ac2:#94b680;--k3:#d99680;--ac-soft:#3a3323;--ac2-soft:#2b3326;
+--bad:#d99680;--bad-soft:#3a2a24;--good:#94b680;--good-soft:#2b3326;
+--flow:#b5ad9c;--cnd:#d8aa55;--main:#b5ad9c;
+--shell-bg:#141311;--shell-rail:#191715;--shell-accent:#d8aa55;
+--f-title:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-body:var(--f-title);--f-mono:'IBM Plex Mono','Pretendard','Noto Sans KR',monospace;--f-label:var(--f-mono);--f-num:var(--f-mono);
+--w-title:700;--w-num:700;--rx:0px;--rxp:0px;--bw:1.5px;--fw:2.5px;--dash:8 7}
+.slide .kick{color:var(--sub);font-weight:500;gap:0}
+.slide .kick .kt{order:1;color:var(--tx)} .slide .kick .kn{order:2;display:inline} .slide .kick .kp{order:3}
+.slide .kick .kt::before{content:"~/peripato/";color:var(--sub)}
+.slide .kick .kt::after{content:" $ ";color:var(--ac2);font-weight:700}
+.slide .kick .kn::before{content:"cat "} .slide .kick .kn::after{content:"-"}
+.slide .kick .kp::after{content:".md"}
+.slide h2::before{content:"# ";color:var(--ac);font-family:var(--f-mono)}
+.slide .lbl::before{content:"## ";color:var(--ac)}
+.slide .vh .lbl:last-child,.slide .card.hl>.lbl{color:var(--ac)}
+.slide .card.hl{background:var(--ac2-soft);border-color:var(--ac2);box-shadow:inset 5px 0 0 var(--ac2)}
+.slide .card.hl>.lbl{color:var(--ac2)} .slide .card.hl>.lbl::before{content:"+ ";color:var(--ac2)}
+.slide .card.bad>.lbl::before{content:"- ";color:var(--bad)} .slide .card.good>.lbl::before{content:"+ ";color:var(--good)}
+.slide h1::after{content:"";display:inline-block;width:.42em;height:.8em;margin-left:.12em;background:var(--ac);vertical-align:-.06em}
+.slide .toc{border-top:1.5px solid var(--line)}
+.slide .toc li{height:96px}
+.slide .toc li.now{background:var(--ac2-soft);box-shadow:inset 5px 0 0 var(--ac2)}
+.slide .toc li.now b{padding-left:18px}
+.slide .toc li.now span{color:var(--tx)}
+.slide .num{color:var(--ac)}
+.slide .stats .lb{position:absolute;left:14px;top:-15px;background:var(--bg);padding:0 10px}
+.slide .stats li{padding-top:20px}
+.slide .three li>b::before{content:"+";margin-right:2px}
+.slide .three li>b{font-size:32px;color:var(--ac2)}
+.slide .nd{fill:var(--bg);stroke:var(--main);stroke-width:3px;r:10px}
+.slide .nd.hl{fill:var(--ac);stroke:var(--ac);r:13px}
+.slide .nd.alt{stroke:var(--ac2)} .slide .nd.jn{stroke:var(--k3)}
+.slide .fl.main,.slide .fl.join{stroke-width:3.5px}
+.slide .band.hl,.slide .area.hl{fill:var(--ac2-soft);stroke:var(--ac2)}
+.slide .rule{display:none}
+.slide .cmp .hl td{background:var(--ac2-soft);border-bottom-color:var(--ac2)}
+.slide .cmp .hl td:first-child{box-shadow:inset 5px 0 0 var(--ac2);color:var(--tx)}
+.slide .cmp td:first-child::before{content:"  ";font-family:var(--f-mono);white-space:pre;color:var(--ac2)}
+.slide .cmp .hl td:first-child::before{content:"+ "}
+.slide .cmp th:first-child{padding-left:59px}
+.slide .tex.big{border:1.5px solid var(--line)}
+.slide .fine::before{content:"=> ";color:var(--ac);font-family:var(--f-mono)}
+.slide .ch.hl{border-left-color:var(--ac2);background:var(--ac2-soft)}
+.slide .ch.hl .tagx{color:var(--ac2)}
+.slide .chip.now{background:var(--ac2-soft);border-color:var(--ac2);color:var(--ac2)}
+.slide .cmd::before{content:"$ ";color:var(--ac2)}
+.slide .br.hl i{background:var(--ac)}
+.slide .num i{font-size:28px}
+.slide .three li{grid-template-columns:76px 1fr}

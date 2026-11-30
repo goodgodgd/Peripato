@@ -53,3 +53,4 @@ description: 어떤 주제의 논문들을 직접 조사·선정해 발전 순�
 - [ ] 비교표에 출처 없는 수치 없음.
 - [ ] `scene-author` 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/lineage.html`
+- 테마와 템플릿: `theme-templates` 스킬. 장면마다 `/home/ian/work/Peripato/design/themes/TEMPLATES.md`의 `lineage` 템플릿에서 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다.

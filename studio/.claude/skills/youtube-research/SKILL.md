@@ -25,9 +25,9 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
 
 ```text
 [Peripato 유튜브 자료조사]
-- 강의 유형: {paper-review | lineage | theory | stack | kids}
+- 강의 유형: {paper-review | lineage | theory | stack}
 - 주제: {주제 또는 논문 제목} (arXiv: {id 또는 없음})
-- 청취자: {교수·연구실 (운전 중 귀로 + 집에서 화면) | 만 4·6세 아이}
+- 청취자: 교수·연구실 (운전 중 귀로 + 집에서 화면)
 - 검색어 후보: {아래 3절 규칙으로 만든 2~3개}
 - 저장: {강의 폴더}/sources/youtube_research.json (아래 스키마)
 
@@ -54,7 +54,6 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
 | 논문 계보 | `"{주제}" evolution explained` / `"{A}" vs "{B}" explained` / `"{주제}" overview` | Welch Labs, AI Coffee Break, Andrej Karpathy, 3Blue1Brown, Computerphile |
 | 원천 이론 | `"{개념}" visually explained` / `"{개념}" clearly explained` / `"{분야}" lecture "{개념}"` | 3Blue1Brown, StatQuest, Steve Brunton, Cyrill Stachniss, Karpathy |
 | 기술 스택 | `"{도구}" concepts overview` / `"{도구}" vs "{대안}"` / `"{도구}" tutorial` (긴 강좌는 개념 챕터만) | Karpathy, TechWorld with Nana, ByteByteGo, 공식 채널 |
-| 아이 | 웹 검색 우선: `{주제} Numberblocks teacher guide` / `{주제} EBS 한글이 야호` / `{주제} 유아 지도법` | NCETM, BBC, EBS, 언어치료사 가이드 |
 
 ## 4. 결과 스키마 (`sources/youtube_research.json`)
 

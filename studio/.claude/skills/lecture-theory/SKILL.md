@@ -56,3 +56,4 @@ description: 강화학습·SLAM·확률 추론처럼 원천적인 분야나 개�
 - [ ] 코드는 실행 가능 형태이거나 "의사코드"라고 밝혔다.
 - [ ] `scene-author` 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/theory.html`
+- 테마와 템플릿: `theme-templates` 스킬. 장면마다 `/home/ian/work/Peripato/design/themes/TEMPLATES.md`의 `theory` 템플릿에서 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다.

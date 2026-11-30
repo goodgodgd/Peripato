@@ -1,0 +1,41 @@
+/* Quarterly — 밝음 · 계간 학술지. 명조 제목 + 고딕 본문, 적갈색 한 가지.
+   시그니처: 굵은 가로줄 아래 놓인 내용(카드 대신 줄), 강조 구절의 마커 밑줄, 큰 명조 숫자. */
+:root{--bg:#fcfaf5;--card:#f3f0e8;--tx:#302c25;--sub:#595247;--line:#302c25;--hair:#dad5c8;
+--ac:#963822;--ac2:#2b5d64;--k3:#74560f;--ac-soft:#f4e3d8;--ac2-soft:#e0e9e3;
+--bad:#963822;--bad-soft:#f4e3d8;--good:#2b5d64;--good-soft:#e0e9e3;
+--flow:#302c25;--cnd:#963822;--main:#302c25;
+--shell-bg:#e6e2d9;--shell-rail:#d6d1c6;--shell-accent:#963822;
+--f-title:'Noto Serif KR','Noto Serif CJK KR',serif;--f-body:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-label:var(--f-body);--f-mono:'IBM Plex Mono','Noto Sans KR',monospace;--f-num:var(--f-title);
+--w-title:700;--w-num:700;--rx:0px;--rxp:0px;--bw:1.5px;--fw:2px;--dash:9 7}
+.slide .kick{letter-spacing:.04em}
+.slide .kick .kn{display:inline;font:700 24px/28px var(--f-title);letter-spacing:0}
+.slide .kick .kn::before{content:"§"}
+.slide .kick .kt::after{content:" —"}
+.slide h2{letter-spacing:-.035em}
+.slide .lbl{letter-spacing:.06em}
+.slide .mk{color:inherit;box-shadow:inset 0 -.42em 0 var(--ac-soft)}
+.slide .card{background:none;border:0;border-top:6px solid var(--tx);border-bottom:1.5px solid var(--hair);padding:16px 0 14px}
+.slide .card.hl{background:var(--ac-soft);border-top-color:var(--ac);padding-left:20px;padding-right:20px}
+.slide .card.bad{background:none;border-top-color:var(--bad)}
+.slide .card.good{background:none;border-top-color:var(--good)}
+.slide .pos{left:0;right:0}
+.slide .ct,.slide .say,.slide .fine,.slide .three li,.slide .toc span{font-family:var(--f-title)}
+.slide .three li{font-weight:700;font-size:31px}
+.slide h1{font-weight:900}
+.slide .brand{border-top:6px solid var(--tx)}
+.slide .toc{border-top:6px solid var(--tx);justify-content:flex-start}
+.slide .mh.mf{display:none} .slide .mh.mo{display:block}
+.slide .bx.grp{stroke:var(--tx);stroke-dasharray:2 5}
+.slide .band{fill:none;stroke:none}
+.slide .band.hl{fill:var(--ac-soft);stroke:none}
+.slide .rule{stroke:var(--tx);stroke-width:1.5px}
+.slide .fl.main{stroke-width:3px}
+.slide .cmp th{border-top:6px solid var(--tx);border-bottom:1.5px solid var(--tx);letter-spacing:.06em}
+.slide .cmp td:first-child{font-family:var(--f-title)}
+.slide .cmp .hl td{border-bottom-color:var(--tx)}
+.slide .bub{background:none;padding-left:4px}
+.slide .code{padding-top:14px}
+.slide .chip{background:none;border-width:0 0 3px;border-color:var(--tx);padding:0 6px;margin-right:14px}
+.slide .chip.now{background:none;border-color:var(--ac)}
+.slide .chip.todo{border-style:dotted;border-color:var(--sub)}
+.slide .cmd{background:none}

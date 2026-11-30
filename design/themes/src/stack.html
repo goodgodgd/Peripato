@@ -1,0 +1,106 @@
+@@ 표지 | 샘플 강의 · 버전 확인 필요
+@when 강의의 첫 장. 도구 이름, 한 줄 소개, 목표·길이, 순서(구간 3–5개)를 보인다.
+<div class="body cover">
+<div class="brand a1"><p class="lbl">기술 스택</p><h1>FastAPI</h1><p class="tag">타입 힌트로 만드는<br>파이썬 API 서버</p><p class="sub">목표 · 정확히 시키고 검토하기 · 약 12분</p></div>
+<ol class="toc"><li class="a2"><b>01</b><span>왜 필요한가</span><em>장면 1–2</em></li><li class="a2"><b>02</b><span>한 장 그림과 구성 요소</span><em>장면 3–4</em></li><li class="a3"><b>03</b><span>최소 코드와 설계 이유</span><em>장면 5–7</em></li><li class="a4"><b>04</b><span>버그 지도</span><em>장면 8</em></li><li class="a5"><b>05</b><span>지시 체크리스트</span><em>장면 9</em></li></ol>
+</div>
+
+@@ 왜 필요한가 | 샘플 · 공식 문서 개요 · 대안은 Flask
+@when 도구가 없을 때와 있을 때를 나란히 댈 때. 3행, 행마다 불편 하나 → 해결 하나.
+<h2>없으면 무엇이 힘든가</h2>
+<div class="body vs">
+<div class="vh"><span class="lbl">직접 만들 때 · Flask</span><span></span><span class="lbl">FastAPI</span></div>
+<div class="vr a1"><div class="card"><b>입력 검증을 손으로 쓴다</b><span class="sub">if문과 예외 처리가 늘어난다</span></div><i class="arw"></i><div class="card hl"><b>타입 힌트가 곧 검증이다</b><span class="sub">틀린 입력은 422로 돌려보낸다</span></div></div>
+<div class="vr a2"><div class="card"><b>문서를 따로 쓴다</b><span class="sub">코드와 문서가 어긋난다</span></div><i class="arw"></i><div class="card hl"><b>/docs가 자동으로 생긴다</b><span class="sub">브라우저에서 바로 시험한다</span></div></div>
+<div class="vr a3"><div class="card"><b>한 번에 한 요청</b><span class="sub">기다리는 동안 멈춰 있다</span></div><i class="arw"></i><div class="card hl"><b>async로 여러 요청을 받는다</b><span class="sub">기다리는 동안 다른 일을 한다</span></div></div>
+</div>
+
+@@ 구성 요소 지도 | 샘플 · 공식 문서 개요
+@when 구성 요소 전체를 한 번에 훑을 때. 6칸(3×2), 칸마다 역할 라벨·이름·한 줄 설명. 내가 손대는 칸을 강조한다.
+<h2>구성 요소 여섯 칸</h2>
+<div class="body cells">
+<div class="card cell a1"><span class="lbl">01 · 서버</span><b>Uvicorn</b><span class="sub">요청을 받아 앱에 넘긴다</span></div>
+<div class="card cell a1"><span class="lbl">02 · 라우팅</span><b>Starlette</b><span class="sub">경로로 함수를 고른다</span></div>
+<div class="card cell a2"><span class="lbl">03 · 검증</span><b>Pydantic</b><span class="sub">입력 타입을 확인한다</span></div>
+<div class="card cell hl a3"><span class="lbl">04 · 내 코드</span><b>경로 함수</b><span class="sub">내가 쓰는 곳은 여기뿐</span></div>
+<div class="card cell a4"><span class="lbl">05 · 주입</span><b>Depends</b><span class="sub">DB · 인증을 넣어 준다</span></div>
+<div class="card cell a5"><span class="lbl">06 · 문서</span><b>OpenAPI</b><span class="sub">/docs를 만들어 준다</span></div>
+</div>
+
+@@ 한 장 그림 | 샘플 · 참조 시스템 POST /items
+@when 요청·데이터가 층을 지나가는 흐름을 보일 때. 층 2–4개, 들어가는 길과 나오는 길, 실패가 빠지는 길.
+<h2>요청이 지나가는 세 층</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<g class="f1"><rect class="bx" x="0" y="0" width="400" height="64"/><text class="tn" x="26" y="42">요청</text><text class="tc" x="112" y="42">POST /items</text>
+<rect class="bx" x="800" y="0" width="400" height="64"/><text class="tn" x="826" y="42">응답</text><text class="tc" x="912" y="42">200 · JSON</text></g>
+<g class="f2"><rect class="band" x="0" y="110" width="1200" height="110"/><path class="rule" d="M0 110 H1200"/><text class="tb" x="120" y="176">Starlette 라우터</text><text class="tr" x="480" y="176">경로와 메서드로 함수를 고른다</text></g>
+<g class="f3"><rect class="band" x="0" y="240" width="1200" height="110"/><path class="rule" d="M0 240 H1200"/><text class="tb" x="120" y="306">Pydantic 검증</text><text class="tr" x="480" y="306">타입을 확인하고 변환한다</text></g>
+<g class="f4"><rect class="band hl" x="0" y="370" width="1200" height="110"/><path class="rule" d="M0 370 H1200"/><text class="tb ta" x="120" y="420">내 함수</text><text class="tr" x="480" y="420">내가 쓰는 코드는 여기뿐</text><text class="ts" x="240" y="420">path operation</text></g><path class="rule" d="M0 480 H1200"/>
+<path class="fl main dr" pathLength="1" d="M70 66 V438 Q70 460 92 460 H1108 Q1130 460 1130 438 V70" marker-end="url(#m)"/>
+<g class="f3"><circle class="nd" cx="70" cy="165" r="9"/><circle class="nd" cx="70" cy="295" r="9"/><circle class="nd" cx="1130" cy="295" r="9"/><circle class="nd" cx="1130" cy="165" r="9"/></g>
+<g class="f5"><rect class="bx warn" x="896" y="268" width="170" height="54"/><text class="tr mid" x="981" y="304">틀리면 422</text><path class="fl alt" d="M1070 295 H1112" marker-end="url(#a)"/></g>
+</svg></div>
+
+@@ 구성 요소 | 샘플 · Pydantic 문서 개요
+@when 구성 요소 하나를 깊게 볼 때 (요소마다 한 장씩 되풀이). 무엇을 하나 · 언제 쓰나 · 흔한 실수, 카드 3장.
+<h2>Pydantic: 입력 모양을 지킨다</h2>
+<div class="body cards3">
+<div class="card a1"><span class="lbl">무엇을 하나</span><div class="ctr"><p class="ct">타입대로 확인하고<br>바꿔 준다</p><p class="sub">"1.5" → 1.5처럼<br>가능한 것은 변환한다</p></div></div>
+<div class="card a2"><span class="lbl">언제 쓰나</span><div class="ctr"><p class="ct">밖에서 들어오는<br>모든 입력에</p><p class="sub">요청 본문 · 설정 파일 ·<br>다른 서비스의 응답</p></div></div>
+<div class="card bad a3"><span class="lbl">흔한 실수</span><div class="ctr"><p class="ct">dict로 받고<br>나중에 검사한다</p><p class="sub">함수 안에서야 틀린 것을<br>알게 된다</p></div></div>
+</div>
+
+@@ 최소 코드 | 샘플 · 실행 확인 못함
+@when 실행되는 최소 예제 10–15줄을 2–3덩어리로 나눠 옆에 설명을 붙일 때. 서버에서 실행해 확인한 코드만.
+<h2>최소 서버, 열두 줄</h2>
+<div class="body codeex"><div class="card code"><div class="ch a1"><span class="tagx">1 · 앱 만들기</span><div class="l"><i>1</i><span class="k">from</span> fastapi <span class="k">import</span> FastAPI</div><div class="l"><i>2</i><span class="k">from</span> pydantic <span class="k">import</span> BaseModel</div><div class="l"><i>3</i></div><div class="l"><i>4</i>app = FastAPI()</div></div>
+<div class="l gp"><i>5</i></div>
+<div class="ch a2"><span class="tagx">2 · 입력 모양</span><div class="l"><i>6</i><span class="k">class</span> Item(BaseModel):</div><div class="l"><i>7</i>    name: str</div><div class="l"><i>8</i>    price: float</div></div>
+<div class="l gp"><i>9</i></div>
+<div class="ch hl a3"><span class="tagx">3 · 경로 + 함수</span><div class="l"><i>10</i>@app.post(<span class="s">"/items"</span>)</div><div class="l"><i>11</i><span class="k">def</span> create(item: Item):</div><div class="l"><i>12</i>    <span class="k">return</span> {<span class="s">"ok"</span>: True, <span class="s">"item"</span>: item}</div></div></div>
+<div class="card a4"><span class="lbl">요청</span><div class="pre">POST /items
+{"name":"펜","price":1.5}</div><span class="lbl">응답 · 200 OK</span><div class="pre">{
+  "ok": true,
+  "item": {
+    "name": "펜",
+    "price": 1.5
+  }
+}</div></div>
+</div>
+
+@@ 왜 이렇게 설계했나 | 개념도 · 실제 수치 아님
+@when 설계 선택의 이유를 막대 두 개의 대조로 보일 때. 왼쪽 대조 그림, 오른쪽 이유와 주의.
+<h2>왜 async인가: 기다리는 시간을 쓴다</h2>
+<div class="body split">
+<div class="card col a1"><span class="lbl">요청 10개 · 각각 DB를 1초 기다린다 (개념도)</span>
+<div class="bars grow"><div class="br a2"><span class="bl">차례로</span><i style="--v:100%"></i><b>10초</b></div><div class="br hl a3"><span class="bl">async</span><i style="--v:12%"></i><b>약 1초</b></div></div></div>
+<div class="side"><div class="card hl grow a3"><span class="lbl">이유</span><p class="say">기다리는 동안<br><span class="mk">다른 요청</span>을 받는다</p></div><div class="card bad grow a4"><span class="lbl">주의</span><p>CPU를 오래 쓰는 계산은<br>async로 빨라지지 않는다</p></div></div>
+</div>
+
+@@ 재현성 · 실험 관리 | 샘플 버전 · 확인 필요
+@when 버전 고정과 실행 설정을 나란히 보일 때. 왼쪽 버전 목록(모노), 오른쪽 점검 항목 3개.
+<h2>다시 돌려도 같게: 버전과 설정</h2>
+<div class="body cards2">
+<div class="card a1"><span class="lbl">버전 고정 · requirements.txt</span><div class="ctr"><div class="pre">fastapi==0.115.*
+pydantic==2.*
+uvicorn==0.30.*</div><p class="sub">큰 버전이 바뀌면 검증 방식이 달라진다</p></div></div>
+<div class="card a2"><span class="lbl">실행 설정</span><ul class="checks big fill"><li>설정은 환경 변수로 받는다</li><li>요청 로그를 남긴다</li><li>/health 경로를 둔다</li></ul></div>
+</div>
+
+@@ 버그 지도 | 샘플 · 실행 확인 못함
+@when 흔한 버그 하나를 증상 → 원인 → 한 줄 수정 → 검증 명령으로 보일 때.
+<h2>버그 지도: 422가 돌아올 때</h2>
+<div class="body col">
+<div class="bugfix grow"><div class="card bad a1"><span class="lbl">증상 · 422 Unprocessable</span><div class="ctr"><p class="ct">숫자 자리에 글자를 보냈다</p><div class="pre">{"name":"펜","price":"싸다"}</div><p class="sub">원인 · price는 float여야 한다</p></div></div><i class="arw"></i>
+<div class="card good a2"><span class="lbl">한 줄 수정</span><div class="ctr"><p class="ct">타입에 맞는 값을 보낸다</p><div class="pre">{"name":"펜","price":1.5}</div><p class="sub">응답 · 200 OK</p></div></div></div>
+<div class="cmds a3"><span class="lbl">검증 명령</span><span class="cmd">curl -X POST :8000/items</span><span class="cmd">open :8000/docs</span><span class="cmd">pytest -q</span></div>
+</div>
+
+@@ 지시 체크리스트 · 퀴즈 | 이 강의 전체
+@when 강의의 마지막 장. 나쁜 지시와 좋은 지시를 나란히 대고, 아래에 퀴즈 1개.
+<h2>AI에게 시키는 법: 나쁜 지시와 좋은 지시</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card bad a1"><span class="lbl">나쁜 지시</span><p class="quote">"FastAPI로 API 서버 만들어 줘"</p><ul class="checks x fill"><li>입력 모양이 없다</li><li>확인할 방법이 없다</li></ul></div>
+<div class="card good a2"><span class="lbl">좋은 지시</span><p class="quote">"POST /items는 name(str), price(float)를 받는다. 틀린 입력의 422 시험도 넣어 줘"</p><ul class="checks fill"><li>입력과 출력 타입이 있다</li><li>실패 응답을 시험으로 확인한다</li></ul></div></div>
+<p class="fine c a3">퀴즈 · 타입이 틀린 요청은 <span class="mk">어느 층</span>에서 걸러질까요?</p>
+</div>

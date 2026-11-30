@@ -11,7 +11,7 @@
   --pato:#ffb547;              /* 감초 */
   --good:#3ecf8e; --warn:#f5a524; --bad:#f2555a;
   /* 강의 유형 색 */
-  --k-paper:#6ea8ff; --k-lineage:#c084fc; --k-theory:#3ecf8e; --k-stack:#f5a524; --k-kids:#ff7eb6;
+  --k-paper:#6ea8ff; --k-lineage:#c084fc; --k-theory:#3ecf8e; --k-stack:#f5a524;
   /* 무대(슬라이드)는 테마와 무관하게 자기 색을 갖는다 */
   --st-bg:#0d1117; --st-panel:#161b22; --st-line:#30363d; --st-tx:#e6edf3; --st-tx2:#9da7b3;
   --radius:12px;

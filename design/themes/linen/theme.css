@@ -1,0 +1,36 @@
+/* Linen — 밝음 · 정돈된 카드. 리넨 바탕에 아이보리 둥근 카드, 고딕, 청록 + 호박색.
+   시그니처: 역(station) 고리 — 구간 라벨·노드·목차 앞의 속 빈 원, 모노 알약 라벨. */
+:root{--bg:#f4f4f2;--card:#ffffff;--tx:#2e2d2a;--sub:#55514b;--line:#deddd8;--hair:#deddd8;
+--ac:#285e66;--ac2:#825118;--k3:#5f5188;--ac-soft:#e2eeee;--ac2-soft:#f6ead9;
+--bad:#9a4326;--bad-soft:#f8e6db;--good:#285e66;--good-soft:#e2eeee;
+--flow:#285e66;--cnd:#825118;--main:#285e66;
+--shell-bg:#e4e3df;--shell-rail:#d7d6d1;--shell-accent:#285e66;
+--f-title:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-body:var(--f-title);--f-label:var(--f-title);--f-mono:'IBM Plex Mono','Noto Sans KR',monospace;--f-num:var(--f-title);
+--w-title:700;--w-num:800;--rx:16px;--rxp:999px;--bw:1.5px;--fw:3px;--dash:7 7}
+.slide .kick::before{content:"";width:14px;height:14px;border-radius:50%;border:3.5px solid var(--ac);background:var(--bg)}
+.slide .card.hl{border-width:2px}
+.slide .card>.lbl,.slide .stats .lb{display:inline-block;justify-self:start;align-self:start;font-family:var(--f-mono);font-weight:500;padding:1px 14px;border-radius:999px;background:var(--ac-soft);color:var(--ac);margin-bottom:6px;letter-spacing:0}
+.slide .card.bad>.lbl{background:var(--bad-soft);color:var(--bad)}
+.slide .card.hl>.lbl{background:var(--card)}
+.slide .stats li:nth-child(2) .lb{background:var(--ac2-soft);color:var(--ac2)}
+.slide .stats li:first-child{background:var(--ac-soft);border-color:var(--ac);border-width:2px}
+.slide .toc li{border:1.5px solid var(--line);border-radius:16px;background:var(--card);height:92px;margin-bottom:12px;padding:0 24px;grid-template-columns:86px 1fr auto}
+.slide .toc li:last-child{margin-bottom:0}
+.slide .toc b{font-size:28px;font-family:var(--f-mono);font-weight:500;display:flex;align-items:center;gap:10px}
+.slide .toc b::before{content:"";width:14px;height:14px;border-radius:50%;border:3.5px solid var(--ac);flex:none}
+.slide .toc li:nth-child(even) b{color:var(--ac2)} .slide .toc li:nth-child(even) b::before{border-color:var(--ac2)}
+.slide .toc li.now{background:var(--ac-soft);border-color:var(--ac)}
+.slide .nd{fill:var(--card);stroke:var(--main);stroke-width:4px;r:10px}
+.slide .nd.hl{fill:var(--ac);stroke:var(--ac)}
+.slide .nd.alt{stroke:var(--ac2)} .slide .nd.jn{stroke:var(--k3)}
+.slide .fl.main{stroke-width:4px}
+.slide .rule{display:none}
+.slide .cmp{border-collapse:separate;border-spacing:0}
+.slide .cmp .hl td:first-child{border-radius:12px 0 0 12px} .slide .cmp .hl td:last-child{border-radius:0 12px 12px 0}
+.slide .cmp .hl td{border-bottom-color:transparent}
+.slide .tex.big{background:var(--card);border:1.5px solid var(--line);border-radius:16px}
+.slide .bub{border:1.5px solid var(--line);border-top:5px solid var(--bc);height:190px}
+.slide .code,.slide .ch.hl,.slide .ch.bad{border-radius:16px}
+.slide .ch.hl,.slide .ch.bad{border-radius:10px;border-left-width:0;padding-left:21px;margin:0 10px;}
+.slide .ch,.slide .l.gp{margin:0 10px}
+.slide .tagx{font-family:var(--f-mono);font-weight:500}
