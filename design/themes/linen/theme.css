@@ -1,10 +1,10 @@
 /* Linen — 밝음 · 정돈된 카드. 리넨 바탕에 아이보리 둥근 카드, 고딕, 청록 + 호박색.
    시그니처: 역(station) 고리 — 구간 라벨·노드·목차 앞의 속 빈 원, 모노 알약 라벨. */
-:root{--bg:#fffff0;--card:#ffffff;--tx:#312f2b;--sub:#55514b;--line:#e3ded3;--hair:#e3ded3;
+:root{--bg:#f4f4f2;--card:#ffffff;--tx:#2e2d2a;--sub:#55514b;--line:#deddd8;--hair:#deddd8;
 --ac:#285e66;--ac2:#825118;--k3:#5f5188;--ac-soft:#e2eeee;--ac2-soft:#f6ead9;
 --bad:#9a4326;--bad-soft:#f8e6db;--good:#285e66;--good-soft:#e2eeee;
 --flow:#285e66;--cnd:#825118;--main:#285e66;
---shell-bg:#ebe7de;--shell-rail:#ded9ce;--shell-accent:#285e66;
+--shell-bg:#e4e3df;--shell-rail:#d7d6d1;--shell-accent:#285e66;
 --f-title:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-body:var(--f-title);--f-label:var(--f-title);--f-mono:'IBM Plex Mono','Noto Sans KR',monospace;--f-num:var(--f-title);
 --w-title:700;--w-num:800;--rx:16px;--rxp:999px;--bw:1.5px;--fw:3px;--dash:7 7}
 .slide .kick::before{content:"";width:14px;height:14px;border-radius:50%;border:3.5px solid var(--ac);background:var(--bg)}
