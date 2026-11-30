@@ -23,9 +23,9 @@ p.lead{margin:0 0 22px;color:var(--sub);font-size:16px;max-width:900px}
 <script>
 var T=[['quarterly','Quarterly','밝음 · 계간 학술지. 명조 제목, 굵은 가로줄, 마커 밑줄'],['linen','Linen','밝음 · 정돈된 카드. 고딕, 둥근 아이보리 카드, 역 고리'],['commit','Commit','어두움 · 터미널. 프롬프트 줄, # 제목, + 줄 강조'],['sumi','Sumi','어두움 · 먹색 슬레이트. 고딕, 모서리 눈금 카드']];
 var Y=[['paper-review','논문 리뷰'],['lineage','논문 계보'],['theory','원천 이론'],['stack','기술 스택']];
-var g=document.getElementById('g'),h='<div></div>';
+var V=Date.now(),g=document.getElementById('g'),h='<div></div>';
 Y.forEach(function(y){h+='<div class="hd">'+y[1]+'</div>'});
 T.forEach(function(t){h+='<div class="th"><b>'+t[1]+'</b><span>'+t[2]+'</span></div>';
-  Y.forEach(function(y){var u=t[0]+'/'+y[0]+'.html';h+='<a class="cell" href="'+u+'" title="'+t[1]+' · '+y[1]+'"><iframe loading="lazy" src="'+u+'?thumb#2" tabindex="-1"></iframe></a>'})});
+  Y.forEach(function(y){var u=t[0]+'/'+y[0]+'.html';h+='<a class="cell" href="'+u+'?v='+V+'" title="'+t[1]+' · '+y[1]+'"><iframe loading="lazy" src="'+u+'?thumb&v='+V+'#2" tabindex="-1"></iframe></a>'})});
 g.innerHTML=h;
 </script></body></html>
