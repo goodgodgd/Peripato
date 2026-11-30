@@ -1,10 +1,12 @@
 @@ 표지 | 샘플 강의 · 수치는 원문 확인 전
+@when 강의의 첫 장. 논문 약칭, 한 줄 소개, 저자·학회·길이, 리뷰 순서(구간 3–5개)를 보인다.
 <div class="body cover">
 <div class="brand a1"><p class="lbl">논문 리뷰</p><h1>DiT</h1><p class="tag">확산 모델의 뼈대를<br>트랜스포머로</p><p class="sub">Peebles &amp; Xie · ICCV 2023 · 약 17분</p></div>
 <ol class="toc"><li class="a2"><b>01</b><span>문제와 기여</span><em>장면 1–3</em></li><li class="a2"><b>02</b><span>모델 구조</span><em>장면 4–5</em></li><li class="a3"><b>03</b><span>손실 · 데이터 · 학습</span><em>장면 6–8</em></li><li class="a4"><b>04</b><span>실험 결과</span><em>장면 9</em></li><li class="a5"><b>05</b><span>한계와 정리</span><em>장면 10–11</em></li></ol>
 </div>
 
 @@ 한눈에 | 샘플 수치 · Peebles & Xie, ICCV 2023
+@when 논문을 30초에 소개할 때. 세 줄 요약 + 대표 숫자 2–3개 + 계보 속 위치 한 줄.
 <h2>DiT: 확산 모델의 뼈대를 트랜스포머로</h2>
 <div class="body glance">
 <div class="card lede a1"><span class="lbl">세 줄 요약</span>
@@ -14,6 +16,7 @@
 </div>
 
 @@ 문제 정의 | 개념도 · 논문 1절 요약
+@when 기존 방법이 왜 부족한지 보일 때. 왼쪽에 장난감 반례 그림, 오른쪽에 기술적 질문 하나와 하위 질문 2–3개.
 <h2>뼈대는 꼭 U-Net이어야 할까?</h2>
 <div class="body two">
 <div class="card a1"><span class="lbl">장난감 반례</span>
@@ -28,6 +31,7 @@
 </div>
 
 @@ Contribution | 논문 1절 · 기여 요약
+@when 기여를 이전 → 이 논문으로 나란히 댈 때. 3행(최대 4행), 행마다 한 가지.
 <h2>기여 세 가지: 이전과 이후</h2>
 <div class="body vs">
 <div class="vh"><span class="lbl">이전</span><span></span><span class="lbl">이 논문</span></div>
@@ -37,6 +41,7 @@
 </div>
 
 @@ 모델 구조 ① 거시 | 샘플 shape · DiT 3절 · models.py 확인 필요
+@when 전체 흐름을 블록 2–5개로 보일 때. 입력에서 출력까지 한 줄, 화살표마다 shape, 아래에 shape 범례.
 <h2>전체 흐름: 잠재를 토큰으로, 다시 잠재로</h2>
 <div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
 <path class="ax" d="M0 36 H1200"/><text class="ts" x="0" y="22">잠재 공간에서 동작 · VAE 인코더와 디코더는 고정</text>
@@ -57,6 +62,7 @@
 </svg></div>
 
 @@ 모델 구조 ② 미시 | 샘플 · models.py DiTBlock · 확인 필요
+@when 블록 하나의 내부를 확대할 때. 조건이 들어가는 길, 논문과 코드가 다른 점, 학습 경로와 추론 경로.
 <h2>DiT 블록: 조건은 adaLN-Zero로 넣는다</h2>
 <div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
 <g class="f1"><rect class="bx grp" x="0" y="0" width="800" height="330"/>
@@ -83,6 +89,7 @@
 </svg></div>
 
 @@ 손실 함수 | 샘플 · DDPM 단순 손실 · 코드 위치 확인 필요
+@when 수식 한 줄을 항마다 읽을 때. 큰 수식 + 색을 맞춘 설명 3개 + 코드 위치. 목적 함수·핵심 정의에도 쓴다.
 <h2>손실: 넣은 잡음을 맞히기</h2>
 <div class="body fx"><div class="tex big a1" data-tex="\mathcal{L}\;=\;\mathbb{E}\Big[\;\htmlClass{kc}{\big\|}\;\htmlClass{ka}{\epsilon}\;-\;\htmlClass{kb}{\epsilon_\theta(z_t,\,t,\,y)}\;\htmlClass{kc}{\big\|^2}\;\Big]">L = E[ ‖ε − ε_θ(z_t, t, y)‖² ]</div>
 <div class="bubs">
@@ -93,6 +100,7 @@
 <p class="fine c a5">코드 위치 <span class="mono mk">gaussian_diffusion.py · training_losses()</span></p></div>
 
 @@ 데이터셋 · 학습 설정 | 샘플 수치 · 논문 4절 · 확인 필요
+@when 항목–값 목록 두 묶음을 나란히 보일 때 (데이터셋과 학습 설정처럼). 묶음마다 5행 이하.
 <h2>무엇으로, 어떻게 학습했나</h2>
 <div class="body cards2">
 <div class="card a1"><span class="lbl">데이터셋</span><p class="ct">ImageNet 클래스 조건 생성</p>
@@ -102,6 +110,7 @@
 </div>
 
 @@ 핵심 코드 | 의사코드 · models.py DiT.forward · 확인 필요
+@when 10줄 안팎의 코드를 2–3덩어리로 나눠 옆에 설명을 붙일 때. 실제 코드 위치를 출처 줄에 적는다.
 <h2>순전파 아홉 줄</h2>
 <div class="body codeex"><div class="card code"><div class="ch a1"><span class="tagx">1 · 토큰으로</span><div class="l"><i>1</i><span class="k">def</span> forward(x, t, y):</div><div class="l"><i>2</i>    x = patchify(x) + pos_embed</div><div class="l"><i>3</i>    c = t_embed(t) + y_embed(y)</div></div>
 <div class="l gp"><i>4</i></div>
@@ -112,6 +121,7 @@
 </div>
 
 @@ 실험 결과 | 샘플 수치 · 원문 Table 2 확인 필요
+@when 주 결과를 가로 막대 3–5개로 비교하고, 옆에 ablation 요점과 비용을 한 줄씩 붙일 때.
 <h2>결과: 같은 조건에서 가장 낮은 FID</h2>
 <div class="body split">
 <div class="card col a1"><span class="lbl">FID-50K · ImageNet 256 · 낮을수록 좋다</span>
@@ -120,6 +130,7 @@
 </div>
 
 @@ 한계 · 후속 | 샘플 · 논문 결론 절 · 후속 논문 확인 필요
+@when 한계 2–3개와 그 뒤의 논문 2–4편을 나란히 보일 때. 오른쪽은 계보 미니맵.
 <h2>남은 문제와 그 뒤의 논문</h2>
 <div class="body two even">
 <div class="card a1"><span class="lbl">한계</span>
@@ -134,6 +145,7 @@
 </div>
 
 @@ 정리 · 복습 | 이 강의 전체
+@when 강의의 마지막 장. 세 문장 정리 + 퀴즈 1개 + "내 연구에 쓴다면?" 질문.
 <h2>세 문장으로 정리</h2>
 <div class="body split">
 <div class="card a1"><span class="lbl">정리</span>

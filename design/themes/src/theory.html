@@ -1,10 +1,12 @@
 @@ 표지 | 샘플 강의 · 시리즈 3/8
+@when 시리즈 한 편의 첫 장. 개념 이름, 핵심 질문, 선수 편·길이, 시리즈 안에서의 위치(지난 편·오늘·다음 편).
 <div class="body cover">
 <div class="brand a1"><p class="lbl">원천 이론 · 확률 추론 기초 3/8</p><h1>KL 발산</h1><p class="tag">두 분포는<br>얼마나 다른가?</p><p class="sub">선수 편 · 엔트로피 · 약 15분</p></div>
 <ol class="toc"><li class="a2"><b>01</b><span>확률과 기댓값</span><em>지난 편</em></li><li class="a2"><b>02</b><span>엔트로피</span><em>지난 편</em></li><li class="now a3"><b>03</b><span>KL 발산</span><em>오늘</em></li><li class="a4"><b>04</b><span>교차 엔트로피</span><em>다음 편</em></li><li class="a5"><b>05</b><span>변분 추론</span><em>그다음</em></li></ol>
 </div>
 
 @@ 지난 편 30초 | 시리즈 2편 요약
+@when 앞 편을 한 줄로 되짚고 오늘 질문으로 넘어갈 때. 지난 편 한 줄 → 그 한계 → 오늘의 질문.
 <h2>지난 편: 엔트로피는 놀람의 평균</h2>
 <div class="body col">
 <div class="cards2 grow"><div class="card a1"><span class="lbl">지난 편 한 줄</span><div class="ctr"><p class="ct">엔트로피 = 놀람의 평균</p><p class="mid28">분포 하나가 얼마나<br>예측하기 어려운지 잰다</p></div></div>
@@ -13,6 +15,7 @@
 </div>
 
 @@ 비유 · 극소 예시 | 샘플 숫자 · 개념 설명용
+@when 개념을 처음 꺼낼 때. 왼쪽에 비유 그림과 한 문장, 오른쪽에 숫자 몇 개짜리 극소 예시와 단순화 선언.
 <h2>틀린 지도로 걷는 손해</h2>
 <div class="body two">
 <div class="card a1"><span class="lbl">비유</span>
@@ -28,6 +31,7 @@
 </div>
 
 @@ 그림 | 샘플 숫자 · 극소 예시 그대로
+@when 극소 예시의 숫자를 막대·분포 그림으로 보일 때. 왼쪽에 그림, 오른쪽에 읽는 법 두 가지.
 <h2>그림으로: 어디서 손해가 큰가</h2>
 <div class="body split">
 <div class="card a1"><span class="lbl">실제 P와 예보 Q</span>
@@ -42,6 +46,7 @@
 </div>
 
 @@ 수식 전개 | Kullback & Leibler, 1951 · 이산형 정의
+@when 수식을 한 줄씩 쌓을 때 (유도·증명). 3줄(최대 4줄), 줄마다 오른쪽에 말로 한 줄.
 <h2>수식 한 줄씩: 놀람의 차이를 평균한다</h2>
 <div class="body derive">
 <div class="card dv a1"><b>1</b><div class="tex" data-tex="\htmlClass{kc}{\log\dfrac{1}{Q(x)}-\log\dfrac{1}{P(x)}}\;=\;\log\dfrac{P(x)}{Q(x)}">log 1/Q − log 1/P = log P/Q</div><p>Q를 믿어서<br>더 놀란 양</p></div>
@@ -50,6 +55,7 @@
 </div>
 
 @@ 수식 항 읽기 | Kullback & Leibler, 1951 · 이산형 정의
+@when 완성된 수식 한 줄을 항마다 읽을 때. 큰 수식 + 색을 맞춘 설명 3개 + 한 줄 성질.
 <h2>KL 수식을 항마다 읽기</h2>
 <div class="body fx"><div class="tex big a1" data-tex="D_{\mathrm{KL}}(P\,\|\,Q)\;=\;\htmlClass{ka}{\sum_{x}}\;\htmlClass{kb}{P(x)}\;\htmlClass{kc}{\log\dfrac{P(x)}{Q(x)}}">KL(P‖Q) = Σ P(x) log P(x)/Q(x)</div>
 <div class="bubs">
@@ -60,6 +66,7 @@
 <p class="fine c a5">같으면 0, 다를수록 커진다. <span class="mk">순서를 바꾸면 값이 달라진다.</span></p></div>
 
 @@ 중간 요약 | 여기까지 장면 1–5
+@when 3–5분마다 지금까지를 줄일 때. 진행 칩(끝남·지금·남음) + 한 문장 요약 + 다음 구간 예고.
 <h2>중간 요약: 여기까지 한 줄로</h2>
 <div class="body recap">
 <div class="chips a1"><span class="chip done">비유</span><span class="chip done">그림</span><span class="chip done">수식</span><span class="chip now">알고리즘</span><span class="chip todo">실패 사례</span><span class="chip todo">구현</span></div>
@@ -68,6 +75,7 @@
 </div>
 
 @@ 알고리즘 | 극소 예시 계산 · 자연로그(nat)
+@when 계산 절차를 3–5단계 흐름으로 보일 때. 단계마다 하는 일과 극소 예시의 실제 값, 아래에 결과 줄.
 <h2>계산 절차: 나누고, 로그, 가중, 더하기</h2>
 <div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
 <g class="f1"><rect class="bx" x="0" y="60" width="250" height="120"/><text class="tm" x="0" y="44">1 단계</text><text class="tn mid" x="125" y="116">비율을 구한다</text><text class="tr mid tsub" x="125" y="156">P(x) / Q(x)</text><text class="tc mid" x="125" y="226">0.3 / 0.1 = 3</text></g>
@@ -82,6 +90,7 @@
 </svg></div>
 
 @@ 실패 사례 | 극소 예시 계산 · 자연로그(nat)
+@when 흔한 오해나 깨지는 조건을 짚을 때. 오해 카드 → 처방 카드, 아래에 실제로 깨지는 곳 한 줄.
 <h2>흔한 오해: KL은 거리가 아니다</h2>
 <div class="body col">
 <div class="bugfix grow"><div class="card bad a1"><span class="lbl">오해</span><div class="ctr"><p class="ct">순서는 상관없다</p><div class="pre">KL(P‖Q) = 0.23
@@ -92,6 +101,7 @@ Q = 모델 (근사)</div><p class="sub">앞이 기준, 뒤가 평가 대상</p><
 </div>
 
 @@ 구현 지시 | 샘플 · 값 0.2332는 계산 확인 · 코드 실행 전
+@when 10줄 안팎의 구현과 AI에게 지시할 말을 나란히 보일 때. 왼쪽 코드(덩어리 표시), 오른쪽 지시 항목.
 <h2>아홉 줄 구현과 지시하는 법</h2>
 <div class="body codeex"><div class="card code"><div class="l gp"><i>1</i><span class="k">import</span> numpy <span class="k">as</span> np</div>
 <div class="l gp"><i>2</i></div>
@@ -102,6 +112,7 @@ Q = 모델 (근사)</div><p class="sub">앞이 기준, 뒤가 평가 대상</p><
 </div>
 
 @@ 다음 편 지도 · 복습 | 시리즈 지도
+@when 한 편의 마지막 장. 오늘 개념이 시리즈의 어디로 이어지는지 지도 + 퀴즈 1–2개.
 <h2>다음 편으로: 교차 엔트로피</h2>
 <div class="body split">
 <div class="card a1"><span class="lbl">오늘 개념이 이어지는 곳</span>

@@ -1,10 +1,12 @@
 @@ 표지 | 샘플 강의 · 연도는 arXiv 초판 기준
+@when 강의의 첫 장. 주제, 다루는 논문 수와 기간, 길이, 순서(구간 3–5개)를 보인다.
 <div class="body cover">
 <div class="brand a1"><p class="lbl">논문 계보</p><h1>확산 모델 계보</h1><p class="tag">DDPM에서 DiT까지,<br>무엇이 바뀌었나</p><p class="sub">논문 6편 · 2020–2023 · 약 18분</p></div>
 <ol class="toc"><li class="a2"><b>01</b><span>어떻게 골랐나</span><em>장면 1</em></li><li class="a2"><b>02</b><span>공통 문제와 축</span><em>장면 2</em></li><li class="a3"><b>03</b><span>계보와 전환점</span><em>장면 3–5</em></li><li class="a4"><b>04</b><span>비교</span><em>장면 6</em></li><li class="a5"><b>05</b><span>열린 문제와 정리</span><em>장면 7–8</em></li></ol>
 </div>
 
 @@ 어떻게 골랐나 | 샘플 숫자 · research.json과 같아야 한다
+@when 후보에서 선정까지 줄어든 과정을 보일 때. 왼쪽에 3단 깔때기(편수), 오른쪽에 선정 기준과 빠진 논문.
 <h2>42편에서 6편으로: 고른 기준</h2>
 <div class="body two">
 <div class="card a1"><span class="lbl">선정 깔때기</span>
@@ -18,6 +20,7 @@
 </div>
 
 @@ 공통 문제 · 병목 축 | 개념도 · 걸음 수는 샘플
+@when 모든 논문이 푼 공통 질문과 오늘 따라갈 축을 정할 때. 왼쪽에 질문과 비유, 오른쪽에 축 위의 논문 3–5편.
 <h2>모두가 푼 문제: 한 장을 싸게 만들기</h2>
 <div class="body two">
 <div class="card a1"><span class="lbl">공통 질문</span>
@@ -34,6 +37,7 @@
 </div>
 
 @@ 계보 한눈에 | 샘플 · 간선은 영향 인용 기준
+@when 전체 계보를 한 장에 보일 때. 가로는 연도, 세로는 갈래, 간선은 계승·대안·결합. 논문 8편 이하.
 <h2>계보 한눈에: 세 갈래가 DiT에서 만난다</h2>
 <div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
 <path class="ax" d="M0 46 H1200"/><path class="ax" d="M130 38 V54"/><text class="tm mid" x="130" y="26">2020</text><path class="ax" d="M470 38 V54"/><text class="tm mid" x="470" y="26">2021</text><path class="ax" d="M810 38 V54"/><text class="tm mid" x="810" y="26">2022</text><path class="ax" d="M1090 38 V54"/><text class="tm mid" x="1090" y="26">2023</text>
@@ -50,6 +54,7 @@
 </svg></div>
 
 @@ 전환점 | 샘플 수치 · DDIM 논문 표 확인 필요
+@when 논문 한 편이 무엇을 바꿨는지 보일 때 (전환점마다 한 장씩 되풀이). 직전 한계 → 아이디어, 축 위의 숫자 변화, 다음으로 넘기는 복선.
 <h2>전환점 ① DDIM: 걸음을 건너뛴다</h2>
 <div class="body vs">
 <div class="vh"><span class="lbl">직전 한계 · DDPM</span><span></span><span class="lbl">아이디어 · DDIM</span></div>
@@ -59,6 +64,7 @@
 </div>
 
 @@ 중간 요약 | 여기까지 장면 1–5
+@when 3–5분마다 지금까지를 줄일 때. 진행 칩(끝남·지금·남음) + 요점 두 줄 + 다음 구간 예고.
 <h2>중간 요약: 지금까지 바뀐 축 두 가지</h2>
 <div class="body recap">
 <div class="chips a1"><span class="chip done">공통 문제</span><span class="chip done">DDIM</span><span class="chip done">LDM</span><span class="chip now">DiT</span><span class="chip todo">비교</span><span class="chip todo">열린 문제</span></div>
@@ -68,11 +74,13 @@
 </div>
 
 @@ 비교 | 샘플 · 각 논문 방법 절 요약 · 정성 비교
+@when 논문 3–5편을 같은 기준 3–4개로 비교할 때. 표 한 장, 마지막 행(주인공)을 강조한다.
 <h2>네 논문을 네 기준으로 비교</h2>
 <div class="body"><table class="cmp"><colgroup><col style="width:22%"><col style="width:19%"><col style="width:19%"><col style="width:21%"><col style="width:19%"></colgroup>
 <thead class="a1"><tr><th>논문</th><th>백본 Backbone</th><th>공간</th><th>조건 주입</th><th>넘어선 것</th></tr></thead><tbody><tr class="a2"><td>DDPM<i>2020</i></td><td>U-Net</td><td>픽셀</td><td>시간 임베딩</td><td>확산의 출발점</td></tr><tr class="a3"><td>ADM<i>2021</i></td><td>U-Net</td><td>픽셀</td><td>분류기 가이던스</td><td>GAN의 품질</td></tr><tr class="a4"><td>LDM<i>2022</i></td><td>U-Net</td><td>잠재 (VAE)</td><td>교차 어텐션</td><td>픽셀 계산량</td></tr><tr class="hl a5"><td>DiT<i>2023</i></td><td>트랜스포머</td><td>잠재 (VAE)</td><td>adaLN-Zero</td><td>U-Net 뼈대</td></tr></tbody></table></div>
 
 @@ 열린 문제 | 해설자의 정리 · 후속 논문 확인 필요
+@when 아직 안 풀린 것을 1–2개 보일 때. 문제마다 카드 한 장 + 내 분야에 묻는 질문 한 줄.
 <h2>아직 안 풀린 것 두 가지</h2>
 <div class="body col">
 <div class="cards2 grow"><div class="card a1"><span class="lbl">열린 문제 1</span><div class="ctr"><p class="ct">한 걸음 생성도 품질을 지키나</p><ul class="pts"><li>걸음을 줄이면 세부가 무너진다</li><li>증류 · 일관성 모델이 시도 중</li></ul></div></div>
@@ -81,6 +89,7 @@
 </div>
 
 @@ 정리 · 복습 | 이 강의 전체
+@when 강의의 마지막 장. 세 문장 정리 + 퀴즈 1개 + 다음 편 제안.
 <h2>세 문장으로 정리</h2>
 <div class="body split">
 <div class="card a1"><span class="lbl">정리</span>

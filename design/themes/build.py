@@ -6,12 +6,20 @@
   base.css            layout and components shared by every theme
   -> <theme>/<type>.html
 
-Source format: a page starts with a line "@@ <page label> | <source note>".
-Inside a page, <svg viewBox=...> gets arrow markers; refer to them as url(#m) (flow),
+                       TEMPLATES.md (catalogue: which template to use when)
+
+Words: a theme is one of the 4 source themes; a template is one sample page of a lecture type.
+Source format: a template starts with a line "@@ <label> | <source note>", followed by a
+required line "@when <when to use this template>" (catalogue only, not shown on the page).
+Inside a template, <svg viewBox=...> gets arrow markers; refer to them as url(#m) (flow),
 url(#c) (condition), url(#a) (alternative), url(#t) (thin).
-Usage: python3 design/themes/build.py
+
+Usage:
+  python3 design/themes/build.py                    build 16 decks + TEMPLATES.md
+  python3 design/themes/build.py list [type]        print the catalogue
+  python3 design/themes/build.py show <type> <n|label>   print one template's source
 """
-import re, pathlib, html
+import re, sys, pathlib, html
 
 HERE = pathlib.Path(__file__).parent
 THEMES = {
@@ -58,10 +66,57 @@ def markers(pfx):
     return out + '</defs>'
 
 
-def pages(ykey):
+def templates(ykey):
+    """[(label, source note, when, body)] of one lecture type. Exits on a malformed source."""
     src = (HERE / 'src' / (ykey + '.html')).read_text(encoding='utf-8')
     parts = re.split(r'^@@ *(.+)$', src, flags=re.M)[1:]
-    return [(parts[i].strip(), parts[i + 1].strip()) for i in range(0, len(parts), 2)]
+    out, seen = [], set()
+    for i in range(0, len(parts), 2):
+        label, _, note = [x.strip() for x in parts[i].partition('|')]
+        m = re.match(r'\s*@when +(.+)\n', parts[i + 1])
+        if not m:
+            sys.exit('src/%s.html: template "%s" has no "@when" line right after "@@"' % (ykey, label))
+        if label in seen:
+            sys.exit('src/%s.html: duplicate template label "%s"' % (ykey, label))
+        seen.add(label)
+        out.append((label, note, m.group(1).strip(), parts[i + 1][m.end():].strip()))
+    return out
+
+
+def pages(ykey):
+    return [(label + ' | ' + note, body) for label, note, _, body in templates(ykey)]
+
+
+def layout(body):
+    m = re.search(r'class="body ?([^"]*)"', body)
+    kind = (m.group(1).split() or ['']) [0] if m else ''
+    if not kind:
+        kind = 'svg' if re.search(r'class="body"><svg', body) else 'table' if '<table' in body else '-'
+    return kind
+
+
+def catalogue(only=None):
+    out = ['# 템플릿 목록 (자동 생성)', '',
+           '`build.py`가 `src/<유형>.html`의 `@@`·`@when` 줄로 만든다. 직접 고치지 않는다.',
+           '템플릿 하나의 원본은 `python3 design/themes/build.py show <유형> <번호|이름>`으로 본다.',
+           '쓰는 법과 새 템플릿을 더하는 법: `studio/.claude/skills/theme-templates/SKILL.md`.', '']
+    for y in TYPES:
+        if only and y != only:
+            continue
+        out += ['## %s `%s`' % (TYPES[y], y), '', '| # | 템플릿 | 언제 쓰는가 | 배치 |', '|---|---|---|---|']
+        for n, (label, _, when, body) in enumerate(templates(y), 1):
+            out.append('| %d | %s | %s | `%s` |' % (n, label, when, layout(body)))
+        out.append('')
+    return '\n'.join(out)
+
+
+def show(ykey, key):
+    ts = templates(ykey)
+    hit = [t for n, t in enumerate(ts, 1) if key == str(n) or key == t[0]] or [t for t in ts if key in t[0]]
+    if len(hit) != 1:
+        sys.exit('no single template matches "%s" in %s: %s' % (key, ykey, ', '.join(t[0] for t in ts)))
+    label, note, when, body = hit[0]
+    print('@@ %s | %s\n@when %s\n%s' % (label, note, when, body))
 
 
 def build(tkey, ykey):
@@ -81,6 +136,13 @@ def build(tkey, ykey):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['list']:
+        print(catalogue(*sys.argv[2:3]))
+        sys.exit()
+    if sys.argv[1:2] == ['show'] and len(sys.argv) == 4:
+        show(sys.argv[2], sys.argv[3])
+        sys.exit()
+    (HERE / 'TEMPLATES.md').write_text(catalogue() + '\n', encoding='utf-8')
     for t in THEMES:
         for y in TYPES:
             if (HERE / 'src' / (y + '.html')).exists():

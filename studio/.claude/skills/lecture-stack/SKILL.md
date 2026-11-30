@@ -51,4 +51,4 @@ description: 연구 구현에 쓰는 도구·프레임워크·기술 스택을 �
 - [ ] 코드 한 줄에 한 동작, 강조 단계가 대사와 맞다.
 - [ ] `scene-author` 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/stack.html`
-- 페이지 형식 견본(장면 유형마다 한 장): `/home/ian/work/Peripato/design/themes/<테마>/stack.html` — 같은 장면 유형은 이 견본의 배치와 클래스를 그대로 쓴다.
+- 테마와 템플릿: `theme-templates` 스킬. 장면마다 `/home/ian/work/Peripato/design/themes/TEMPLATES.md`의 `stack` 템플릿에서 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다.

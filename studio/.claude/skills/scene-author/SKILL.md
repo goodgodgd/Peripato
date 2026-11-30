@@ -17,11 +17,11 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 - 대본 줄 형식은 `[who, text, step, sec]` (sec는 pause 줄의 멈춤 초).
 - 공용 부품: `.card`, `.chipx`, `.big`/`.mid`/`.sm`, `.code`(+ `.k .f .s .c .n` 강조), `.tex`(KaTeX).
 
-## 1.5 테마와 페이지 형식 (모양은 여기를 따른다)
+## 1.5 테마와 템플릿 (모양은 여기를 따른다)
 
-- 최종 테마는 4개다: `quarterly`(밝음·학술지), `linen`(밝음·카드), `commit`(어두움·터미널), `sumi`(어두움·먹색). 위치: `/home/ian/work/Peripato/design/themes/` (`README.md`, `index.html`).
-- 강의 유형마다 **페이지 형식 견본 덱**이 있다: `design/themes/<테마>/<유형>.html` (원본은 `src/<유형>.html`). 장면을 만들 때 그 유형 덱에서 같은 페이지 유형을 찾아 배치와 클래스를 그대로 쓴다. 한 강의는 테마 하나만 쓴다.
-- 색·서체·모양은 `<테마>/theme.css`의 토큰으로만 쓴다. 장면에 색을 직접 적지 않는다.
+- 장면을 쓰기 전에 **`theme-templates` 스킬**을 읽는다. 어느 테마를 쓸지, 장면마다 어느 템플릿을 쓸지, 템플릿을 장면으로 옮기는 법, 맞는 템플릿이 없을 때 새로 만들어 네 테마 모두에 더하는 법이 거기 있다.
+- 테마(원천 테마)는 4개다: `quarterly` `linen` `commit` `sumi`. 템플릿은 강의 유형마다 만들어 둔 예시 페이지다. 위치: `/home/ian/work/Peripato/design/themes/` (목록 `TEMPLATES.md`, 규칙 `README.md`).
+- 한 강의는 테마 하나만 쓴다. 색·서체·모양은 테마의 토큰과 클래스로만 쓴다.
 - **글자 크기·여백은 테마 규칙이 1절보다 우선한다**: 본문 32px 이상, 보조·표 셀·코드 26px 이상, 라벨·출처 22px 이상, 제목 52px 한 줄, 보이는 요소는 y 32–640(아래 80px이 자막 자리). 1절의 수치(44px 제목, 24px 본문, y 620)와 유형색은 `design/assets` 예시 엔진 기준이다.
 - 검사: `design/themes/check.sh` (결과 CLEAN).
 
@@ -55,7 +55,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 | 11 | 버그→수정 대조 | 흔한 실수 | 빨간 카드(버그·증상) → 초록 카드(1줄 수정·정상) |
 | 12 | 누적 진행 체크포인트 | 3–5분마다 중간 요약 | 0장 목차 칩 재등장: 끝난 구간 체크, 현재 강조, 남은 구간 흐림 |
 
-장면마다 패턴 하나를 주로 쓰고, `youtube_research.json`의 `visual_patterns` 제안을 먼저 본다.
+장면마다 패턴 하나를 주로 쓰고, 그 패턴을 담은 템플릿을 `theme-templates` 스킬 2절대로 고른다.  `youtube_research.json`의 `visual_patterns` 제안을 먼저 본다.
 
 ## 4. 검수 (반드시)
 

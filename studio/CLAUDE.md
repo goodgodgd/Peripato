@@ -18,7 +18,7 @@
 | "강화학습 기초", "SLAM 입문" 같은 분야 | 원천 이론 (시리즈) | `lecture-theory` |
 | 도구·프레임워크 ("PyTorch", "ROS 2", "Hydra") | 기술 스택 | `lecture-stack` |
 
-모든 유형에서 함께 쓰는 스킬: **`youtube-research`(antigravity 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
+모든 유형에서 함께 쓰는 스킬: **`youtube-research`(antigravity 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
 각 유형 스킬은 **1. 자료조사 방법**과 **2. 강의 구현 방법**으로 되어 있다. 그 순서대로 따른다.
 유형이 애매하면 가장 가까운 것을 고르고 `outline.json`의 `type_reason`에 이유를 적는다. 사용자에게 묻지 않는다.
 
@@ -29,10 +29,10 @@
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
 4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.
-5. `outline.json` — 학습 목표, 장면 목록(장면마다 핵심 메시지 1개·시각화 패턴·출처), 예상 길이, `warnings`(유튜브 조사 실패 등). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
+5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·시각화 패턴·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
 6. `scenes/sNN/script.json` — 2인 대본 (`dialogue-script`).
-7. `scenes/sNN/scene.html` — 장면 (`scene-author`).
-8. 검수 — 큐 시점 스크린샷, 원문·코드 대조. 결과는 `review.md`.
+7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/`에 더한다.
+8. 검수 — 큐 시점 스크린샷, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성·강제 정렬·패키징은 서버 워커가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
 
 ## 4. 어디서나 지키는 것
@@ -47,6 +47,7 @@
 
 ## 5. 참고
 
+- 테마와 템플릿: `/home/ian/work/Peripato/design/themes/` (`index.html`, `TEMPLATES.md`, `README.md`)
 - 화면·슬라이드 시안: `/home/ian/work/Peripato/design/` (유형별 시청 화면 5종, 장면 예시)
 - 조사 근거: `/home/ian/work/Peripato/research/` (TTS, 강제 정렬, headless, 논문·코드 파이프라인, 강의 형식, 웹 앱, 07 유튜브 우수 사례·시각화 문법, 08 스킬 검토·유튜브 단계 설계, 09 유튜브 단계 시험 실행)
 - 전체 사양: `/home/ian/work/Peripato/SPEC.html` 6장 (강의 유형별 설계)

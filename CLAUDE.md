@@ -98,11 +98,11 @@ Peripato/
 ├── research/          # 심화 조사 결과 (TTS, 강제 정렬, headless, 논문·코드 파이프라인 등)
 ├── design/            # 화면·슬라이드 디자인 시안 (index.html = 홈, 유형별 시청 화면 4종)
 │   ├── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
-│   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md)
+│   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md)
 ├── server/            # API 서버, 작업 큐, claude -p 호출 (Python/FastAPI 예정)
 ├── studio/            # 서버의 Claude Code가 작업하는 공간의 템플릿
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
-│   └── .claude/skills/#   강의 유형별 스킬, 장면 작성·시각화·검수 스킬
+│   └── .claude/skills/#   강의 유형별 스킬, 장면 작성·시각화·검수 스킬, 테마·템플릿 스킬(theme-templates)
 ├── player/            # 강의 플레이어 (design/의 시안을 실제 구현으로)
 └── data/              # 생성된 강의, 원본 자료 (git 제외)
 ```
