@@ -1,10 +1,10 @@
 /* Quarterly — 밝음 · 계간 학술지. 명조 제목 + 고딕 본문, 적갈색 한 가지.
    시그니처: 굵은 가로줄 아래 놓인 내용(카드 대신 줄), 강조 구절의 마커 밑줄, 큰 명조 숫자. */
-:root{--bg:#f7f4ed;--card:#eeeae0;--tx:#2d2922;--sub:#595247;--line:#2d2922;--hair:#d6d0c2;
---ac:#963822;--ac2:#2b5d64;--k3:#74560f;--ac-soft:#f1dfd3;--ac2-soft:#dde6e0;
---bad:#963822;--bad-soft:#f1dfd3;--good:#2b5d64;--good-soft:#dde6e0;
---flow:#2d2922;--cnd:#963822;--main:#2d2922;
---shell-bg:#dfdbd1;--shell-rail:#cfcabe;--shell-accent:#963822;
+:root{--bg:#fcfaf5;--card:#f3f0e8;--tx:#302c25;--sub:#595247;--line:#302c25;--hair:#dad5c8;
+--ac:#963822;--ac2:#2b5d64;--k3:#74560f;--ac-soft:#f4e3d8;--ac2-soft:#e0e9e3;
+--bad:#963822;--bad-soft:#f4e3d8;--good:#2b5d64;--good-soft:#e0e9e3;
+--flow:#302c25;--cnd:#963822;--main:#302c25;
+--shell-bg:#e6e2d9;--shell-rail:#d6d1c6;--shell-accent:#963822;
 --f-title:'Noto Serif KR','Noto Serif CJK KR',serif;--f-body:'Pretendard','Noto Sans KR','Noto Sans CJK KR',sans-serif;--f-label:var(--f-body);--f-mono:'IBM Plex Mono','Noto Sans KR',monospace;--f-num:var(--f-title);
 --w-title:700;--w-num:700;--rx:0px;--rxp:0px;--bw:1.5px;--fw:2px;--dash:9 7}
 .slide .kick{letter-spacing:.04em}
