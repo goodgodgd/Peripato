@@ -2,7 +2,7 @@
 
 `build.py`가 `src/<유형>.html`의 `@@`·`@when` 줄로 만든다. 직접 고치지 않는다.
 템플릿 하나의 원본은 `python3 design/themes/build.py show <유형> <번호|이름>`으로 본다.
-쓰는 법과 새 템플릿을 더하는 법: `studio/.claude/skills/theme-templates/SKILL.md`.
+쓰는 법과 새 템플릿을 더하는 법: `.claude/skills/theme-templates/SKILL.md`.
 
 ## 논문 리뷰 `paper-review`
 
