@@ -11,7 +11,7 @@ LOGS="$ROOT/data/logs"
 mkdir -p "$LOGS"
 
 # engine  port  gpu   (GPU 0 also holds Murmur STT ~2.3 GB; GPU 1 holds Murmur Fish ~7.6 GB while it is loaded)
-ENGINES="voxcpm2:8722:0 ming:8723:1"
+ENGINES="qwen3:8721:1 voxcpm2:8722:0 ming:8723:1"
 
 spec() { for e in $ENGINES; do [ "${e%%:*}" = "$1" ] && echo "$e" && return; done; }
 

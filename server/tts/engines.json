@@ -42,6 +42,35 @@
   ]
  },
  {
+  "id": "qwen3",
+  "name": "Qwen3-TTS 1.7B",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (faster-qwen3-tts 0.5.4, fp16)",
+  "license": "Apache-2.0",
+  "url": "http://127.0.0.1:8721/v1/audio/speech",
+  "device": "cuda:1",
+  "managed_by": "peripato",
+  "speed_note": "GPU 1, ~5.3 GB, about 0.5 RTF; only the VoiceDesign checkpoint is installed (cv-* preset voices removed)",
+  "supports_instructions": true,
+  "readings": {},
+  "readings_note": "reads the test terms correctly as written",
+  "voices": [
+   {
+    "id": "vd-pato-playful",
+    "label": "디자인 · 장난기 있는 20대 남성",
+    "gender": "male",
+    "style": "가볍고 재치 있는 맞장구",
+    "instructions": "A Korean man in his mid twenties. Playful, light and witty, bright mid pitch, casual Seoul speech, slightly fast, voice rising at the end as if joking with a friend."
+   },
+   {
+    "id": "vd-pato-curious",
+    "label": "디자인 · 호기심 많은 남성 대학원생",
+    "gender": "male",
+    "style": "엉뚱하게 묻는 학생",
+    "instructions": "A Korean male graduate student in his twenties. Curious and a bit goofy, asks questions with surprised intonation, friendly relaxed voice, natural conversational pace."
+   }
+  ]
+ },
+ {
   "id": "voxcpm2",
   "name": "VoxCPM2",
   "model": "openbmb/VoxCPM2@7936080b4116 (voxcpm 2.0.3, fp16 forced)",
