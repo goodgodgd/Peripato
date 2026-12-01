@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Peripato lesson folder tools (no server needed).
+
+A lesson folder:
+  outline.json                 theme, series, scene list (written by the authoring Claude)
+  glossary.json                {"SLAM": "슬램"} readings for TTS
+  scenes/sNN/script.json       two-speaker script (dialogue-script skill)
+  scenes/sNN/scene.html        ONE <section class="slide"> fragment (scene-author skill)
+  build/                       made by tools: deck.html (preview), shots/, audio, lesson.json
+
+Usage:
+  lesson.py init  <dir> --type paper-review [--theme quarterly] [--title T]
+  lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
+  lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
+  lesson.py shots <dir> [sNN ...]  screenshot each scene at every step -> build/shots/sNN_k.png
+  lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words
+"""
+import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+THEMES = ROOT / 'design' / 'themes'
+TYPES = ('paper-review', 'lineage', 'theory', 'stack')
+DEFAULT_THEME = {'paper-review': 'quarterly', 'lineage': 'linen', 'theory': 'sumi', 'stack': 'commit'}
+SHAPES = ('<path class="mh mo" d="M6 3 L17 10 L6 17"/>'
+          '<path class="mh mf" d="M5 4 L18 10 L5 16 Z"/>')
+
+
+def markers(pfx):
+    out = '<defs>'
+    for key in 'mcat':
+        out += ('<marker id="%s-%s" class="m%s" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" '
+                'markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10">%s</marker>') % (pfx, key, key, SHAPES)
+    return out + '</defs>'
+
+
+def with_markers(frag, pfx):
+    """Same marker rewrite as design/themes/build.py: url(#m) -> url(#pfx-m) + <defs> in each svg."""
+    if 'url(#' not in frag:
+        return frag
+    frag = re.sub(r'url\(#([mcat])\)', lambda m: 'url(#%s-%s)' % (pfx, m.group(1)), frag)
+    return re.sub(r'(<svg\b[^>]*>)', lambda m: m.group(1) + markers(pfx), frag)
+
+
+def load(d):
+    d = pathlib.Path(d).resolve()
+    outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
+    return d, outline
+
+
+def scene_dirs(d):
+    return sorted(p for p in (d / 'scenes').iterdir() if p.is_dir() and re.match(r's\d\d$', p.name))
+
+
+def init(d, typ, theme=None, title=None):
+    d = pathlib.Path(d)
+    if typ not in TYPES:
+        sys.exit('type must be one of ' + ', '.join(TYPES))
+    theme = theme or DEFAULT_THEME[typ]
+    (d / 'scenes').mkdir(parents=True, exist_ok=True)
+    (d / 'sources').mkdir(exist_ok=True)
+    shutil.copy(ROOT / 'studio' / 'CLAUDE.md', d / 'CLAUDE.md')
+    if (ROOT / '.claude' / 'skills').exists():
+        shutil.copytree(ROOT / '.claude' / 'skills', d / '.claude' / 'skills', dirs_exist_ok=True)
+    o = d / 'outline.json'
+    if not o.exists():
+        o.write_text(json.dumps({'type': typ, 'theme': theme, 'title': title or d.name, 'scenes': []},
+                                ensure_ascii=False, indent=2), encoding='utf-8')
+    print('initialised', d, '(type %s, theme %s)' % (typ, theme))
+
+
+DECK_HEAD = '''<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · 장면 미리보기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Noto+Serif+KR:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="{t}/shell/deck.css"><link rel="stylesheet" href="{t}/base.css"><link rel="stylesheet" href="{t}/{theme}/theme.css">
+<style>{extra}</style>
+</head><body><main id="deck">
+'''
+DECK_TAIL = '''</main>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script>if(window.katex)document.querySelectorAll('.tex[data-tex]').forEach(function(e){{try{{katex.render(e.dataset.tex,e,{{displayMode:!e.classList.contains('inline'),throwOnError:false,trust:true,strict:false}})}}catch(_){{}}}});</script>
+{step}<script src="{t}/shell/deck.js"></script></body></html>
+'''
+# ?step=k shows every scene as it looks at step k (data-in > k hidden). Without it: final state.
+STEP_JS = '''<script>(function(){var m=/[?&]step=(\\d+)/.exec(location.search);if(!m)return;var k=+m[1];
+document.querySelectorAll('[data-in]').forEach(function(e){if(+e.dataset.in>k)e.style.visibility='hidden'});
+document.querySelectorAll('[data-out]').forEach(function(e){if(+e.dataset.out<=k)e.style.visibility='hidden'});
+document.querySelectorAll('[data-dim]').forEach(function(e){if(+e.dataset.dim<=k)e.style.opacity='.35'});
+document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split(',').map(Number).indexOf(k)>=0)e.classList.add('hl')});
+})();</script>
+'''
+
+
+def deck(d, final_hl=False):
+    d, outline = load(d)
+    theme = outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
+    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme,
+                           extra='')
+    for sd in scene_dirs(d):
+        f = sd / 'scene.html'
+        if not f.exists():
+            continue
+        frag = f.read_text(encoding='utf-8').strip()
+        if not frag.startswith('<section'):
+            sys.exit('%s: must be one <section class="slide"> fragment' % f)
+        out += with_markers(frag, sd.name) + '\n'
+    (d / 'build').mkdir(exist_ok=True)
+    p = d / 'build' / 'deck.html'
+    p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), step=STEP_JS), encoding='utf-8')
+    return p
+
+
+def chrome(*args, timeout=90):
+    prof = tempfile.mkdtemp()
+    try:
+        return subprocess.run(['google-chrome', '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
+                               '--user-data-dir=' + prof, *args], capture_output=True, text=True, timeout=timeout)
+    finally:
+        shutil.rmtree(prof, ignore_errors=True)
+
+
+def check(d):
+    d = pathlib.Path(d).resolve()
+    p = deck(d)
+    s = p.read_text(encoding='utf-8')
+    s = s.replace('</body>', '<script>' + (THEMES / 'check.js').read_text(encoding='utf-8') + '</script></body>')
+    tmp = p.with_name('deck_check.html')
+    tmp.write_text(s, encoding='utf-8')
+    r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
+    tmp.unlink()
+    m = re.search(r'<pre id="__chk">(.*?)</pre>', r.stdout, re.S)
+    res = H.unescape(m.group(1)) if m else 'NO RESULT (JS error?)'
+    # check.js numbers slides from 1; print scene ids instead
+    names = [sd.name for sd in scene_dirs(d) if (sd / 'scene.html').exists()]
+    res = re.sub(r'(?m)^(\w+ (?:[\d.-]+ )?)(\d+) ', lambda m: m.group(1) + names[int(m.group(2)) - 1] + ' '
+                 if int(m.group(2)) <= len(names) else m.group(0), res)
+    print(res)
+    return res.strip() == 'CLEAN'
+
+
+def steps_of(frag):
+    ks = set()
+    for a in ('data-in', 'data-out', 'data-dim'):
+        ks |= {int(x) for x in re.findall(a + r'="(\d+)"', frag)}
+    for x in re.findall(r'data-hl="([\d,]+)"', frag):
+        ks |= {int(y) for y in x.split(',')}
+    return sorted(ks | {0})
+
+
+def shots(d, only=()):
+    d = pathlib.Path(d).resolve()
+    p = deck(d)
+    out = d / 'build' / 'shots'
+    out.mkdir(parents=True, exist_ok=True)
+    made = []
+    for n, sd in enumerate([s for s in scene_dirs(d) if (s / 'scene.html').exists()], 1):
+        if only and sd.name not in only:
+            continue
+        for k in steps_of((sd / 'scene.html').read_text(encoding='utf-8')):
+            f = out / ('%s_%d.png' % (sd.name, k))
+            chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
+                   p.as_uri() + '?thumb&step=%d#%d' % (k, n))
+            made.append(f)
+    print('\n'.join(map(str, made)))
+
+
+SCREEN_WORDS = ['보듯', '보시면', '여기 보', '왼쪽', '오른쪽', '위쪽', '아래에', '화면에', '빨간', '파란', '그림은', '표는']
+
+
+def lint(d):
+    d, outline = load(d)
+    gl = {}
+    if (d / 'glossary.json').exists():
+        gl = json.loads((d / 'glossary.json').read_text(encoding='utf-8'))
+    probs, chars = [], {'peri': 0, 'pato': 0}
+    for sd in scene_dirs(d):
+        sp, hp = sd / 'script.json', sd / 'scene.html'
+        if not sp.exists():
+            probs.append('%s: no script.json' % sd.name); continue
+        sc = json.loads(sp.read_text(encoding='utf-8'))
+        frag = hp.read_text(encoding='utf-8') if hp.exists() else ''
+        have = set(steps_of(frag))
+        used = set()
+        for i, ln in enumerate(sc.get('lines', [])):
+            who, text = ln.get('who'), ln.get('text', '')
+            if who not in ('peri', 'pato', 'pause'):
+                probs.append('%s line %d: who=%r' % (sd.name, i, who))
+            if who in chars:
+                chars[who] += len(text)
+            if 'cue' in ln:
+                used.add(int(ln['cue']))
+            if ln.get('cue_at'):
+                used.add(int(ln['cue_at']['step']))
+                if ln['cue_at']['word'] not in text:
+                    probs.append('%s line %d: cue_at word %r not in text' % (sd.name, i, ln['cue_at']['word']))
+            for w in SCREEN_WORDS:
+                if w in text:
+                    probs.append('%s line %d: screen word %r' % (sd.name, i, w))
+            for ab in set(re.findall(r'(?<![A-Za-z0-9])[A-Z][A-Za-z0-9]*[A-Z0-9](?:[A-Za-z0-9+]|-(?=[A-Za-z0-9]))*', text)):
+                if ab not in gl:
+                    probs.append('%s line %d: %r not in glossary.json' % (sd.name, i, ab))
+            if who == 'pause' and 'sec' not in ln:
+                probs.append('%s line %d: pause without sec' % (sd.name, i))
+        miss = sorted(k for k in have - used - {0})
+        if miss:
+            probs.append('%s: steps %s in scene.html but no line cues them' % (sd.name, miss))
+        extra = sorted(used - have)
+        if extra:
+            probs.append('%s: cues %s have nothing in scene.html' % (sd.name, extra))
+    tot = sum(chars.values()) or 1
+    ratio = chars['pato'] / tot
+    print('pato ratio %.0f%% (target 20-25%%)' % (ratio * 100))
+    print('\n'.join(probs) if probs else 'LINT CLEAN')
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if len(a) < 2:
+        sys.exit(__doc__)
+    cmd, d = a[0], a[1]
+    if cmd == 'init':
+        typ = a[a.index('--type') + 1] if '--type' in a else 'paper-review'
+        th = a[a.index('--theme') + 1] if '--theme' in a else None
+        ti = a[a.index('--title') + 1] if '--title' in a else None
+        init(d, typ, th, ti)
+    elif cmd == 'deck':
+        print(deck(d))
+    elif cmd == 'check':
+        sys.exit(0 if check(d) else 1)
+    elif cmd == 'shots':
+        shots(d, a[2:])
+    elif cmd == 'lint':
+        lint(d)
+    else:
+        sys.exit(__doc__)

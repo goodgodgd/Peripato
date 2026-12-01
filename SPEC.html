@@ -685,6 +685,14 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <div class="q"><b>Q.</b> 휴대폰·PC·태블릿에서 무엇으로 볼 것인가? — 장면이 HTML이라는 점이 결정에 큰 영향</div>
   <div class="opts" data-area="client"></div>
   <div class="reco dec"><b class="t">결정 (2026-11-28)</b><b>A. 웹 앱만 만듭니다.</b> 휴대폰·PC·태블릿 모두 브라우저로 Tailscale 너머 서버에 접속합니다. 홈 화면에 설치(PWA)해 오프라인 저장을 쓰고, 저장할 때 <code>navigator.storage.persist()</code>로 지워지지 않게 요청합니다. 네이티브 셸(B~D)은 만들지 않습니다. 화면 시안은 7.3절과 <code>design/</code>.</div>
+  <div class="note"><b>구현 (2026-12-01, <code>player/</code> + <code>server/peripato/</code>)</b>
+    <ul>
+      <li><b>화면 흐름</b>: 강의 보드(재생목록 카드) → 회차 보드(회차 카드, 기기별 진도·이어보기) → 시청. 주소는 <code>#/</code>, <code>#/s/&lt;재생목록&gt;</code>, <code>#/w/&lt;강의&gt;</code>라 휴대폰 뒤로 가기로 한 단계씩 올라가고, 시청 화면 왼쪽 위 ←, 회차 보드의 빵부스러기, Esc로도 올라갑니다.</li>
+      <li><b>화면 크기</b>: 휴대폰 가로가 기준. 1280×720 무대를 화면에 맞춰 줄이고, PC에서는 배율을 1.0(<code>--stage-max</code>)까지만 키웁니다. 세로 모드에서는 무대를 위에, 조작·자막·페이지 목록을 아래에 둡니다.</li>
+      <li><b>조작</b>: 좌우 페이지 화살표(항상 보임, 가로 밀기·←/→ 키·차량 이전/다음 버튼도 같음), 화면 두 번 탭 = 10초 뒤로(지금 페이지 시작보다 앞으로는 가지 않음), 배속 0.75–2×, 자막 켜기/끄기·글자 크기 3단계(무대 아래 80px 자막 칸), 페이지 목록(슬라이드 정렬 보기, 썸네일을 눌러 이동), 진행바의 장면 구간.</li>
+      <li><b>패키지</b>: <code>scenes/sNN/scene.html</code>은 <code>&lt;section class="slide"&gt;</code> 조각 하나이고 테마 CSS는 플레이어가 붙입니다. <code>python -m peripato.package</code>가 줄마다 TTS → 한 트랙(<code>build/audio.m4a</code>, AAC) → 줄·장면·큐 시각과 장면 썸네일을 담은 <code>build/lesson.json</code>을 만듭니다. 줄 안의 큐(<code>cue_at</code>)는 아직 글자 위치 비율로 놓습니다. Murmur STT가 단어 시각을 주지 않기 때문입니다 (확인 필요: 강제 정렬로 바꾸기).</li>
+      <li><b>목소리</b>: 설정 화면(<code>#/settings</code>)에서 엔진별 목소리 샘플을 듣고, 직접 문장을 넣어 들어 보고, 페리·파토 목소리를 고릅니다 (<code>data/settings.json</code>). 다음에 패키지하는 강의부터 적용됩니다. 엔진 목록은 <code>server/tts/engines.json</code>.</li>
+    </ul></div>
 
   <!-- 5.7 -->
   <h3 id="opt-net"><span class="no">5.7</span>네트워크 — Tailscale 활용 방식</h3>
@@ -863,7 +871,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
       <ul style="margin:0;padding-left:18px;font-size:14px">
         <li><b>페리 (주 강의자)</b>: 개념 전개, 논리, 요약을 이끈다. 대사의 약 75–80%.</li>
         <li><b>파토 (감초)</b>: 청취자 대신 헷갈리는 지점 짚기, 생활 비유로 바꿔 말하기, 짧은 맞장구, <b>주제와 이어진</b> 유머. 한 번에 1–2문장. 약 20–25%.</li>
-        <li>목소리: TTS 청취 테스트 후 확정. 시안에서는 Supertonic M3(페리)·F2(파토)로 표기.</li>
+        <li>목소리: <b>페리는 여성, 파토는 남성</b> (사용자 결정 2026-12-01). 어떤 엔진·목소리를 쓸지는 설정 화면에서 샘플을 듣고 고릅니다. 기본값은 Supertonic F3(페리)·M1(파토).</li>
       </ul></div>
     <div class="panel"><h4 style="margin-top:0">대본</h4>
       <ul style="margin:0;padding-left:18px;font-size:14px">

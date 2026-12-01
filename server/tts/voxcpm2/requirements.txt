@@ -1,0 +1,10 @@
+# VoxCPM2 (OpenBMB, Apache-2.0). Installed: torch cu124 first, then voxcpm.
+--extra-index-url https://download.pytorch.org/whl/cu124
+fastapi==0.165.0
+numpy==2.5.5
+soundfile==0.14.0
+torch==2.6.0+cu124
+torchaudio==2.6.0+cu124
+transformers==5.24.1
+uvicorn==0.55.0
+voxcpm==2.0.3

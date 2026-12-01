@@ -1,0 +1,16 @@
+# Qwen3-TTS 1.7B (VoiceDesign + CustomVoice) via faster-qwen3-tts. Pins from Murmur commit ab6c1df (worked on this box).
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0+cu124
+torchaudio==2.6.0+cu124
+faster-qwen3-tts==0.5.4
+qwen-tts-hf==0.1.1.post1
+transformers==5.15.1
+tokenizers==0.22.2
+huggingface_hub==1.33.0
+accelerate==1.12.0
+safetensors==0.8.0
+numpy==2.5.5
+soundfile==0.14.0
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
