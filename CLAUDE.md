@@ -100,12 +100,14 @@ Peripato/
 ├── design/            # 화면·슬라이드 디자인 시안 (index.html = 홈, 유형별 시청 화면 4종)
 │   ├── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
 │   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md)
-├── server/            # API 서버, 작업 큐, claude -p 호출 (Python/FastAPI 예정)
+├── server/            # FastAPI 서버 (server/.venv, git 제외)
+│   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voices.py
+│   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 실행: cd server && .venv/bin/uvicorn peripato.app:app --port 8790. bear에서는 사용자 systemd 서비스 peripato-web(웹 서버)·peripato-ts(tailnet 노드 peripato)로 상시 실행
 ├── studio/            # 서버의 Claude Code가 작업하는 공간의 템플릿
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
-│   └── tools/         #   검사 도구 등
-├── player/            # 강의 플레이어 (design/의 시안을 실제 구현으로)
-└── data/              # 생성된 강의, 원본 자료 (git 제외)
+│   └── tools/         #   lesson.py (init·deck·check·shots·lint) 등 검사 도구
+├── player/            # 웹 플레이어 (강의 보드 → 회차 보드 → 시청, 설정·목소리)
+└── data/              # 생성된 강의(data/lessons/<id>/), 목소리 샘플, 설정, 모델 (git 제외)
 ```
 
 ## 7. 개발 진행 원칙 (Claude Code용)
@@ -127,7 +129,7 @@ Peripato/
 - 구현할 때는 Phase(0–3)와 관련 SPEC.html 절을 커밋 메시지나 PR 설명에 적는다. 작업 기록(무엇을 만들고 무엇을 확인했는지)은 커밋 메시지와 PR 설명에 남기고, 따로 기록 파일을 만들지 않는다.
 - 비밀값(API 키, `CLAUDE_CODE_OAUTH_TOKEN`, Tailscale auth key)은 `.env`에 두고 저장소에 커밋하지 않는다. 저장소는 **공개**이므로 생성된 강의·원본 자료(`data/`)와 개인 정보도 올리지 않는다.
 - 연구 서버에서는 다른 사용자의 홈 디렉터리, 프로세스, GPU 작업을 건드리지 않는다. Murmur 음성 서비스(`~/.murmur/repo`)는 호출만 하고 고치지 않는다.
-- 고친 뒤에는 확인한다: 장면·디자인 시안을 고쳤으면 `studio/tools/check_layout.sh`(결과 CLEAN), 서버 코드가 생기면 그 단위 시험.
+- 고친 뒤에는 확인한다: 강의 장면은 `studio/tools/lesson.py check <강의 폴더>`(결과 CLEAN), 테마는 `design/themes/check.sh`, 플레이어는 서버를 띄워 휴대폰 가로·세로·PC 크기 스크린샷으로 본다.
 
 ## 8. Orca 세션 간 통신 (Antigravity 등 비-Claude 터미널)
 

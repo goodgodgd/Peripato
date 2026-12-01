@@ -1,0 +1,181 @@
+"""Package a lesson folder for the web player (Phase 0 worker, SPEC 5.3-5.5).
+
+  outline.json + glossary.json + scenes/sNN/{script.json,scene.html}
+  -> build/tts/<hash>.wav     one synthesis per script line (cached by voice+text)
+  -> build/audio.m4a          the whole lesson as one track (the player's clock)
+  -> build/thumbs/sNN.jpg     final-state screenshot per scene (home cards, page overview)
+  -> build/lesson.json        scenes with t0/t1, lines with t0/t1, step cues
+
+Timing: each line is synthesised alone, so line boundaries are exact sums of WAV lengths.
+A cue inside a line ("cue_at") is placed by its character position in the spoken text
+(the STT service gives no word timestamps yet; SPEC 5.4 forced alignment is the next step).
+
+Voices: data/settings.json (settings page), engines: server/tts/engines.json (peripato.voices).
+Usage: cd server && .venv/bin/python -m peripato.package ../data/lessons/<id> [--no-thumbs]
+"""
+import argparse, concurrent.futures as cf, datetime, hashlib, io, json, pathlib, re, shutil, subprocess, sys, tempfile, wave
+import urllib.request
+
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
+import lesson as lessontool  # noqa: E402
+from peripato import voices as V  # noqa: E402
+
+SR = 44100
+NAMES = {'peri': '페리', 'pato': '파토'}
+LEAD, GAP, TURN, SCENE_GAP, TAIL = 0.4, 0.22, 0.32, 0.9, 1.2  # seconds of silence
+
+
+def ffmpeg():
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def speakable(text, glossary):
+    """Text the TTS gets: tags removed, glossary readings in place of the written terms (longest first)."""
+    t = re.sub(r'<[^>]+>', '', text)
+    for k in sorted(glossary, key=len, reverse=True):
+        if re.match(r'^[\w.+-]+$', k, re.A):
+            t = re.sub(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])', glossary[k], t)
+        else:
+            t = t.replace(k, glossary[k])
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def synth(text, v, cache):
+    """One line with voice v = {engine, voice, instructions?}; cached; always returned as 44.1 kHz mono s16."""
+    key = hashlib.sha1(json.dumps([v.get('engine'), v.get('voice'), v.get('instructions'), text]).encode()).hexdigest()[:16]
+    f = cache / (key + '.wav')
+    if not f.exists():
+        raw = cache / (key + '.raw.wav')
+        raw.write_bytes(V.synth_raw(v['engine'], v['voice'], text, v.get('instructions')))
+        with wave.open(str(raw)) as w:
+            ok = w.getframerate() == SR and w.getnchannels() == 1 and w.getsampwidth() == 2
+        if ok:
+            raw.rename(f)
+        else:
+            subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(raw), '-ac', '1', '-ar', str(SR),
+                            '-sample_fmt', 's16', str(f)], check=True)
+            raw.unlink()
+    with wave.open(str(f)) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+
+
+def silence(sec):
+    return np.zeros(int(round(sec * SR)), dtype=np.int16)
+
+
+def thumbs(d, ids):
+    out = d / 'build' / 'thumbs'
+    out.mkdir(parents=True, exist_ok=True)
+    deck = lessontool.deck(d)
+    for n, sid in enumerate(ids, 1):
+        png = out / (sid + '.png')
+        lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
+                          deck.as_uri() + '?thumb#%d' % n)
+        if png.exists():
+            subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
+                            str(out / (sid + '.jpg'))], check=True)
+            png.unlink()
+
+
+def package(d, do_thumbs=True, workers=2):
+    d = pathlib.Path(d).resolve()
+    outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
+    gl = json.loads((d / 'glossary.json').read_text(encoding='utf-8')) if (d / 'glossary.json').exists() else {}
+    voices = V.settings()['voices']          # owner's choice in the settings page (data/settings.json)
+    build = d / 'build'
+    cache = build / 'tts'
+    cache.mkdir(parents=True, exist_ok=True)
+
+    meta = {s['id']: s for s in outline.get('scenes', [])}
+    scenes = []
+    for sd in lessontool.scene_dirs(d):
+        sp = json.loads((sd / 'script.json').read_text(encoding='utf-8'))
+        scenes.append((sd.name, sp))
+
+    # synthesise every spoken line (cached), a couple at a time
+    jobs = {}
+    for sid, sp in scenes:
+        for ln in sp['lines']:
+            if ln['who'] != 'pause':
+                ln['_say'] = speakable(ln['text'], gl)
+                jobs[(ln['who'], ln['_say'])] = None
+    print('lines to synthesise: %d (cached: %d)' % (len(jobs), len(list(cache.glob('*.wav')))), flush=True)
+    with cf.ThreadPoolExecutor(workers) as ex:
+        futs = {ex.submit(synth, say, voices[who], cache): (who, say) for who, say in jobs}
+        for i, fu in enumerate(cf.as_completed(futs), 1):
+            jobs[futs[fu]] = fu.result()
+            if i % 20 == 0:
+                print('  %d/%d' % (i, len(jobs)), flush=True)
+
+    # lay out the track
+    parts, t = [silence(LEAD)], LEAD
+    out_scenes = []
+    for si, (sid, sp) in enumerate(scenes):
+        if si:
+            parts.append(silence(SCENE_GAP)); t += SCENE_GAP
+        t0, lines, cues, prev = t, [], [], None
+        step = 0
+        cues.append({'t': round(t0, 3), 'step': 0})
+        for ln in sp['lines']:
+            if prev is not None:
+                g = TURN if ln['who'] != prev else GAP
+                parts.append(silence(g)); t += g
+            if ln['who'] == 'pause':
+                a = silence(float(ln.get('sec', 4)))
+            else:
+                a = jobs[(ln['who'], ln['_say'])]
+            dur = len(a) / SR
+            if 'cue' in ln and int(ln['cue']) != step:
+                step = int(ln['cue']); cues.append({'t': round(t, 3), 'step': step})
+            if ln.get('cue_at'):
+                w, k = ln['cue_at']['word'], int(ln['cue_at']['step'])
+                say = ln.get('_say', ln['text'])
+                pos = say.find(speakable(w, gl))
+                frac = (pos / max(1, len(say))) if pos >= 0 else 0
+                cues.append({'t': round(t + frac * dur, 3), 'step': k}); step = k
+            lines.append({'who': ln['who'], 'text': ln['text'], 't0': round(t, 3), 't1': round(t + dur, 3)})
+            parts.append(a); t += dur; prev = ln['who']
+        m = meta.get(sid, {})
+        out_scenes.append({'id': sid, 'title': sp.get('title') or m.get('title', sid), 'sub': m.get('sub', ''),
+                           'file': 'scenes/%s/scene.html' % sid, 'thumb': 'build/thumbs/%s.jpg' % sid,
+                           't0': round(t0, 3), 't1': round(t, 3), 'lines': lines,
+                           'cues': sorted(cues, key=lambda c: c['t']),
+                           'sources': sp.get('sources', [])})
+    parts.append(silence(TAIL)); t += TAIL
+    pcm = np.concatenate(parts)
+
+    wav = build / 'audio.wav'
+    with wave.open(str(wav), 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+    subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(wav), '-c:a', 'aac', '-b:a', '80k',
+                    '-movflags', '+faststart', str(build / 'audio.m4a')], check=True)
+    wav.unlink()
+
+    if do_thumbs:
+        thumbs(d, [s['id'] for s in out_scenes])
+
+    lesson = {
+        'id': d.name, 'kind': outline.get('type', 'paper-review'), 'theme': outline.get('theme', 'quarterly'),
+        'title': outline.get('title', d.name), 'short': outline.get('short', ''), 'desc': outline.get('desc', ''),
+        'goals': outline.get('goals', []), 'tags': outline.get('tags', []), 'paper': outline.get('paper'),
+        'series': outline.get('series') or {'id': d.name, 'title': outline.get('title', d.name), 'index': 1},
+        'created': datetime.date.today().isoformat(),
+        'speakers': {k: {'name': NAMES.get(k, k), **v} for k, v in voices.items()},
+        'audio': 'build/audio.m4a', 'duration': round(t, 3),
+        'scenes': out_scenes,
+    }
+    (build / 'lesson.json').write_text(json.dumps(lesson, ensure_ascii=False, indent=1), encoding='utf-8')
+    print('packaged %s: %d scenes, %.1f min' % (d.name, len(out_scenes), t / 60))
+    return lesson
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('dir')
+    ap.add_argument('--no-thumbs', action='store_true')
+    a = ap.parse_args()
+    package(a.dir, not a.no_thumbs)

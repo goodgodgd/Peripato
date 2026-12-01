@@ -1,0 +1,99 @@
+"""Peripato TTS engine: VoxCPM2 (OpenBMB, Apache-2.0), 2B, 30 languages, 48 kHz.
+
+Voices are voice-design prompts: VoxCPM2 reads a description in parentheses in front of the text,
+"(A calm woman in her thirties...)안녕하세요", and needs no reference audio. Each voice has a fixed seed;
+the timbre can still drift a little between different texts. `instructions` in the request replaces the
+voice's description. `speed` is ignored.
+
+The checkpoint is bf16; the RTX 2080 Ti has no bf16 kernels, so the runtime dtype is forced to
+PERIPATO_VOXCPM_DTYPE (default float16) by replacing voxcpm's dtype picker.
+
+Environment:
+  PERIPATO_MODELS_DIR      weights root (default: <repo>/data/models)
+  PERIPATO_VOXCPM_DTYPE    float16 (default) | float32 | bfloat16
+  PERIPATO_VOXCPM_STEPS    diffusion steps (default 10)   PERIPATO_VOXCPM_CFG  guidance (default 2.0)
+Run: server/tts/run.sh start voxcpm2   (port 8722)
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "common"))
+
+import numpy as np  # noqa: E402
+
+from ttsbase import Engine, join_pieces, make_app, split_text  # noqa: E402
+
+MODELS = Path(os.environ.get("PERIPATO_MODELS_DIR", HERE.parents[2] / "data" / "models"))
+MODEL_DIR = MODELS / "VoxCPM2"
+DTYPE = os.environ.get("PERIPATO_VOXCPM_DTYPE", "float16")
+STEPS = int(os.environ.get("PERIPATO_VOXCPM_STEPS", "10"))
+CFG = float(os.environ.get("PERIPATO_VOXCPM_CFG", "2.0"))
+
+VOICES = [
+    {"id": "peri-calm", "label": "디자인 · 차분한 30대 여성 강의자", "gender": "female", "style": "차분하고 또렷한 설명조",
+     "instructions": "A Korean woman in her early thirties, a university lecturer, calm and clear voice, "
+                     "steady pace, warm but focused", "seed": 11},
+    {"id": "peri-bright", "label": "디자인 · 밝은 20대 후반 여성 해설자", "gender": "female", "style": "밝고 생기 있는 해설",
+     "instructions": "A young Korean woman in her late twenties, bright and lively science presenter, "
+                     "friendly and curious tone", "seed": 23},
+    {"id": "peri-anchor", "label": "디자인 · 안정적인 40대 여성 앵커", "gender": "female", "style": "낮고 신뢰감 있는 낭독",
+     "instructions": "A Korean woman in her forties, news anchor voice, low and stable, precise and trustworthy",
+     "seed": 37},
+    {"id": "pato-playful", "label": "디자인 · 장난기 있는 20대 남성", "gender": "male", "style": "가볍고 재치 있는 맞장구",
+     "instructions": "A young Korean man in his mid twenties, playful and witty, light bright voice, "
+                     "slightly fast, joking with a friend", "seed": 41},
+    {"id": "pato-curious", "label": "디자인 · 호기심 많은 남성 대학원생", "gender": "male", "style": "엉뚱하게 묻는 학생",
+     "instructions": "A Korean male graduate student, curious and a bit goofy, surprised questioning tone, "
+                     "friendly relaxed voice", "seed": 53},
+    {"id": "pato-deadpan", "label": "디자인 · 능청스러운 30대 남성", "gender": "male", "style": "낮고 건조한 농담",
+     "instructions": "A Korean man in his thirties, low dry deadpan voice, laid-back, casual humor", "seed": 67},
+]
+
+
+class VoxEngine(Engine):
+    name = "voxcpm2"
+    model = "openbmb/VoxCPM2"
+    sample_rate = 48000
+    voices = [{k: v for k, v in x.items() if k != "seed"} for x in VOICES]
+    default_voice = "peri-calm"
+    supports_instructions = True
+
+    def __init__(self):
+        self._m = None
+        self._full = {v["id"]: v for v in VOICES}
+
+    @property
+    def loaded(self):
+        return self._m is not None
+
+    def load(self):
+        import voxcpm.model.voxcpm2 as vm
+        from voxcpm import VoxCPM
+
+        vm.pick_runtime_dtype = lambda device, configured: DTYPE
+        self._m = VoxCPM(voxcpm_model_path=str(MODEL_DIR), zipenhancer_model_path=None, enable_denoiser=False,
+                         optimize=False, device="cuda")
+        self.sample_rate = int(self._m.tts_model.sample_rate)
+
+    def unload(self):
+        self._m = None
+
+    def synthesize(self, text, voice, instructions, speed, seed):
+        import torch
+
+        full = self._full[voice["id"]]
+        desc = instructions if instructions is not None else full["instructions"]
+        chunks = []
+        for piece in split_text(text):
+            torch.manual_seed(seed if seed is not None else full["seed"])
+            wav = self._m.generate(text=f"({desc}){piece}" if desc else piece, cfg_value=CFG,
+                                   inference_timesteps=STEPS, normalize=False, denoise=False)
+            chunks.append(np.asarray(wav, dtype=np.float32))
+        return join_pieces(chunks, self.sample_rate)
+
+
+app = make_app(VoxEngine())

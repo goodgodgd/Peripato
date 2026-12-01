@@ -1,0 +1,565 @@
+/* Peripato web player (SPEC 5.5, 7.3).
+ * Routes (hash):  #/  library board  ·  #/s/<series>  episode board  ·  #/w/<lesson>[?t=sec]  watch
+ * A lesson is build/lesson.json + scenes/sNN/scene.html fragments + build/audio.m4a.
+ * The <audio> element is the clock: scene, step, subtitle are all derived from audio.currentTime,
+ * so seeking, speed changes and screen-off/on (visibilitychange) need no extra bookkeeping.
+ */
+(function(){
+'use strict';
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s/60)%60, x = String(s%60).padStart(2,'0'); return h ? `${h}:${String(m).padStart(2,'0')}:${x}` : `${m}:${x}`; };
+const mins = s => Math.max(1, Math.round((s||0)/60)) + '분';
+const KIND = {'paper-review':'논문 리뷰', lineage:'논문 계보', theory:'원천 이론', stack:'기술 스택'};
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const CC_SIZES = {s:['작게', 24], m:['보통', 30], l:['크게', 38]};   // stage px
+const DOUBLE_MS = 300, REWIND = 10;
+
+const IC = {
+  back:'<svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  up:'<svg class="ic" viewBox="0 0 24 24"><path d="M11 5 4 12l7 7M4 12h16"/></svg>',
+  play:'<svg class="ic fillc" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  pause:'<svg class="ic fillc" viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',
+  prev:'<svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  next:'<svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  rew:'<svg class="ic" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 3.6v4.8h4.8"/><text x="12.4" y="15.6" font-size="7.6" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg>',
+  fwd:'<svg class="ic" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.5"/><path d="M20.5 3.6v4.8h-4.8"/><text x="11.6" y="15.6" font-size="7.6" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg>',
+  grid:'<svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7.5" height="6" rx="1"/><rect x="13" y="4.5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13.5" width="7.5" height="6" rx="1"/><rect x="13" y="13.5" width="7.5" height="6" rx="1"/></svg>',
+  cc:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.2 10.3a2 2 0 1 0 0 3.4M16.4 10.3a2 2 0 1 0 0 3.4"/></svg>',
+  full:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  wake:'<svg class="ic" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2"/><path d="M12 7.6v1.2M12 15.2v1.2M8.6 12h1.2M14.2 12h1.2M9.6 9.6l.8.8M13.6 13.6l.8.8M9.6 14.4l.8-.8M13.6 10.4l.8-.8"/></svg>',
+  close:'<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  logo:'<svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>',
+  gear:'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
+  spk:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+};
+
+/* ---------- per-device storage (SPEC 7.2: progress key = person + device) ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('pp:' + k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('pp:' + k, JSON.stringify(v)); }catch(e){} },
+};
+if(!store.get('device')) store.set('device', (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)));
+const prog = {
+  get: id => store.get('prog:' + id, null),
+  set: (id, t, dur) => store.set('prog:' + id, {t, dur, done: t >= dur - 8, at: Date.now()}),
+};
+function progState(lid, dur){
+  const p = prog.get(lid);
+  if(!p) return {cls:'', label:'새 강의', frac:0};
+  if(p.done) return {cls:'done', label:'다 봄', frac:1};
+  return {cls:'now', label:'이어보기 ' + fmt(p.t), frac: Math.min(1, p.t/(dur||p.dur||1))};
+}
+
+/* ---------- data ---------- */
+let LIB = null;
+async function library(force){
+  if(LIB && !force) return LIB;
+  const r = await fetch('api/library', {cache:'no-store'});
+  LIB = await r.json();
+  return LIB;
+}
+const findSeriesOf = lid => (LIB?.series || []).find(s => s.lessons.some(l => l.id === lid));
+
+/* ---------- router ---------- */
+let inAppNav = 0;          // how many entries we pushed ourselves (so "up" can use history.back)
+function go(hash){ inAppNav++; location.hash = hash; }
+function up(hash){ if(inAppNav > 0){ inAppNav--; history.back(); } else location.replace(hash); }
+window.addEventListener('hashchange', route);
+async function route(){
+  const h = location.hash.slice(1) || '/';
+  const [path, query] = h.split('?');
+  const parts = path.split('/').filter(Boolean);
+  if(parts[0] !== 'w') leaveWatch();
+  if(parts[0] !== 'settings'){ player2.pause(); }
+  try{
+    if(parts[0] === 'settings') return await settingsView();
+    if(parts[0] === 's' && parts[1]) return await seriesView(decodeURIComponent(parts[1]));
+    if(parts[0] === 'w' && parts[1]) return await watchView(decodeURIComponent(parts[1]), new URLSearchParams(query || ''));
+    return await libraryView();
+  }catch(err){
+    console.error(err);
+    $('#app').innerHTML = `<div class="page"><div class="bar"><a class="logo" href="#/"><i>${IC.logo}</i>Peripato</a></div><div class="empty">불러오지 못했습니다: ${esc(err.message)}</div></div>`;
+  }
+}
+
+/* ---------- library board ---------- */
+let kindFilter = store.get('kind', 'all');
+async function libraryView(){
+  document.title = 'Peripato';
+  const lib = await library(true);
+  const kinds = [...new Set(lib.series.map(s => s.kind))];
+  const list = lib.series.filter(s => kindFilter === 'all' || s.kind === kindFilter);
+  $('#app').innerHTML = `<div class="page">
+    <div class="bar"><a class="logo" href="#/"><i>${IC.logo}</i>Peripato</a><span class="sp"></span><a class="back" href="#/settings" aria-label="설정" title="설정 · 목소리">${IC.gear}</a></div>
+    ${kinds.length > 1 ? `<div class="chips">${['all', ...kinds].map(k => `<button data-k="${k}" class="${k===kindFilter?'on':''}">${k==='all'?'전체':KIND[k]||k}</button>`).join('')}</div>` : ''}
+    <div class="head"><div><h1>강의</h1></div><span class="meta">${lib.series.length}개 강의 · ${lib.series.reduce((a,s)=>a+s.count,0)}편</span></div>
+    ${list.length ? `<div class="board">${list.map(seriesCard).join('')}</div>`
+      : `<div class="empty">아직 패키지된 강의가 없습니다.<br>강의 폴더를 만든 뒤 <code>server/.venv/bin/python -m peripato.package data/lessons/&lt;id&gt;</code>로 음성과 lesson.json을 만듭니다.</div>`}
+  </div>`;
+  $$('.chips button').forEach(b => b.onclick = () => { kindFilter = b.dataset.k; store.set('kind', kindFilter); libraryView(); });
+  $$('.board .card').forEach(c => c.onclick = () => go(c.dataset.href));
+}
+function seriesCard(s){
+  const done = s.lessons.filter(l => prog.get(l.id)?.done).length;
+  const started = s.lessons.some(l => prog.get(l.id));
+  const st = done === s.count ? ['done','다 봄'] : started ? ['now', `${done}/${s.count}편 봄`] : ['', '새 강의'];
+  return `<button class="card" data-href="#/s/${encodeURIComponent(s.id)}">
+    <div class="thumb" style="background-image:url('${esc(s.thumb)}')"><span class="stack">${s.count}편</span><span class="dur">${mins(s.duration)}</span>${done ? `<span class="pg" style="width:${done/s.count*100}%"></span>` : ''}</div>
+    <div class="tx"><span class="kind" style="--kc:var(--k-${s.kind})">${KIND[s.kind]||s.kind}</span><b>${esc(s.title)}</b><span><i class="state ${st[0]}">${st[1]}</i></span></div></button>`;
+}
+
+/* ---------- episode board ---------- */
+async function seriesView(sid){
+  const lib = await library(true);
+  const s = lib.series.find(x => x.id === sid);
+  if(!s) throw new Error('강의를 찾지 못했습니다: ' + sid);
+  document.title = s.title + ' · Peripato';
+  $('#app').innerHTML = `<div class="page">
+    <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a>
+      <nav class="crumb"><a href="#/">강의</a><span>›</span><b>${esc(s.title)}</b></nav><span class="sp"></span></div>
+    <div class="head"><div><span class="kind" style="--kc:var(--k-${s.kind})">${KIND[s.kind]||s.kind}</span><h1>${esc(s.title)}</h1>${s.desc?`<p>${esc(s.desc)}</p>`:''}</div>
+      <span class="meta">${s.count}편 · ${mins(s.duration)}</span></div>
+    <div class="board">${s.lessons.map(l => {
+      const st = progState(l.id, l.duration);
+      return `<button class="card" data-href="#/w/${encodeURIComponent(l.id)}">
+        <div class="thumb" style="background-image:url('${esc(l.thumb)}')"><span class="dur">${fmt(l.duration)}</span>${st.frac ? `<span class="pg" style="width:${st.frac*100}%"></span>` : ''}</div>
+        <div class="tx"><span class="ep">${l.index}편 · ${l.scenes}장면</span><b>${esc(l.title)}</b><span><i class="state ${st.cls}">${st.label}</i></span></div></button>`;
+    }).join('')}</div></div>`;
+  $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
+  $$('.board .card').forEach(c => c.onclick = () => go(c.dataset.href));
+}
+
+/* ---------- settings: narrator voices (SPEC 5.3) ---------- */
+const ROLES = {peri:{name:'페리', role:'주 강의자', gender:'female', line:'A'}, pato:{name:'파토', role:'감초', gender:'male', line:'B'}};
+const FALLBACK_LINES = {A:'루프 클로저는 로봇이 예전에 왔던 곳을 알아보는 순간입니다. 그때 쌓인 오차를 한 번에 바로잡을 수 있죠.', B:'잠깐만요, 그럼 지도가 길어지면 메모리가 먼저 터지는 거 아니에요?'};
+const player2 = new Audio();
+let playToken = 0;
+async function playClip(src, btn){
+  const tok = ++playToken;
+  $$('.vplay.on').forEach(b => b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  player2.pause(); player2.src = src;
+  try{ await player2.play(); await new Promise(r => { player2.onended = player2.onerror = r; }); }catch(e){}
+  if(tok === playToken && btn) btn.classList.remove('on');
+  return tok === playToken;
+}
+async function tryUrl(body){
+  const r = await fetch('api/tts/try', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body)});
+  if(!r.ok) throw new Error((await r.text()).slice(0, 120));
+  return URL.createObjectURL(await r.blob());
+}
+async function settingsView(){
+  document.title = '설정 · Peripato';
+  const data = await fetch('api/voices', {cache:'no-store'}).then(r => r.json());
+  const lines = Object.assign({}, FALLBACK_LINES, data.catalog.lines || {});
+  const sel = JSON.parse(JSON.stringify(data.settings.voices));
+  let tab = store.get('vtab', 'peri'), eng = 'all';
+  const sample = (e, v, line) => (data.catalog.samples || []).find(x => x.engine === e && x.voice === v && x.line === line);
+  const vlabel = x => { const e = data.engines.find(e => e.id === x.engine); const v = e?.voices.find(v => v.id === x.voice); return `${v?.label || x.voice} · ${e?.name || x.engine}`; };
+  async function hear(who, x, btn, text){
+    const sm = !text && sample(x.engine, x.voice, ROLES[who].line);
+    try{ return await playClip(sm ? 'voices/' + sm.file : await tryUrl({engine:x.engine, voice:x.voice, text: text || lines[ROLES[who].line], instructions:x.instructions}), btn); }
+    catch(e){ toastPage('들을 수 없습니다: ' + e.message); if(btn) btn.classList.remove('on'); }
+  }
+  function draw(){
+    const voices = [];
+    data.engines.forEach(e => (e.voices || []).forEach(v => { if(v.gender === ROLES[tab].gender && (eng === 'all' || eng === e.id)) voices.push({e, v}); }));
+    $('#app').innerHTML = `<div class="page settings">
+      <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a><nav class="crumb"><a href="#/">강의</a><span>›</span><b>설정 · 목소리</b></nav><span class="sp"></span></div>
+      <div class="head"><div><h1>목소리</h1><p>강의 음성을 만들 때 쓰는 두 화자의 목소리입니다. 바꾸면 <b>다음에 음성을 만드는 강의</b>부터 적용됩니다.</p></div></div>
+      <div class="duo">${Object.entries(ROLES).map(([k, r]) => `<div class="who-card ${k===tab?'on':''}" data-k="${k}">
+          <div class="wc-h"><span class="dot ${k}"></span><b>${r.name}</b><span>${r.role} · ${r.gender==='female'?'여성':'남성'}</span></div>
+          <div class="wc-v">${esc(vlabel(sel[k]))}</div>
+          ${sel[k].instructions ? `<div class="wc-i">말투: ${esc(sel[k].instructions)}</div>` : ''}
+          <div class="wc-b"><button class="pill sm vplay" data-hear="${k}">${IC.spk}들어 보기</button><button class="pill sm" data-pick="${k}">${k===tab?'아래에서 고르는 중':'바꾸기'}</button></div></div>`).join('')}</div>
+      <div class="try">
+        <button class="pill pri vplay" id="dialog">${IC.play}둘이 주고받기 듣기</button>
+        <input id="tryText" placeholder="직접 문장을 넣어 지금 고른 ${ROLES[tab].name} 목소리로 듣기" maxlength="300">
+        <button class="pill vplay" id="tryGo">${IC.spk}듣기</button>
+      </div>
+      <h2 class="sh">${ROLES[tab].name}의 목소리 고르기 <span>${ROLES[tab].gender==='female'?'여성':'남성'} 목소리 ${voices.length}개</span></h2>
+      <div class="chips">${['all', ...data.engines.map(e => e.id)].map(id => `<button data-e="${id}" class="${id===eng?'on':''}">${id==='all'?'전체 엔진':esc(data.engines.find(e=>e.id===id).name)}</button>`).join('')}</div>
+      <div class="vlist">${voices.map(({e, v}) => {
+        const sm = sample(e.id, v.id, ROLES[tab].line), on = sel[tab].engine === e.id && sel[tab].voice === v.id;
+        return `<div class="vrow ${on?'on':''}">
+          <button class="vplay round" data-e="${e.id}" data-v="${v.id}" aria-label="들어 보기">${IC.play}</button>
+          <div class="vt"><b>${esc(v.label || v.id)}</b><span>${esc(e.name)}${v.style ? ' · ' + esc(v.style) : ''}</span>
+            <span class="tags">${e.device ? `<i>${esc(e.device)}</i>` : ''}${sm && sm.rtf != null ? `<i title="합성 시간 / 음성 길이">속도 ${(+sm.rtf).toFixed(2)}</i>` : ''}${sm && sm.cer != null ? `<i class="${sm.cer > 0.15 ? 'warn' : ''}" title="받아쓰기 오류율 (낮을수록 또렷)">오류 ${Math.round(sm.cer*100)}%</i>` : ''}${e.license ? `<i title="${esc(e.license)}">${esc(e.license.split(/[(;,]/)[0].replace(/^weights\s+/i, '').trim())}</i>` : ''}${sm ? '' : '<i>샘플 없음 · 바로 합성</i>'}</span></div>
+          <button class="pill sm ${on?'pri':''}" data-sel="${e.id}|${v.id}">${on ? '선택됨' : '선택'}</button></div>`;
+      }).join('') || '<div class="empty">이 엔진에는 맞는 목소리가 없습니다.</div>'}</div>
+      ${(() => { const e = data.engines.find(e => e.id === sel[tab].engine); return e?.supports_instructions ? `<div class="instr"><label>${ROLES[tab].name}의 말투 지시 <span>(${esc(e.name)}만 지원)</span></label><input id="instr" value="${esc(sel[tab].instructions || '')}" placeholder="예: 차분하고 또렷하게, 중요한 단어에서 살짝 힘을 준다"><button class="pill sm" id="instrSave">적용</button></div>` : ''; })()}
+      <div class="toastp" id="toastp"></div>
+    </div>`;
+    $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
+    $$('.who-card').forEach(c => c.onclick = e => { if(e.target.closest('[data-hear]')) return; tab = c.dataset.k; store.set('vtab', tab); draw(); });
+    $$('[data-hear]').forEach(b => b.onclick = e => { e.stopPropagation(); hear(b.dataset.hear, sel[b.dataset.hear], b); });
+    $$('.chips [data-e]').forEach(b => b.onclick = () => { eng = b.dataset.e; draw(); });
+    $$('.vrow .round').forEach(b => b.onclick = () => hear(tab, {engine:b.dataset.e, voice:b.dataset.v}, b));
+    $$('[data-sel]').forEach(b => b.onclick = async () => {
+      const [e, v] = b.dataset.sel.split('|'); sel[tab] = {engine:e, voice:v};
+      await save(); draw(); toastPage(`${ROLES[tab].name}: ${vlabel(sel[tab])}`);
+    });
+    $('#dialog').onclick = async e => { const b = e.currentTarget; if(await hear('peri', sel.peri, b)) await hear('pato', sel.pato, b); };
+    $('#tryGo').onclick = e => { const t = $('#tryText').value.trim(); if(t) hear(tab, sel[tab], e.currentTarget, t); else toastPage('문장을 넣어 주세요'); };
+    $('#tryText').onkeydown = e => { if(e.key === 'Enter') $('#tryGo').click(); };
+    if($('#instrSave')) $('#instrSave').onclick = async () => { sel[tab].instructions = $('#instr').value.trim(); await save(); draw(); toastPage('말투 지시를 저장했습니다'); };
+  }
+  async function save(){
+    const r = await fetch('api/settings', {method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify({voices:sel})});
+    if(!r.ok) toastPage('저장하지 못했습니다');
+  }
+  draw();
+}
+function toastPage(msg){ const e = $('#toastp'); if(!e) return; e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 2000); }
+
+/* ---------- watch ---------- */
+const audio = $('#audio');
+let W = null;   // current watch session
+
+function leaveWatch(){
+  if(!W) return;
+  W.save(); audio.pause(); W.dispose(); W = null;
+  document.body.classList.remove('watching');
+  $$('link[data-theme-css]').forEach(l => l.remove());
+}
+
+function loadThemeCss(theme){
+  $$('link[data-theme-css]').forEach(l => l.remove());
+  return Promise.all(['themes/base.css', `themes/${theme}/theme.css`].map(href => new Promise(res => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.dataset.themeCss = '1';
+    l.onload = l.onerror = res; document.head.appendChild(l);
+  })));
+}
+
+const SHAPES = '<path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/>';
+function markers(p){ return '<defs>' + [...'mcat'].map(k => `<marker id="${p}-${k}" class="m${k}" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10">${SHAPES}</marker>`).join('') + '</defs>'; }
+function prepScene(html, sid){
+  if(html.includes('url(#')){
+    html = html.replace(/url\(#([mcat])\)/g, `url(#${sid}-$1)`).replace(/(<svg\b[^>]*>)/g, `$1${markers(sid)}`);
+  }
+  return html;
+}
+function renderTex(root){
+  if(!window.katex) return;
+  $$('.tex[data-tex]', root).forEach(e => { try{ katex.render(e.dataset.tex, e, {displayMode: !e.classList.contains('inline'), throwOnError:false, trust:true, strict:false}); }catch(_){} });
+}
+
+async function watchView(lid, qs){
+  if(W && W.id === lid){ return; }
+  leaveWatch();
+  const base = `lessons/${encodeURIComponent(lid)}/`;
+  const [L] = await Promise.all([fetch(`api/lessons/${encodeURIComponent(lid)}`, {cache:'no-store'}).then(r => { if(!r.ok) throw new Error('강의를 찾지 못했습니다: ' + lid); return r.json(); }), library()]);
+  const ser = findSeriesOf(lid);
+  const siblings = ser ? ser.lessons : [];
+  const myIdx = siblings.findIndex(x => x.id === lid);
+  const nextL = myIdx >= 0 ? siblings[myIdx + 1] : null;
+  document.title = L.title + ' · Peripato';
+  document.body.classList.add('watching');
+  const scenes = L.scenes, N = scenes.length, TOTAL = L.duration;
+
+  $('#app').innerHTML = `<div class="watch idle" id="watch">
+    <div class="wv" id="wv">
+      <div class="stagebox" id="stagebox"><div id="stage" class="quick"></div></div>
+      <div class="cc" id="cc"><div class="ln" id="ccln" hidden></div></div>
+      <div class="ripple" id="ripple">${IC.rew}<span>10초 뒤로</span></div>
+      <div class="toast" id="toast"></div>
+      <button class="parrow l" id="pPrev" aria-label="이전 페이지">${IC.prev}</button>
+      <button class="parrow r" id="pNext" aria-label="다음 페이지">${IC.next}</button>
+      <button class="bigplay" id="bigplay" aria-label="재생">${IC.play}</button>
+    </div>
+    <div class="chrome" id="chrome">
+      <div class="topb fade" id="topb">
+        <button class="rb" id="bUp" aria-label="회차 목록으로" title="회차 목록으로 (Esc)">${IC.up}</button>
+        <div class="ttl"><b>${esc(L.title)}</b><span id="where"></span></div>
+        <button class="rb" id="bOv" title="페이지 목록 (G)">${IC.grid}</button>
+        <button class="rb" id="bCC" title="자막 (C)">${IC.cc}</button>
+        <button class="rb" id="bSpeed" title="재생 속도"><span class="lab" id="speedLab">1×</span></button>
+        <button class="rb" id="bWake" title="재생 중 화면 켜 두기">${IC.wake}</button>
+        <button class="rb" id="bFull" title="전체 화면 (F)">${IC.full}</button>
+      </div>
+      <div class="botb fade" id="botb">
+        <div class="prog" id="prog"><div class="segs" id="segs">${scenes.map(s => `<div class="seg" style="flex:${(s.t1 - s.t0).toFixed(2)}"><i></i></div>`).join('')}</div><div class="knob" id="knob"></div><div class="tip" id="tip"></div></div>
+        <div class="crow">
+          <button class="rb" id="bPlay" aria-label="재생">${IC.play}</button>
+          <button class="rb" id="bRew" title="10초 뒤로 (J)">${IC.rew}</button>
+          <button class="rb" id="bFwd" title="10초 앞으로 (L)">${IC.fwd}</button>
+          <span class="time" id="time"></span>
+          <span class="chap" id="chap"></span><span class="sp"></span>
+        </div>
+      </div>
+      <div class="ccbox"><div class="cc" id="cc2"><div class="ln" id="ccln2" hidden></div></div></div>
+      <div class="below">
+        <div class="lt">${esc(L.title)}</div>
+        <div class="lm">${ser ? `<a href="#/s/${encodeURIComponent(ser.id)}">${esc(ser.title)}</a> · ` : ''}${KIND[L.kind]||''} · ${fmt(TOTAL)}</div>
+        <div class="plist" id="plist">${scenes.map((s, i) => `<button class="pli" data-i="${i}"><div class="thumb" style="background-image:url('${base}${s.thumb}')"></div><div><b>${i+1}. ${esc(s.title)}</b><span>${fmt(s.t0)}</span></div></button>`).join('')}</div>
+      </div>
+    </div>
+  </div>`;
+  await loadThemeCss(L.theme);
+
+  // scenes: fetch every fragment once, keep them all in the stage, show one
+  const stage = $('#stage');
+  const frags = await Promise.all(scenes.map(s => fetch(base + s.file, {cache:'no-store'}).then(r => r.ok ? r.text() : `<section class="slide"><h2>${esc(s.title)}</h2></section>`)));
+  stage.innerHTML = frags.map((h, i) => prepScene(h.trim(), scenes[i].id)).join('');
+  const slides = $$(':scope>.slide', stage);
+  slides.forEach(sl => { renderTex(sl); $$('[data-hl]', sl).forEach(e => e._hl0 = e.classList.contains('hl')); });
+
+  audio.src = base + L.audio;
+  audio.playbackRate = store.get('speed', 1);
+  audio.preservesPitch = true;
+
+  const state = {si:-1, step:-1, li:-1};
+  let pendingT = null;            // wanted position before the audio's metadata has loaded
+  const now = () => pendingT ?? (audio.currentTime || 0);
+  const ccOn = () => store.get('cc', true);
+  const ccSize = () => store.get('ccSize', 'm');
+  let scale = 1, raf = 0;
+
+  /* layout: fit the 1280x720 stage, capped at --stage-max (PC), subtitles in the reserved bottom band */
+  const wv = $('#wv'), cc = $('#cc'), watch = $('#watch');
+  const maxScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-max')) || 1;
+  function fit(){
+    const r = wv.getBoundingClientRect();
+    scale = Math.min(r.width/1280, r.height/720, maxScale);
+    const x = (r.width - 1280*scale)/2, y = (r.height - 720*scale)/2;
+    stage.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    const px = Math.max(14, CC_SIZES[ccSize()][1] * scale);
+    cc.style.fontSize = px + 'px';
+    cc.style.bottom = (y + Math.max(4, (80*scale - px*1.5)/2)) + 'px';
+    $('#cc2').style.fontSize = Math.max(15, Math.min(19, CC_SIZES[ccSize()][1]*0.6)) + 'px';
+  }
+  const ro = new ResizeObserver(fit); ro.observe(wv); fit();
+
+  /* time -> scene, step, line */
+  const sceneAt = t => { let i = 0; for(let k = 0; k < N; k++){ if(scenes[k].t0 <= t + 1e-3) i = k; else break; } return i; };
+  function stepAt(sc, t){ let s = 0; for(const c of sc.cues){ if(c.t <= t + 1e-3) s = c.step; else break; } return s; }
+  function lineAt(sc, t){ let li = -1; sc.lines.forEach((l, i) => { if(l.t0 <= t + 1e-3) li = i; }); return li; }
+  function applyStep(sl, step, quick){
+    if(quick) stage.classList.add('quick');
+    $$('[data-in]', sl).forEach(e => e.classList.toggle('on', step >= +e.dataset.in));
+    $$('[data-out]', sl).forEach(e => e.classList.toggle('off', step >= +e.dataset.out));
+    $$('[data-dim]', sl).forEach(e => e.classList.toggle('dim', step >= +e.dataset.dim));
+    $$('[data-hl]', sl).forEach(e => e.classList.toggle('hl', e._hl0 || e.dataset.hl.split(',').map(Number).includes(step)));
+    if(quick){ void stage.offsetWidth; requestAnimationFrame(() => stage.classList.remove('quick')); }
+  }
+  function chunks(text){             // subtitles show ~2 lines at a time; long lines are split at clause ends
+    const max = 46; if(text.length <= max) return [text];
+    const parts = text.match(/[^.?!,]+[.?!,]?\s*/g) || [text], out = []; let cur = '';
+    parts.forEach(p => { if((cur + p).length > max && cur){ out.push(cur.trim()); cur = p; } else cur += p; });
+    if(cur.trim()) out.push(cur.trim()); return out;
+  }
+  function setCC(html){
+    for(const id of ['ccln', 'ccln2']){ const e = $('#' + id); e.hidden = !html || !ccOn(); if(html) e.innerHTML = html; }
+  }
+  function render(jump){
+    const t = now();
+    const si = sceneAt(t), sc = scenes[si];
+    if(si !== state.si){
+      slides.forEach((s, i) => s.classList.toggle('cur', i === si));
+      state.si = si; state.step = -1; state.li = -1; jump = true;
+      $('#where').textContent = `${si+1} / ${N} · ${sc.title}`;
+      $('#chap').textContent = sc.title;
+      $('#pPrev').disabled = si === 0; $('#pNext').disabled = si === N - 1;
+      $$('.seg', $('#segs')).forEach((e, i) => e.classList.toggle('cur', i === si));
+      $$('.pli').forEach((e, i) => e.classList.toggle('cur', i === si));
+      if(navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: `${si+1}. ${sc.title}`, artist: L.title, album: ser ? ser.title : 'Peripato'});
+    }
+    const step = stepAt(sc, t);
+    if(step !== state.step){ applyStep(slides[si], step, jump || state.step === -1); state.step = step; }
+    const li = lineAt(sc, t);
+    if(li < 0 || t > sc.lines[li].t1 + 0.6){ if(state.li !== -2){ setCC(''); state.li = -2; } }
+    else {
+      const ln = sc.lines[li], ch = ln._c || (ln._c = chunks(ln.text));
+      const ci = Math.min(ch.length - 1, Math.floor((t - ln.t0) / Math.max(0.01, ln.t1 - ln.t0) * ch.length));
+      const key = li * 100 + ci;
+      if(key !== state.li){
+        state.li = key;
+        const who = ln.who === 'pause' ? '생각해 보기' : (L.speakers[ln.who]?.name || ln.who);
+        setCC(`<span class="who ${ln.who}">${esc(who)}</span>${esc(ch[Math.max(0, ci)])}`);
+      }
+    }
+    $$('.seg i', $('#segs')).forEach((e, i) => { const s = scenes[i]; e.style.width = (Math.min(1, Math.max(0, (t - s.t0)/(s.t1 - s.t0)))*100) + '%'; });
+    $('#knob').style.left = (t/TOTAL*100) + '%';
+    $('#time').textContent = `${fmt(t)} / ${fmt(TOTAL)}`;
+  }
+  function loop(){ render(false); raf = requestAnimationFrame(loop); }
+
+  /* controls */
+  const setPlayIcon = () => { const p = !audio.paused; watch.classList.toggle('playing', p); for(const id of ['bPlay', 'bigplay']){ $('#' + id).innerHTML = p ? IC.pause : IC.play; $('#' + id).setAttribute('aria-label', p ? '일시정지' : '재생'); } wake(); };
+  async function play(){ $('#endcard')?.remove(); try{ await audio.play(); }catch(e){ toast('재생하려면 ▶를 누르세요'); } }
+  const toggle = () => audio.paused ? play() : audio.pause();
+  function seek(t){ t = Math.max(0, Math.min(TOTAL - 0.05, t)); if(audio.readyState >= 1){ audio.currentTime = t; pendingT = null; } else pendingT = t; render(true); }
+  const page = i => { i = Math.max(0, Math.min(N - 1, i)); seek(scenes[i].t0 + 0.01); poke(); };
+  function rewindInPage(){                       // double tap: back 10 s, but never past the start of this page
+    const sc = scenes[sceneAt(now())];
+    seek(Math.max(sc.t0 + 0.01, now() - REWIND));
+    const r = $('#ripple'); r.classList.add('on'); clearTimeout(r._h); r._h = setTimeout(() => r.classList.remove('on'), 650);
+  }
+  function toast(msg){ const e = $('#toast'); e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 1600); }
+  let idleH;
+  function poke(){ watch.classList.remove('idle'); clearTimeout(idleH); idleH = setTimeout(() => { if(!audio.paused && !$('.menu') && !$('.ov')) watch.classList.add('idle'); }, 2800); }
+  function hideChrome(){ clearTimeout(idleH); if(!audio.paused) watch.classList.add('idle'); }
+
+  audio.onplay = audio.onpause = () => { setPlayIcon(); poke(); W && W.save(); };
+  audio.onended = () => { setPlayIcon(); W.save(true); endCard(); };
+  audio.onseeked = () => render(true);
+  audio.onloadedmetadata = () => render(true);
+
+  // tap: single = show/hide controls, double = 10 s back within the page
+  let lastTap = 0, tapH;
+  $('#stagebox').addEventListener('click', e => {
+    const now = performance.now();
+    if(now - lastTap < DOUBLE_MS){ clearTimeout(tapH); lastTap = 0; rewindInPage(); poke(); return; }
+    lastTap = now;
+    tapH = setTimeout(() => { if(watch.classList.contains('idle') || audio.paused) poke(); else hideChrome(); }, DOUBLE_MS);
+  });
+  // horizontal swipe on the slide = page
+  let sx = null, sy = null;
+  $('#stagebox').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  $('#stagebox').addEventListener('touchend', e => { if(sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5){ clearTimeout(tapH); lastTap = 0; page(state.si + (dx < 0 ? 1 : -1)); } sx = null; }, {passive:true});
+  watch.addEventListener('mousemove', poke);
+
+  $('#bigplay').onclick = e => { e.stopPropagation(); toggle(); };
+
+  // keep the screen on while playing (Screen Wake Lock API, needs HTTPS). Toggle in the top bar, default on.
+  let lock = null;
+  const wakeOn = () => store.get('wake', true);
+  async function wake(){
+    const want = wakeOn() && !audio.paused && !document.hidden && W;
+    try{
+      if(want && !lock && navigator.wakeLock){ lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+      else if(!want && lock){ const l = lock; lock = null; await l.release(); }
+    }catch(e){ lock = null; }
+  }
+  const wakeBtn = () => $('#bWake').classList.toggle('on', wakeOn());
+  wakeBtn();
+  $('#bWake').onclick = () => {
+    if(!navigator.wakeLock){ toast('이 브라우저는 화면 켜 두기를 지원하지 않습니다'); return; }
+    store.set('wake', !wakeOn()); wakeBtn(); wake(); toast(wakeOn() ? '재생 중 화면을 켜 둡니다' : '화면 켜 두기 끔');
+  };
+  $('#bPlay').onclick = toggle;
+  $('#bRew').onclick = () => seek(now() - REWIND);
+  $('#bFwd').onclick = () => seek(now() + REWIND);
+  $('#pPrev').onclick = e => { e.stopPropagation(); page(state.si - 1); };
+  $('#pNext').onclick = e => { e.stopPropagation(); page(state.si + 1); };
+  const upHash = ser ? '#/s/' + encodeURIComponent(ser.id) : '#/';
+  $('#bUp').onclick = () => up(upHash);
+  $('#bFull').onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); else { watch.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } };
+  $$('.pli').forEach(b => b.onclick = () => { page(+b.dataset.i); play(); });
+
+  // progress bar: tap/drag to seek, tip shows page title
+  const pr = $('#prog');
+  const posT = x => { const r = pr.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left)/r.width)) * TOTAL; };
+  const tipAt = x => { const t = posT(x), tip = $('#tip'); tip.textContent = `${fmt(t)} · ${sceneAt(t)+1}. ${scenes[sceneAt(t)].title}`; tip.style.left = Math.max(60, Math.min(pr.clientWidth - 60, x - pr.getBoundingClientRect().left)) + 'px'; };
+  pr.addEventListener('pointerdown', e => { pr.setPointerCapture(e.pointerId); pr.classList.add('drag'); tipAt(e.clientX); seek(posT(e.clientX)); poke(); });
+  pr.addEventListener('pointermove', e => { tipAt(e.clientX); if(pr.classList.contains('drag')) seek(posT(e.clientX)); });
+  pr.addEventListener('pointerup', () => pr.classList.remove('drag'));
+  pr.addEventListener('pointercancel', () => pr.classList.remove('drag'));
+
+  // menus
+  function closeMenu(){ $('.menu')?.remove(); }
+  function openMenu(btn, html, bind){
+    const had = $('.menu')?.dataset.for === btn.id; closeMenu(); if(had) return;
+    const m = document.createElement('div'); m.className = 'menu'; m.dataset.for = btn.id; m.innerHTML = html;
+    watch.appendChild(m);
+    const b = btn.getBoundingClientRect(), wr = watch.getBoundingClientRect();
+    m.style.right = Math.max(8, wr.right - b.right) + 'px';
+    m.style.top = Math.min(b.bottom + 6, wr.bottom - m.offsetHeight - 8) + 'px';
+    bind(m); poke();
+  }
+  document.addEventListener('pointerdown', W_outside, true);
+  function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bSpeed,#bCC')) closeMenu(); }
+  const speedLab = () => { const v = audio.playbackRate; $('#speedLab').textContent = (v === 1 ? '1' : v) + '×'; };
+  speedLab();
+  $('#bSpeed').onclick = e => openMenu(e.currentTarget, `<h4>재생 속도</h4>${SPEEDS.map(v => `<button data-v="${v}" class="${v===audio.playbackRate?'on':''}">${v===1?'보통':v+'×'}</button>`).join('')}`,
+    m => $$('button', m).forEach(b => b.onclick = () => { audio.playbackRate = +b.dataset.v; store.set('speed', +b.dataset.v); speedLab(); closeMenu(); toast('재생 속도 ' + b.textContent); }));
+  const ccBtn = () => $('#bCC').classList.toggle('on', ccOn());
+  ccBtn();
+  $('#bCC').onclick = e => openMenu(e.currentTarget, `<h4>자막</h4><button data-on="1" class="${ccOn()?'on':''}">켜기</button><button data-on="0" class="${ccOn()?'':'on'}">끄기</button>
+      <h4>글자 크기</h4><div class="row">${Object.entries(CC_SIZES).map(([k, v]) => `<button data-sz="${k}" class="${k===ccSize()?'on':''}">${v[0]}</button>`).join('')}</div>`,
+    m => {
+      $$('[data-on]', m).forEach(b => b.onclick = () => { store.set('cc', b.dataset.on === '1'); ccBtn(); state.li = -1; render(true); closeMenu(); });
+      $$('[data-sz]', m).forEach(b => b.onclick = () => { store.set('ccSize', b.dataset.sz); $$('[data-sz]', m).forEach(x => x.classList.toggle('on', x === b)); fit(); });
+    });
+
+  // page overview (slide sorter)
+  function overview(){
+    if($('.ov')){ $('.ov').remove(); return; }
+    closeMenu();
+    const t = now(), cur = sceneAt(t);
+    const ov = document.createElement('div'); ov.className = 'ov';
+    ov.innerHTML = `<div class="ovh"><b>페이지 목록</b><span>${N}장 · ${fmt(TOTAL)}</span><button class="rb" aria-label="닫기">${IC.close}</button></div>
+      <div class="grid">${scenes.map((s, i) => `<button class="pgc ${i===cur?'cur':''} ${s.t1 <= t ? 'done' : ''}" data-i="${i}"><div class="thumb" style="background-image:url('${base}${s.thumb}')"><span class="n">${i+1}</span></div><div class="cap"><b>${esc(s.title)}</b><span>${fmt(s.t0)}</span></div></button>`).join('')}</div>`;
+    watch.appendChild(ov);
+    $('.ovh .rb', ov).onclick = () => ov.remove();
+    $$('.pgc', ov).forEach(b => b.onclick = () => { ov.remove(); page(+b.dataset.i); play(); });
+    $('.pgc.cur', ov)?.scrollIntoView({block:'center'});
+  }
+  $('#bOv').onclick = overview;
+
+  function endCard(){
+    const e = document.createElement('div'); e.className = 'endcard'; e.id = 'endcard';
+    e.innerHTML = `<div class="in"><b>${nextL ? '다음 회차' : '강의를 다 들었습니다'}</b>${nextL ? `<span>${nextL.index}편 · ${esc(nextL.title)}</span>` : ''}
+      <div class="btns"><button class="pill" id="eAgain">처음부터</button><button class="pill" id="eOv">페이지 목록</button>${nextL ? `<button class="pill pri" id="eNext">다음 회차 ▶</button>` : `<button class="pill pri" id="eUp">목록으로</button>`}</div></div>`;
+    watch.appendChild(e);
+    $('#eAgain').onclick = () => { e.remove(); seek(0); play(); };
+    $('#eOv').onclick = () => { e.remove(); overview(); };
+    if(nextL) $('#eNext').onclick = () => { inAppNav = Math.max(0, inAppNav); location.replace('#/w/' + encodeURIComponent(nextL.id)); };
+    else $('#eUp').onclick = () => up(upHash);
+  }
+
+  // keys
+  function onKey(e){
+    if(e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if(k === ' ' || k === 'k'){ toggle(); }
+    else if(k === 'ArrowRight' || k === 'PageDown') page(state.si + 1);
+    else if(k === 'ArrowLeft' || k === 'PageUp') page(state.si - 1);
+    else if(k === 'j') rewindInPage();
+    else if(k === 'l') seek(now() + REWIND);
+    else if(k === 'c'){ store.set('cc', !ccOn()); ccBtn(); state.li = -1; render(true); toast(ccOn() ? '자막 켬' : '자막 끔'); }
+    else if(k === 'g' || k === 'o') overview();
+    else if(k === 'f') $('#bFull').click();
+    else if(k === '>' || k === '<'){ const i = Math.max(0, Math.min(SPEEDS.length-1, SPEEDS.indexOf(audio.playbackRate) + (k === '>' ? 1 : -1))); audio.playbackRate = SPEEDS[i]; store.set('speed', SPEEDS[i]); speedLab(); toast('재생 속도 ' + SPEEDS[i] + '×'); }
+    else if(k === 'Escape'){ if($('.menu')) closeMenu(); else if($('.ov')) $('.ov').remove(); else if(!document.fullscreenElement) up(upHash); }
+    else return;
+    e.preventDefault(); poke();
+  }
+  document.addEventListener('keydown', onKey);
+
+  // lock screen / car buttons (Media Session) and screen-off resync
+  if(navigator.mediaSession){
+    const ms = navigator.mediaSession, h = (a, f) => { try{ ms.setActionHandler(a, f); }catch(_){} };
+    h('play', play); h('pause', () => audio.pause());
+    h('previoustrack', () => page(state.si - 1)); h('nexttrack', () => page(state.si + 1));
+    h('seekbackward', () => rewindInPage()); h('seekforward', () => seek(now() + REWIND));
+  }
+  const onVis = () => { if(!document.hidden){ render(true); wake(); } else W && W.save(); };
+  document.addEventListener('visibilitychange', onVis);
+  const saveTimer = setInterval(() => !audio.paused && W && W.save(), 5000);
+
+  W = {
+    id: lid,
+    save(done){ const t = done ? TOTAL : now(); if(t > 1) prog.set(lid, t, TOTAL); },
+    dispose(){ if(lock){ lock.release().catch(() => {}); lock = null; } cancelAnimationFrame(raf); ro.disconnect(); clearInterval(saveTimer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); document.removeEventListener('pointerdown', W_outside, true); audio.onplay = audio.onpause = audio.onended = audio.onseeked = audio.onloadedmetadata = null; audio.removeAttribute('src'); audio.load(); },
+  };
+
+  // start: ?t= / ?s=&step= (review screenshots) / saved progress
+  let t0 = 0;
+  const p = prog.get(lid);
+  if(qs.has('t')) t0 = +qs.get('t');
+  else if(qs.has('s')){ const sc = scenes[+qs.get('s')] || scenes[0]; t0 = sc.t0 + 0.01; if(qs.has('step')){ const c = sc.cues.find(c => c.step >= +qs.get('step')); if(c) t0 = c.t + 0.01; } }
+  else if(p && !p.done && p.t > 3) { t0 = p.t - 2; }
+  pendingT = t0;
+  const startAt = () => { audio.currentTime = t0; pendingT = null; render(true); };
+  if(audio.readyState >= 1) startAt(); else audio.addEventListener('loadedmetadata', startAt, {once:true});
+  render(true); setPlayIcon(); poke(); loop();
+  if(qs.has('shot')){ watch.classList.add('idle','shot'); $('#bigplay').hidden = true; }
+  else if(qs.get('autoplay') !== '0') play();
+  if(p && !p.done && p.t > 3 && !qs.has('t') && !qs.has('s')) toast('이어서 재생 · ' + fmt(t0));
+}
+
+route();
+})();

@@ -5,6 +5,16 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 
 # 장면 HTML
 
+## 0. 파일 형식 (웹 플레이어 `player/`가 읽는 형식)
+
+- `scenes/sNN/scene.html`은 **`<section class="slide">` 조각 하나**다. `<html>`·`<head>`·`<script>`를 넣지 않는다. 테마 CSS(`design/themes/base.css` + `<테마>/theme.css`)와 KaTeX는 플레이어가 붙인다.
+- 안의 구조는 템플릿 그대로: `<div class="top"><span class="kick"><i class="kn">03</i><b class="kt">논문 리뷰</b><em class="kp">템플릿 이름</em></span><span class="srcnote">출처</span></div>` + `<h2>` + `<div class="body …">`.
+- 템플릿의 `.a1`–`.a5`·`.f1`–`.f5`는 지우고 `data-in="k"`로 바꾼다 (대본의 `cue`와 같은 숫자). `.dr` 선은 `class="fl dr" pathLength="1" data-in="k"`로 두면 그려지며 나타난다. 단계 0에 보일 것은 `data-in`을 달지 않는다.
+- 화살표 표식은 템플릿처럼 `url(#m)` `url(#c)` `url(#a)` `url(#t)`로 쓴다. `<defs>`는 도구·플레이어가 장면마다 넣는다.
+- 수식은 `<div class="tex" data-tex="…">` (줄 안 수식은 `class="tex inline"`).
+- 도구 (`studio/tools/lesson.py`): `deck <폴더>` → `build/deck.html` 미리보기(`?step=k`로 그 단계 모습), `check <폴더>` → 레이아웃 검사 **CLEAN**이어야 한다, `shots <폴더> [sNN]` → 단계마다 스크린샷 `build/shots/sNN_k.png`, `lint <폴더>` → 큐·발음 사전·파토 비율·화면 의존 표현 검사.
+- 아래 1절의 `design/assets` 수치는 옛 시안 엔진 기준이다. 실제 강의는 1.5절(테마 규칙)과 이 0절을 따른다.
+
 시안과 동작하는 엔진: `/home/ian/work/Peripato/design/` (`assets/player.js`, `assets/peripato.css`, 유형별 예시 4종). 새 장면은 이 예시들과 같은 문법으로 쓴다.
 
 ## 1. 무대

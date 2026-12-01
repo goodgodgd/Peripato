@@ -1,0 +1,116 @@
+"""Peripato web server (Phase 1 start, SPEC 5.6-5.8): serves the web player and packaged lessons.
+
+  /                      player/index.html (single-page app: library -> series -> watch)
+  /api/library           every packaged lesson grouped by series
+  /api/lessons/{id}      build/lesson.json of one lesson
+  /lessons/{id}/...      scenes/ and build/ of one lesson folder (nothing else: sources stay private)
+  /themes/...            design/themes (theme CSS used by scenes)
+
+Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1 --port 8790
+Reach it over the tailnet with Tailscale Serve (SPEC 5.7); never bind a public interface.
+"""
+import json, os, pathlib, urllib.request
+
+from fastapi import FastAPI, HTTPException, Body
+from fastapi.responses import FileResponse, JSONResponse, Response
+
+from . import voices as V
+from fastapi.staticfiles import StaticFiles
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DATA = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))
+PLAYER = ROOT / 'player'
+KIND_ORDER = ['paper-review', 'lineage', 'theory', 'stack']
+
+app = FastAPI(title='Peripato', docs_url=None, redoc_url=None)
+
+
+def lessons():
+    out = []
+    for f in sorted(DATA.glob('*/build/lesson.json')):
+        try:
+            out.append(json.loads(f.read_text(encoding='utf-8')))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def summary(L):
+    return {k: L.get(k) for k in ('id', 'kind', 'theme', 'title', 'short', 'desc', 'duration', 'created', 'tags')} | {
+        'index': L['series'].get('index', 1), 'scenes': len(L['scenes']),
+        'thumb': 'lessons/%s/%s' % (L['id'], L['scenes'][0]['thumb']) if L['scenes'] else None,
+        'chapters': [{'title': s['title'], 't0': s['t0']} for s in L['scenes']]}
+
+
+@app.get('/api/library')
+def library():
+    groups = {}
+    for L in lessons():
+        s = L['series']
+        g = groups.setdefault(s['id'], {'id': s['id'], 'title': s['title'], 'desc': s.get('desc', ''),
+                                        'kind': L['kind'], 'lessons': []})
+        g['lessons'].append(summary(L))
+    for g in groups.values():
+        g['lessons'].sort(key=lambda x: x['index'])
+        g['count'] = len(g['lessons'])
+        g['duration'] = sum(x['duration'] for x in g['lessons'])
+        g['thumb'] = g['lessons'][0]['thumb']
+        g['updated'] = max(x['created'] or '' for x in g['lessons'])
+    ser = sorted(groups.values(), key=lambda g: g['updated'], reverse=True)
+    return {'series': ser}
+
+
+@app.get('/api/lessons/{lid}')
+def lesson(lid: str):
+    f = DATA / lid / 'build' / 'lesson.json'
+    if '/' in lid or not f.exists():
+        raise HTTPException(404)
+    return JSONResponse(json.loads(f.read_text(encoding='utf-8')))
+
+
+@app.get('/lessons/{lid}/{path:path}')
+def lesson_file(lid: str, path: str):
+    base = (DATA / lid).resolve()
+    f = (base / path).resolve()
+    if not (f.is_relative_to(base / 'scenes') or f.is_relative_to(base / 'build')) or not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, headers={'Cache-Control': 'no-cache'})
+
+
+@app.get('/api/voices')
+def voices():
+    """Engines (server/tts/engines.json + Murmur defaults), audition samples, current choice."""
+    return {'engines': V.engines(), 'catalog': V.catalog(), 'settings': V.settings()}
+
+
+@app.put('/api/settings')
+def put_settings(body: dict = Body(...)):
+    return V.save_settings(body)
+
+
+@app.post('/api/tts/try')
+def tts_try(body: dict = Body(...)):
+    """Synthesise a short custom line with one engine voice (settings page 'try it')."""
+    text = str(body.get('text', ''))[:300].strip()
+    if not text:
+        raise HTTPException(400, 'empty text')
+    try:
+        wav = V.synth_raw(body.get('engine'), body.get('voice'), text, body.get('instructions'))
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    except OSError as e:
+        raise HTTPException(502, 'engine not reachable: %s' % e)
+    return Response(wav, media_type='audio/wav')
+
+
+@app.get('/voices/{path:path}')
+def voice_file(path: str):
+    base = V.SAMPLES.resolve()
+    f = (base / path).resolve()
+    if not f.is_relative_to(base) or not f.is_file() or f.suffix not in ('.wav', '.mp3', '.m4a', '.ogg'):
+        raise HTTPException(404)
+    return FileResponse(f)
+
+
+app.mount('/themes', StaticFiles(directory=ROOT / 'design' / 'themes'), name='themes')
+app.mount('/', StaticFiles(directory=PLAYER, html=True), name='player')
