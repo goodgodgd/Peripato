@@ -36,10 +36,12 @@ def ffmpeg():
 speakable = V.speakable
 
 
-def synth(text, v, cache):
+def synth(text, v, cache, used=None):
     """One line with voice v = {engine, voice, instructions?}; cached; always returned as 44.1 kHz mono s16."""
     key = hashlib.sha1(json.dumps([v.get('engine'), v.get('voice'), v.get('instructions'), text]).encode()).hexdigest()[:16]
     f = cache / (key + '.wav')
+    if used is not None:
+        used.add(f.name)
     if not f.exists():
         raw = cache / (key + '.raw.wav')
         raw.write_bytes(V.synth_raw(v['engine'], v['voice'], text, v.get('instructions')))
@@ -73,7 +75,7 @@ def thumbs(d, ids):
             png.unlink()
 
 
-def package(d, do_thumbs=True, workers=2):
+def package(d, do_thumbs=True, workers=2, prune=True):
     d = pathlib.Path(d).resolve()
     outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
     gl = json.loads((d / 'glossary.json').read_text(encoding='utf-8')) if (d / 'glossary.json').exists() else {}
@@ -96,8 +98,9 @@ def package(d, do_thumbs=True, workers=2):
                 ln['_say'] = speakable(ln['text'], gl)
                 jobs[(ln['who'], ln['_say'])] = None
     print('lines to synthesise: %d (cached: %d)' % (len(jobs), len(list(cache.glob('*.wav')))), flush=True)
+    used = set()
     with cf.ThreadPoolExecutor(workers) as ex:
-        futs = {ex.submit(synth, say, voices[who], cache): (who, say) for who, say in jobs}
+        futs = {ex.submit(synth, say, voices[who], cache, used): (who, say) for who, say in jobs}
         for i, fu in enumerate(cf.as_completed(futs), 1):
             jobs[futs[fu]] = fu.result()
             if i % 20 == 0:
@@ -143,8 +146,11 @@ def package(d, do_thumbs=True, workers=2):
     wav = build / 'audio.wav'
     with wave.open(str(wav), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+    # new track beside the old one; swapped in together with lesson.json at the end, so a lesson that is
+    # being re-made (voice change) keeps playing from the old files until the new ones are complete
+    new_audio = build / 'audio.new.m4a'
     subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(wav), '-c:a', 'aac', '-b:a', '80k',
-                    '-movflags', '+faststart', str(build / 'audio.m4a')], check=True)
+                    '-movflags', '+faststart', str(new_audio)], check=True)
     wav.unlink()
 
     if do_thumbs:
@@ -160,7 +166,14 @@ def package(d, do_thumbs=True, workers=2):
         'audio': 'build/audio.m4a', 'duration': round(t, 3),
         'scenes': out_scenes,
     }
-    (build / 'lesson.json').write_text(json.dumps(lesson, ensure_ascii=False, indent=1), encoding='utf-8')
+    new_json = build / 'lesson.new.json'
+    new_json.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), encoding='utf-8')
+    new_audio.replace(build / 'audio.m4a')
+    new_json.replace(build / 'lesson.json')
+    if prune:   # lines of an earlier voice or an edited script are no longer needed
+        for f in cache.glob('*.wav'):
+            if f.name not in used:
+                f.unlink()
     print('packaged %s: %d scenes, %.1f min' % (d.name, len(out_scenes), t / 60))
     return lesson
 

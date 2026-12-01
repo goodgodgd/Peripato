@@ -254,3 +254,13 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .instr label span{font-weight:500;color:var(--ui-tx3)}
 .toastp{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 16px;border-radius:20px;background:var(--ui-tx);color:var(--ui-bg);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
 .toastp.on{opacity:1}
+
+/* settings: re-make lessons made with earlier voices */
+.resynth{display:none;margin:14px 0;padding:14px 16px;border-radius:var(--ui-r);background:var(--ui-bg2);border:1.5px solid var(--ui-line)}
+.resynth.on{display:block}
+.rs-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.rs-h span{color:var(--ui-tx2,var(--ui-tx));opacity:.75;font-size:14px}
+.resynth p{margin:6px 0 10px;font-size:14px;opacity:.8}
+.rs-bar{height:6px;border-radius:3px;background:var(--ui-bg3);margin:10px 0 4px;overflow:hidden}
+.rs-bar i{display:block;height:100%;background:var(--ui-ac);transition:width .4s}
+.rs-err{margin:8px 0 0;padding-left:18px;font-size:13px;color:#e5736b}
