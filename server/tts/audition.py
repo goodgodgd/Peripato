@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make audition samples for every voice in server/tts/engines.json and score them with the STT.
 
-  python3 server/tts/audition.py [--engines qwen3,ming] [--voices id1,id2] [--force]
+  python3 server/tts/audition.py [--engines voxcpm2,ming] [--voices id1,id2] [--force]
 
 Female voices read line A (페리), male voices line B (파토); voices listed in CROSS also read the other line.
 Each engine's "readings" (engines.json) are applied to the text before it is sent: English terms the
@@ -34,7 +34,7 @@ LINES = {
          "걱정되는데요.",
 }
 # (engine, voice) pairs that read both lines, at most 2 per gender, for comparison.
-CROSS = {("qwen3", "vd-peri-calm"), ("cosyvoice3", "st-f3"), ("qwen3", "vd-pato-playful"), ("cosyvoice3", "st-m1")}
+CROSS = {("voxcpm2", "peri-calm"), ("voxcpm2", "pato-playful")}
 CER_FLAG = 0.15
 
 # Normalisation used only for scoring: both the sent text and the transcript are mapped to Hangul,

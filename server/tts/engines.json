@@ -34,111 +34,26 @@
     "style": "아나운서"
    },
    {
-    "id": "F4",
-    "label": "Supertonic 여성 4 (또렷하고 자신감)",
-    "gender": "female",
-    "style": "또렷하고 자신감"
-   },
-   {
-    "id": "F5",
-    "label": "Supertonic 여성 5 (부드럽고 다정)",
-    "gender": "female",
-    "style": "부드럽고 다정"
-   },
-   {
     "id": "M1",
     "label": "Supertonic 남성 1 (활기찬)",
     "gender": "male",
     "style": "활기찬"
-   },
-   {
-    "id": "M2",
-    "label": "Supertonic 남성 2 (낮고 묵직)",
-    "gender": "male",
-    "style": "낮고 묵직"
-   },
-   {
-    "id": "M3",
-    "label": "Supertonic 남성 3 (신뢰감 있는 발표 톤)",
-    "gender": "male",
-    "style": "신뢰감 있는 발표 톤"
-   },
-   {
-    "id": "M4",
-    "label": "Supertonic 남성 4 (부드럽고 친근)",
-    "gender": "male",
-    "style": "부드럽고 친근"
-   },
-   {
-    "id": "M5",
-    "label": "Supertonic 남성 5 (따뜻하고 잔잔)",
-    "gender": "male",
-    "style": "따뜻하고 잔잔"
    }
   ]
  },
  {
-  "id": "fish",
-  "name": "Fish Audio S2 Pro (Murmur)",
-  "model": "fishaudio/s2-pro Q8_0 GGUF via llama.cpp",
-  "license": "Fish Audio Research License (non-commercial); reference voice KSS CC BY-NC-SA 4.0",
-  "url": "http://127.0.0.1:8716/v1/audio/speech",
-  "device": "cuda:1",
-  "managed_by": "murmur",
-  "speed_note": "GPU 1, VRAM 7.6 GB while loaded, about 0.72 RTF; unloads after 10 min idle",
-  "supports_instructions": false,
-  "readings": {},
-  "readings_note": "reads the test terms correctly as written",
-  "voices": [
-   {
-    "id": "kss-f1",
-    "label": "여성 1 (KSS)",
-    "gender": "female",
-    "style": "참조 음성 KSS, 낭독 톤"
-   },
-   {
-    "id": "kss-f2",
-    "label": "여성 2 (KSS, 같은 화자)",
-    "gender": "female",
-    "style": "참조 음성 KSS, 다른 클립"
-   }
-  ],
-  "note": "female reference voices only; no male voice"
- },
- {
   "id": "qwen3",
   "name": "Qwen3-TTS 1.7B",
-  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign@5ecdb67327fd + 1.7B-CustomVoice@0c0e3051f131 (faster-qwen3-tts 0.5.4, fp16)",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (faster-qwen3-tts 0.5.4, fp16)",
   "license": "Apache-2.0",
   "url": "http://127.0.0.1:8721/v1/audio/speech",
-  "device": "cuda:0",
+  "device": "cuda:1",
   "managed_by": "peripato",
-  "speed_note": "GPU 0, ~5.3 GB, about 0.5 RTF; vd-* and cv-* voices use different checkpoints, switching reloads (~10 s)",
+  "speed_note": "GPU 1, ~5.3 GB, about 0.5 RTF; only the VoiceDesign checkpoint is installed (cv-* preset voices removed)",
   "supports_instructions": true,
   "readings": {},
   "readings_note": "reads the test terms correctly as written",
   "voices": [
-   {
-    "id": "vd-peri-calm",
-    "label": "디자인 · 차분한 30대 여성 강의자",
-    "gender": "female",
-    "style": "차분하고 또렷한 설명조",
-    "instructions": "A Korean woman in her early thirties, a university lecturer. Calm, clear, mid-low pitch, standard Seoul accent, precise articulation, steady unhurried pace, warm but focused, explaining a concept to students."
-   },
-   {
-    "id": "vd-peri-bright",
-    "label": "디자인 · 밝은 20대 후반 여성 해설자",
-    "gender": "female",
-    "style": "밝고 생기 있는 해설",
-    "instructions": "A Korean woman in her late twenties, a science communicator. Bright, lively mid-high pitch, standard Seoul accent, friendly and curious, stresses key words, moderately brisk pace."
-   },
-   {
-    "id": "vd-peri-anchor",
-    "label": "디자인 · 안정적인 40대 여성 앵커",
-    "gender": "female",
-    "style": "낮고 신뢰감 있는 낭독",
-    "instructions": "A Korean woman in her forties with a news-anchor voice. Low, stable, resonant timbre, very precise pronunciation, trustworthy and composed, even rhythm."
-   },
    {
     "id": "vd-pato-playful",
     "label": "디자인 · 장난기 있는 20대 남성",
@@ -152,55 +67,6 @@
     "gender": "male",
     "style": "엉뚱하게 묻는 학생",
     "instructions": "A Korean male graduate student in his twenties. Curious and a bit goofy, asks questions with surprised intonation, friendly relaxed voice, natural conversational pace."
-   },
-   {
-    "id": "vd-pato-deadpan",
-    "label": "디자인 · 능청스러운 30대 남성",
-    "gender": "male",
-    "style": "낮고 건조한 농담",
-    "instructions": "A Korean man in his thirties. Low, dry, deadpan delivery, tosses jokes casually, relaxed and laid-back pace, slight smile in the voice."
-   },
-   {
-    "id": "cv-sohee",
-    "label": "프리셋 · 소희 (한국어 여성)",
-    "gender": "female",
-    "style": "기본 (따뜻함)",
-    "instructions": ""
-   },
-   {
-    "id": "cv-sohee-lecture",
-    "label": "프리셋 · 소희 강의조",
-    "gender": "female",
-    "style": "차분한 강의조",
-    "instructions": "Speak calmly and clearly, like a lecturer explaining a concept step by step."
-   },
-   {
-    "id": "cv-sohee-bright",
-    "label": "프리셋 · 소희 밝게",
-    "gender": "female",
-    "style": "밝고 경쾌",
-    "instructions": "Speak brightly and cheerfully, with lively energy."
-   },
-   {
-    "id": "cv-aiden-witty",
-    "label": "프리셋 · 에이든 (남성, 영어 화자)",
-    "gender": "male",
-    "style": "밝고 장난스러움",
-    "instructions": "Speak in a playful, witty, lighthearted tone."
-   },
-   {
-    "id": "cv-ryan-witty",
-    "label": "프리셋 · 라이언 (남성, 영어 화자)",
-    "gender": "male",
-    "style": "활기차고 리듬감",
-    "instructions": "Speak in a playful, witty, lighthearted tone."
-   },
-   {
-    "id": "cv-dylan",
-    "label": "프리셋 · 딜런 (남성, 중국어 화자)",
-    "gender": "male",
-    "style": "젊고 맑음",
-    "instructions": "Speak casually and cheerfully, like a friend joking around."
    }
   ]
  },
@@ -254,13 +120,6 @@
     "gender": "male",
     "style": "엉뚱하게 묻는 학생",
     "instructions": "A Korean male graduate student, curious and a bit goofy, surprised questioning tone, friendly relaxed voice"
-   },
-   {
-    "id": "pato-deadpan",
-    "label": "디자인 · 능청스러운 30대 남성",
-    "gender": "male",
-    "style": "낮고 건조한 농담",
-    "instructions": "A Korean man in his thirties, low dry deadpan voice, laid-back, casual humor"
    }
   ]
  },
@@ -301,119 +160,6 @@
     "gender": "female",
     "style": "낮고 신뢰감 있는 낭독",
     "instructions": "四十岁左右的女性新闻主播，用标准韩语播报。声音低沉稳定、有共鸣，吐字非常清晰，语气可信而冷静，节奏均匀。"
-   },
-   {
-    "id": "vd-pato-playful",
-    "label": "디자인 · 장난기 있는 20대 남성",
-    "gender": "male",
-    "style": "가볍고 재치 있는 맞장구",
-    "instructions": "二十五岁左右的年轻男性，用随意的首尔韩语说话。声音明亮轻快，调皮幽默，语速稍快，句尾上扬，像在跟朋友开玩笑。"
-   },
-   {
-    "id": "vd-pato-curious",
-    "label": "디자인 · 호기심 많은 남성 대학원생",
-    "gender": "male",
-    "style": "엉뚱하게 묻는 학생",
-    "instructions": "二十多岁的男性研究生，用韩语提问。好奇心强，有点呆萌，带着惊讶的疑问语气，声音友好放松，语速自然。"
-   },
-   {
-    "id": "vd-pato-deadpan",
-    "label": "디자인 · 능청스러운 30대 남성",
-    "gender": "male",
-    "style": "낮고 건조한 농담",
-    "instructions": "三十多岁的男性，用韩语说话。声音低沉干脆，面无表情地随口开玩笑，语气慵懒从容，带一点笑意。"
-   },
-   {
-    "id": "ip-xurou",
-    "label": "내장 · 灵叙柔 (여성 앵커, 중국어 화자)",
-    "gender": "female",
-    "style": "단정한 앵커·다큐 낭독"
-   },
-   {
-    "id": "ip-caiwei",
-    "label": "내장 · 灵采薇 (여성 과학 해설, 중국어 화자)",
-    "gender": "female",
-    "style": "따뜻하고 차분한 해설"
-   },
-   {
-    "id": "ip-jiayao",
-    "label": "내장 · 灵嘉肴 (남성 과학 블로거, 중국어 화자)",
-    "gender": "male",
-    "style": "밝고 에너지 있는"
-   },
-   {
-    "id": "ip-yifeng",
-    "label": "내장 · 灵逸风 (남성 대학생, 중국어 화자)",
-    "gender": "male",
-    "style": "느긋하고 장난스러운"
-   }
-  ]
- },
- {
-  "id": "cosyvoice3",
-  "name": "Fun-CosyVoice 3 0.5B",
-  "model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512@29e01c4e8d00 (source 074ca6d, fp16)",
-  "license": "Apache-2.0 (reference clips: Supertonic 3 presets, OpenRAIL-M)",
-  "url": "http://127.0.0.1:8724/v1/audio/speech",
-  "device": "cuda:1",
-  "managed_by": "peripato",
-  "speed_note": "GPU 1, ~5.5 GB, about 0.6 RTF; speed supported",
-  "supports_instructions": true,
-  "readings": {
-   "(Loop Closure)": "",
-   "VGGT": "브이지지티"
-  },
-  "readings_note": "reading 'Loop Closure' in English was garbled for most cloned voices (heard as '룹클러즈', '루프 클래슈'); M1 also dropped a letter of VGGT",
-  "voices": [
-   {
-    "id": "st-f3",
-    "label": "클론 · Supertonic 여성 3 (아나운서)",
-    "gender": "female",
-    "style": "또렷한 아나운서 톤"
-   },
-   {
-    "id": "st-f1",
-    "label": "클론 · Supertonic 여성 1 (차분한 낮은 톤)",
-    "gender": "female",
-    "style": "차분한 중저음"
-   },
-   {
-    "id": "st-f4",
-    "label": "클론 · Supertonic 여성 4 (또렷하고 자신감)",
-    "gender": "female",
-    "style": "자신감 있는 설명"
-   },
-   {
-    "id": "st-f3-slow",
-    "label": "클론 · 여성 3 천천히",
-    "gender": "female",
-    "style": "느리고 차분하게 (instruct)",
-    "instructions": "请用尽可能慢地语速说一句话。"
-   },
-   {
-    "id": "st-m1",
-    "label": "클론 · Supertonic 남성 1 (활기찬)",
-    "gender": "male",
-    "style": "활기찬 젊은 톤"
-   },
-   {
-    "id": "st-m4",
-    "label": "클론 · Supertonic 남성 4 (부드럽고 친근)",
-    "gender": "male",
-    "style": "부드럽고 친근"
-   },
-   {
-    "id": "st-m3",
-    "label": "클론 · Supertonic 남성 3 (발표 톤)",
-    "gender": "male",
-    "style": "신뢰감 있는 발표 톤"
-   },
-   {
-    "id": "st-m1-happy",
-    "label": "클론 · 남성 1 신나게",
-    "gender": "male",
-    "style": "아주 즐겁게 (instruct)",
-    "instructions": "请非常开心地说一句话。"
    }
   ]
  }

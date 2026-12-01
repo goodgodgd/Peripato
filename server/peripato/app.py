@@ -80,7 +80,7 @@ def lesson_file(lid: str, path: str):
 @app.get('/api/voices')
 def voices():
     """Engines (server/tts/engines.json + Murmur defaults), audition samples, current choice."""
-    return {'engines': V.engines(), 'catalog': V.catalog(), 'settings': V.settings()}
+    return {'engines': V.engines(), 'catalog': V.catalog(), 'settings': V.settings(), 'lines': V.try_lines()}
 
 
 @app.put('/api/settings')
@@ -90,12 +90,18 @@ def put_settings(body: dict = Body(...)):
 
 @app.post('/api/tts/try')
 def tts_try(body: dict = Body(...)):
-    """Synthesise a short custom line with one engine voice (settings page 'try it')."""
-    text = str(body.get('text', ''))[:300].strip()
+    """One voice reading an example sentence ({line: id}, glossary applied) or a custom one ({text}); cached."""
+    if body.get('line'):
+        ln = next((x for x in V.try_lines() if x['id'] == body['line']), None)
+        if not ln:
+            raise HTTPException(404, 'unknown line')
+        text = V.speakable(ln['text'], ln['glossary'])
+    else:
+        text = str(body.get('text', ''))[:300].strip()
     if not text:
         raise HTTPException(400, 'empty text')
     try:
-        wav = V.synth_raw(body.get('engine'), body.get('voice'), text, body.get('instructions'))
+        wav = V.synth_cached(body.get('engine'), body.get('voice'), text, body.get('instructions'))
     except KeyError as e:
         raise HTTPException(404, str(e))
     except OSError as e:

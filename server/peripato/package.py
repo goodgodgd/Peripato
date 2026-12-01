@@ -33,15 +33,7 @@ def ffmpeg():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def speakable(text, glossary):
-    """Text the TTS gets: tags removed, glossary readings in place of the written terms (longest first)."""
-    t = re.sub(r'<[^>]+>', '', text)
-    for k in sorted(glossary, key=len, reverse=True):
-        if re.match(r'^[\w.+-]+$', k, re.A):
-            t = re.sub(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])', glossary[k], t)
-        else:
-            t = t.replace(k, glossary[k])
-    return re.sub(r'\s+', ' ', t).strip()
+speakable = V.speakable
 
 
 def synth(text, v, cache):
