@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import voices as V
+from . import resynth as RS
 from fastapi.staticfiles import StaticFiles
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -107,6 +108,24 @@ def tts_try(body: dict = Body(...)):
     except OSError as e:
         raise HTTPException(502, 'engine not reachable: %s' % e)
     return Response(wav, media_type='audio/wav')
+
+
+@app.get('/api/resynth')
+def resynth_state():
+    """Lessons made with an earlier narrator choice, and the progress of the job that re-makes them."""
+    want = V.settings()['voices']
+    stale = [{'id': L['id'], 'title': L.get('title', L['id'])} for L in lessons() if RS.is_stale(L, want)]
+    return {'stale': stale, 'job': RS.state()}
+
+
+@app.post('/api/resynth')
+def resynth_start(body: dict = Body(default={})):
+    """Re-synthesise the stale lessons (optional {ids: [...]}) with the current voices, in the background."""
+    try:
+        RS.start(lessons(), DATA, body.get('ids'))
+    except (OSError, KeyError) as e:
+        raise HTTPException(502, 'engine not reachable: %s' % e)
+    return resynth_state()
 
 
 @app.get('/voices/{path:path}')

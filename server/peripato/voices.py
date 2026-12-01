@@ -8,12 +8,12 @@ Every engine speaks the same OpenAI-compatible API: POST /v1/audio/speech {input
 instructions?} -> WAV. The two Murmur services are always listed, even before engines.json exists.
 페리 is the female main lecturer, 파토 the male sidekick (owner's decision, 2026-12-01).
 """
-import hashlib, json, pathlib, re, urllib.request
+import hashlib, json, os, pathlib, re, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENGINES = ROOT / 'server' / 'tts' / 'engines.json'
 SAMPLES = ROOT / 'data' / 'voices'
-SETTINGS = ROOT / 'data' / 'settings.json'
+SETTINGS = pathlib.Path(os.environ.get('PERIPATO_SETTINGS') or ROOT / 'data' / 'settings.json')
 TRY_CACHE = SAMPLES / 'cache'
 
 # Example sentences for the settings page (one is picked at the top, every voice row plays it).

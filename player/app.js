@@ -174,7 +174,8 @@ async function settingsView(){
     data.engines.forEach(e => (e.voices || []).forEach(v => { if(v.gender === ROLES[tab].gender && (eng === 'all' || eng === e.id)) voices.push({e, v}); }));
     $('#app').innerHTML = `<div class="page settings">
       <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a><nav class="crumb"><a href="#/">강의</a><span>›</span><b>설정 · 목소리</b></nav><span class="sp"></span></div>
-      <div class="head"><div><h1>목소리</h1><p>강의 음성을 만들 때 쓰는 두 화자의 목소리입니다. 바꾸면 <b>다음에 음성을 만드는 강의</b>부터 적용됩니다.</p></div></div>
+      <div class="head"><div><h1>목소리</h1><p>강의 음성을 만들 때 쓰는 두 화자의 목소리입니다. 바꾸면 <b>앞으로 만드는 강의</b>에 적용됩니다. 이미 만든 강의는 아래에서 새 목소리로 다시 만들 수 있습니다.</p></div></div>
+      <div class="resynth" id="resynth"></div>
       <div class="duo">${Object.entries(ROLES).map(([k, r]) => `<div class="who-card ${k===tab?'on':''}" data-k="${k}">
           <div class="wc-h"><span class="dot ${k}"></span><b>${r.name}</b><span>${r.role} · ${r.gender==='female'?'여성':'남성'}</span></div>
           <div class="wc-v">${esc(vlabel(sel[k]))}</div>
@@ -217,12 +218,47 @@ async function settingsView(){
     $('#tryGo').onclick = e => { const t = $('#tryText').value.trim(); if(t) hear(sel[tab], e.currentTarget, {text: t}); else toastPage('문장을 넣어 주세요'); };
     $('#tryText').onkeydown = e => { if(e.key === 'Enter') $('#tryGo').click(); };
     if($('#instrSave')) $('#instrSave').onclick = async () => { sel[tab].instructions = $('#instr').value.trim(); await save(); draw(); toastPage('말투 지시를 저장했습니다'); };
+    paintRs();
+  }
+  // lessons made with earlier voices: list them and re-make them in the background (server/peripato/resynth.py)
+  let rs = null;
+  function rsHtml(){
+    if(!rs) return '';
+    const j = rs.job || {}, n = (rs.stale || []).length;
+    const errs = (j.errors || []).map(e => `<li>${esc(e.id)}: ${esc(e.error)}</li>`).join('');
+    if(j.running){
+      const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
+      return `<div class="rs-h"><b>새 목소리로 다시 만드는 중</b><span>${j.done}/${j.total}${j.current ? ' · ' + esc(j.current.title) : ''}</span></div>
+        <div class="rs-bar"><i style="width:${pct}%"></i></div><p>다른 화면으로 가도 서버에서 계속 만듭니다. 만드는 동안 강의는 이전 목소리로 그대로 재생됩니다.</p>`;
+    }
+    if(n) return `<div class="rs-h"><b>이전 목소리로 만든 강의 ${n}개</b><span>${rs.stale.map(x => esc(x.title)).join(' · ')}</span></div>
+        <p>강의마다 몇 분 걸립니다. 바뀐 목소리의 문장만 다시 합성하고, 장면과 대본은 그대로입니다.</p>
+        <button class="pill sm pri" id="rsGo">새 목소리로 다시 만들기</button>${errs ? `<ul class="rs-err">${errs}</ul>` : ''}`;
+    if(j.finished) return `<div class="rs-h"><b>모든 강의가 지금 목소리입니다</b></div>${errs ? `<ul class="rs-err">${errs}</ul>` : ''}`;
+    return '';
+  }
+  function paintRs(){
+    const el = $('#resynth'); if(!el) return;
+    const h = rsHtml(); el.innerHTML = h; el.classList.toggle('on', !!h);
+    if($('#rsGo')) $('#rsGo').onclick = async () => {
+      $('#rsGo').disabled = true; $('#rsGo').textContent = '엔진을 확인하는 중…';
+      const r = await fetch('api/resynth', {method:'POST', headers:{'content-type':'application/json'}, body:'{}'});
+      if(!r.ok){ toastPage('시작하지 못했습니다: ' + (await r.text()).slice(0, 100)); } else rs = await r.json();
+      loadRs();
+    };
+  }
+  async function loadRs(){
+    try{ rs = await fetch('api/resynth', {cache:'no-store'}).then(r => r.json()); }catch(_){ return; }
+    paintRs();
+    if(rs.job && rs.job.running) setTimeout(() => { if($('#resynth')) loadRs(); }, 3000);
   }
   async function save(){
     const r = await fetch('api/settings', {method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify({voices:sel})});
     if(!r.ok) toastPage('저장하지 못했습니다');
+    loadRs();
   }
   draw();
+  loadRs();
 }
 function toastPage(msg){ const e = $('#toastp'); if(!e) return; e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 2000); }
 
