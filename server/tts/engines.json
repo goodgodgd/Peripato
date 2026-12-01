@@ -38,18 +38,6 @@
     "label": "Supertonic 남성 1 (활기찬)",
     "gender": "male",
     "style": "활기찬"
-   },
-   {
-    "id": "M2",
-    "label": "Supertonic 남성 2 (낮고 묵직)",
-    "gender": "male",
-    "style": "낮고 묵직"
-   },
-   {
-    "id": "M3",
-    "label": "Supertonic 남성 3 (신뢰감 있는 발표 톤)",
-    "gender": "male",
-    "style": "신뢰감 있는 발표 톤"
    }
   ]
  },
@@ -103,13 +91,6 @@
     "gender": "male",
     "style": "엉뚱하게 묻는 학생",
     "instructions": "A Korean male graduate student, curious and a bit goofy, surprised questioning tone, friendly relaxed voice"
-   },
-   {
-    "id": "pato-deadpan",
-    "label": "디자인 · 능청스러운 30대 남성",
-    "gender": "male",
-    "style": "낮고 건조한 농담",
-    "instructions": "A Korean man in his thirties, low dry deadpan voice, laid-back, casual humor"
    }
   ]
  },
@@ -150,27 +131,6 @@
     "gender": "female",
     "style": "낮고 신뢰감 있는 낭독",
     "instructions": "四十岁左右的女性新闻主播，用标准韩语播报。声音低沉稳定、有共鸣，吐字非常清晰，语气可信而冷静，节奏均匀。"
-   },
-   {
-    "id": "vd-pato-playful",
-    "label": "디자인 · 장난기 있는 20대 남성",
-    "gender": "male",
-    "style": "가볍고 재치 있는 맞장구",
-    "instructions": "二十五岁左右的年轻男性，用随意的首尔韩语说话。声音明亮轻快，调皮幽默，语速稍快，句尾上扬，像在跟朋友开玩笑。"
-   },
-   {
-    "id": "vd-pato-curious",
-    "label": "디자인 · 호기심 많은 남성 대학원생",
-    "gender": "male",
-    "style": "엉뚱하게 묻는 학생",
-    "instructions": "二十多岁的男性研究生，用韩语提问。好奇心强，有点呆萌，带着惊讶的疑问语气，声音友好放松，语速自然。"
-   },
-   {
-    "id": "vd-pato-deadpan",
-    "label": "디자인 · 능청스러운 30대 남성",
-    "gender": "male",
-    "style": "낮고 건조한 농담",
-    "instructions": "三十多岁的男性，用韩语说话。声音低沉干脆，面无表情地随口开玩笑，语气慵懒从容，带一点笑意。"
    }
   ]
  }

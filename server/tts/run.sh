@@ -3,7 +3,7 @@
 #   server/tts/run.sh start|stop|restart|status [engine ...]     (no engine = all)
 #   TTS_GPU=1 server/tts/run.sh start voxcpm2    overrides the GPU for the engines started
 # Logs: data/logs/tts-<engine>.log, pid files: data/logs/tts-<engine>.pid
-# The Murmur services (Supertonic :8713, Fish :8716, STT :8701) are not managed here.
+# The Murmur services (Supertonic :8713, STT :8701) are not managed here.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -11,7 +11,7 @@ LOGS="$ROOT/data/logs"
 mkdir -p "$LOGS"
 
 # engine  port  gpu   (GPU 0 also holds Murmur STT ~2.3 GB; GPU 1 holds Murmur Fish ~7.6 GB while it is loaded)
-ENGINES="qwen3:8721:0 voxcpm2:8722:0 ming:8723:1 cosyvoice3:8724:1"
+ENGINES="voxcpm2:8722:0 ming:8723:1"
 
 spec() { for e in $ENGINES; do [ "${e%%:*}" = "$1" ] && echo "$e" && return; done; }
 
