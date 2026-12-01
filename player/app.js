@@ -133,14 +133,15 @@ async function seriesView(sid){
 
 /* ---------- settings: narrator voices (SPEC 5.3) ---------- */
 const ROLES = {peri:{name:'페리', role:'주 강의자', gender:'female', line:'A'}, pato:{name:'파토', role:'감초', gender:'male', line:'B'}};
-const FALLBACK_LINES = {A:'루프 클로저는 로봇이 예전에 왔던 곳을 알아보는 순간입니다. 그때 쌓인 오차를 한 번에 바로잡을 수 있죠.', B:'잠깐만요, 그럼 지도가 길어지면 메모리가 먼저 터지는 거 아니에요?'};
 const player2 = new Audio();
 let playToken = 0;
+function stopClip(){ ++playToken; player2.pause(); $$('.vplay.on,.vplay.busy').forEach(b => b.classList.remove('on', 'busy')); }
 async function playClip(src, btn){
   const tok = ++playToken;
   $$('.vplay.on').forEach(b => b.classList.remove('on'));
   if(btn) btn.classList.add('on');
-  player2.pause(); player2.src = src;
+  player2.pause(); player2.src = await src;
+  if(tok !== playToken) return false;
   try{ await player2.play(); await new Promise(r => { player2.onended = player2.onerror = r; }); }catch(e){}
   if(tok === playToken && btn) btn.classList.remove('on');
   return tok === playToken;
@@ -153,18 +154,23 @@ async function tryUrl(body){
 async function settingsView(){
   document.title = '설정 · Peripato';
   const data = await fetch('api/voices', {cache:'no-store'}).then(r => r.json());
-  const lines = Object.assign({}, FALLBACK_LINES, data.catalog.lines || {});
   const sel = JSON.parse(JSON.stringify(data.settings.voices));
+  const tries = data.lines || [];
   let tab = store.get('vtab', 'peri'), eng = 'all';
+  const lineOf = who => { const id = store.get('vline-' + who, ROLES[who].line); return tries.find(x => x.id === id) || tries.find(x => x.id === ROLES[who].line) || tries[0]; };
   const sample = (e, v, line) => (data.catalog.samples || []).find(x => x.engine === e && x.voice === v && x.line === line);
   const vlabel = x => { const e = data.engines.find(e => e.id === x.engine); const v = e?.voices.find(v => v.id === x.voice); return `${v?.label || x.voice} · ${e?.name || x.engine}`; };
-  async function hear(who, x, btn, text){
-    const sm = !text && sample(x.engine, x.voice, ROLES[who].line);
-    try{ return await playClip(sm ? 'voices/' + sm.file : await tryUrl({engine:x.engine, voice:x.voice, text: text || lines[ROLES[who].line], instructions:x.instructions}), btn); }
-    catch(e){ toastPage('들을 수 없습니다: ' + e.message); if(btn) btn.classList.remove('on'); }
+  // line: an example sentence id (pre-made sample for A/B when there is one), or text: a custom sentence
+  async function hear(x, btn, {line, text} = {}){
+    if(btn && btn.classList.contains('on')){ stopClip(); return false; }
+    const sm = !text && !x.instructions && sample(x.engine, x.voice, line);
+    if(btn && !sm) btn.classList.add('busy');
+    try{ return await playClip(sm ? 'voices/' + sm.file : tryUrl({engine:x.engine, voice:x.voice, instructions:x.instructions, ...(text ? {text} : {line})}), btn); }
+    catch(e){ toastPage('들을 수 없습니다: ' + e.message); if(btn) btn.classList.remove('on'); return false; }
+    finally{ if(btn) btn.classList.remove('busy'); }
   }
   function draw(){
-    const voices = [];
+    const voices = [], cur = lineOf(tab);
     data.engines.forEach(e => (e.voices || []).forEach(v => { if(v.gender === ROLES[tab].gender && (eng === 'all' || eng === e.id)) voices.push({e, v}); }));
     $('#app').innerHTML = `<div class="page settings">
       <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a><nav class="crumb"><a href="#/">강의</a><span>›</span><b>설정 · 목소리</b></nav><span class="sp"></span></div>
@@ -180,13 +186,18 @@ async function settingsView(){
         <button class="pill vplay" id="tryGo">${IC.spk}듣기</button>
       </div>
       <h2 class="sh">${ROLES[tab].name}의 목소리 고르기 <span>${ROLES[tab].gender==='female'?'여성':'남성'} 목소리 ${voices.length}개</span></h2>
+      <div class="lines">
+        <div class="lh">예시 문장 <span>목소리마다 있는 듣기 버튼이 이 문장을 읽습니다</span></div>
+        <div class="chips">${tries.map(x => `<button data-line="${esc(x.id)}" class="${x.id===cur.id?'on':''}">${esc(x.title)}<em>${x.who==='pato'?'파토':'페리'}</em></button>`).join('')}</div>
+        <p class="ltx">${esc(cur.text)}</p>
+      </div>
       <div class="chips">${['all', ...data.engines.map(e => e.id)].map(id => `<button data-e="${id}" class="${id===eng?'on':''}">${id==='all'?'전체 엔진':esc(data.engines.find(e=>e.id===id).name)}</button>`).join('')}</div>
       <div class="vlist">${voices.map(({e, v}) => {
         const sm = sample(e.id, v.id, ROLES[tab].line), on = sel[tab].engine === e.id && sel[tab].voice === v.id;
         return `<div class="vrow ${on?'on':''}">
-          <button class="vplay round" data-e="${e.id}" data-v="${v.id}" aria-label="들어 보기">${IC.play}</button>
           <div class="vt"><b>${esc(v.label || v.id)}</b><span>${esc(e.name)}${v.style ? ' · ' + esc(v.style) : ''}</span>
-            <span class="tags">${e.device ? `<i>${esc(e.device)}</i>` : ''}${sm && sm.rtf != null ? `<i title="합성 시간 / 음성 길이">속도 ${(+sm.rtf).toFixed(2)}</i>` : ''}${sm && sm.cer != null ? `<i class="${sm.cer > 0.15 ? 'warn' : ''}" title="받아쓰기 오류율 (낮을수록 또렷)">오류 ${Math.round(sm.cer*100)}%</i>` : ''}${e.license ? `<i title="${esc(e.license)}">${esc(e.license.split(/[(;,]/)[0].replace(/^weights\s+/i, '').trim())}</i>` : ''}${sm ? '' : '<i>샘플 없음 · 바로 합성</i>'}</span></div>
+            <span class="tags">${e.device ? `<i>${esc(e.device)}</i>` : ''}${sm && sm.rtf != null ? `<i title="합성 시간 / 음성 길이">속도 ${(+sm.rtf).toFixed(2)}</i>` : ''}${sm && sm.cer != null ? `<i class="${sm.cer > 0.15 ? 'warn' : ''}" title="받아쓰기 오류율 (낮을수록 또렷)">오류 ${Math.round(sm.cer*100)}%</i>` : ''}${e.license ? `<i title="${esc(e.license)}">${esc(e.license.split(/[(;,]/)[0].replace(/^weights\s+/i, '').trim())}</i>` : ''}</span></div>
+          <button class="pill sm vplay hear" data-e="${e.id}" data-v="${v.id}" aria-label="${esc(v.label || v.id)} 듣기">${IC.play}<span>듣기</span></button>
           <button class="pill sm ${on?'pri':''}" data-sel="${e.id}|${v.id}">${on ? '선택됨' : '선택'}</button></div>`;
       }).join('') || '<div class="empty">이 엔진에는 맞는 목소리가 없습니다.</div>'}</div>
       ${(() => { const e = data.engines.find(e => e.id === sel[tab].engine); return e?.supports_instructions ? `<div class="instr"><label>${ROLES[tab].name}의 말투 지시 <span>(${esc(e.name)}만 지원)</span></label><input id="instr" value="${esc(sel[tab].instructions || '')}" placeholder="예: 차분하고 또렷하게, 중요한 단어에서 살짝 힘을 준다"><button class="pill sm" id="instrSave">적용</button></div>` : ''; })()}
@@ -194,15 +205,16 @@ async function settingsView(){
     </div>`;
     $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
     $$('.who-card').forEach(c => c.onclick = e => { if(e.target.closest('[data-hear]')) return; tab = c.dataset.k; store.set('vtab', tab); draw(); });
-    $$('[data-hear]').forEach(b => b.onclick = e => { e.stopPropagation(); hear(b.dataset.hear, sel[b.dataset.hear], b); });
+    $$('[data-hear]').forEach(b => b.onclick = e => { e.stopPropagation(); hear(sel[b.dataset.hear], b, {line: lineOf(b.dataset.hear).id}); });
     $$('.chips [data-e]').forEach(b => b.onclick = () => { eng = b.dataset.e; draw(); });
-    $$('.vrow .round').forEach(b => b.onclick = () => hear(tab, {engine:b.dataset.e, voice:b.dataset.v}, b));
+    $$('.chips [data-line]').forEach(b => b.onclick = () => { stopClip(); store.set('vline-' + tab, b.dataset.line); draw(); });
+    $$('.vrow .hear').forEach(b => b.onclick = () => hear({engine:b.dataset.e, voice:b.dataset.v}, b, {line: cur.id}));
     $$('[data-sel]').forEach(b => b.onclick = async () => {
       const [e, v] = b.dataset.sel.split('|'); sel[tab] = {engine:e, voice:v};
       await save(); draw(); toastPage(`${ROLES[tab].name}: ${vlabel(sel[tab])}`);
     });
-    $('#dialog').onclick = async e => { const b = e.currentTarget; if(await hear('peri', sel.peri, b)) await hear('pato', sel.pato, b); };
-    $('#tryGo').onclick = e => { const t = $('#tryText').value.trim(); if(t) hear(tab, sel[tab], e.currentTarget, t); else toastPage('문장을 넣어 주세요'); };
+    $('#dialog').onclick = async e => { const b = e.currentTarget; if(b.classList.contains('on')) return stopClip(); if(await hear(sel.peri, b, {line:'A'})) await hear(sel.pato, b, {line:'B'}); };
+    $('#tryGo').onclick = e => { const t = $('#tryText').value.trim(); if(t) hear(sel[tab], e.currentTarget, {text: t}); else toastPage('문장을 넣어 주세요'); };
     $('#tryText').onkeydown = e => { if(e.key === 'Enter') $('#tryGo').click(); };
     if($('#instrSave')) $('#instrSave').onclick = async () => { sel[tab].instructions = $('#instr').value.trim(); await save(); draw(); toastPage('말투 지시를 저장했습니다'); };
   }
