@@ -48,7 +48,7 @@ description: Peripato 강의의 장면별 2인 대본(script.json)을 쓸 때 �
 - `cue`: 이 줄이 시작될 때 장면의 단계가 이 값이 된다 (장면 HTML의 `data-in` 숫자와 맞춘다). 줄 안의 특정 단어에 맞춰야 하면 `"cue_at": {"word": "U-Net", "step": 3}`. 서버가 강제 정렬로 그 단어의 시각을 찾는다. 정렬이 그 단어를 못 찾으면 그 줄의 시작 시각으로 대신한다.
 - `text`에는 원래 표기를 쓴다 (PPO, U-Net). 읽는 법은 `glossary.json`에 넣으면 TTS 직전에 치환된다. 새 약어가 나오면 반드시 `glossary.json`에 추가한다.
 - 숫자·단위는 그대로 쓴다 (TTS 전처리가 한글로 푼다). `1e-4` 같은 표기는 "10의 마이너스 4제곱"처럼 말로 쓴다.
-- `pause`는 퀴즈에서만 쓴다. `sec`(멈춤 초)를 줄마다 적는다 — 플레이어는 줄별 `sec`를 우선한다.
+- `pause`는 "생각해 볼 질문"을 말로 던지고 몇 초 멈출 때만 쓴다. 터치로 고르는 퀴즈와 페이지 끝 "기억할 한 줄"은 `script.json`의 `quiz`·`takeaway` 필드이며 `recall-aids` 스킬을 따른다. `sec`(멈춤 초)를 줄마다 적는다 — 플레이어는 줄별 `sec`를 우선한다.
 - 유튜브 조사(`sources/youtube_research.json`)의 비유·오해 목록을 참고하되, 영상의 문장을 옮기지 않는다.
 
 ## 4. 확인
@@ -58,3 +58,4 @@ description: Peripato 강의의 장면별 2인 대본(script.json)을 쓸 때 �
 - [ ] 파토 비율 20–25%.
 - [ ] 모든 약어가 `glossary.json`에 있다.
 - [ ] `cue` 숫자가 장면 HTML의 단계와 맞는다.
+- [ ] `takeaway`·`quiz`는 `recall-aids` 스킬대로 꼭 기억할 내용이 있는 페이지에만 넣었다.

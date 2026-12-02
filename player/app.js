@@ -315,6 +315,7 @@ async function watchView(lid, qs){
       <div class="cc" id="cc"><div class="ln" id="ccln" hidden></div></div>
       <div class="ripple" id="ripple">${IC.rew}<span>10초 뒤로</span></div>
       <div class="toast" id="toast"></div>
+      <div class="tk" id="tk" hidden><b>기억할 한 줄</b><span id="tkt"></span></div>
       <button class="parrow l" id="pPrev" aria-label="이전 페이지">${IC.prev}</button>
       <button class="parrow r" id="pNext" aria-label="다음 페이지">${IC.next}</button>
       <button class="bigplay" id="bigplay" aria-label="재생">${IC.play}</button>
@@ -325,6 +326,7 @@ async function watchView(lid, qs){
         <div class="ttl"><b>${esc(L.title)}</b><span id="where"></span></div>
         <button class="rb" id="bOv" title="페이지 목록 (G)">${IC.grid}</button>
         <button class="rb" id="bCC" title="자막 (C)">${IC.cc}</button>
+        <button class="rb" id="bQuiz" title="퀴즈 켜기·끄기 (Q)"><span class="lab">퀴즈</span></button>
         <button class="rb" id="bSpeed" title="재생 속도"><span class="lab" id="speedLab">1×</span></button>
         <button class="rb" id="bWake" title="재생 중 화면 켜 두기">${IC.wake}</button>
         <button class="rb" id="bFull" title="전체 화면 (F)">${IC.full}</button>
@@ -378,6 +380,7 @@ async function watchView(lid, qs){
     const px = Math.max(14, CC_SIZES[ccSize()][1] * scale);
     cc.style.fontSize = px + 'px';
     cc.style.bottom = (y + Math.max(4, (80*scale - px*1.5)/2)) + 'px';
+    $('#tk').style.fontSize = Math.max(16, 30*scale) + 'px';
     $('#cc2').style.fontSize = Math.max(15, Math.min(19, CC_SIZES[ccSize()][1]*0.6)) + 'px';
   }
   const ro = new ResizeObserver(fit); ro.observe(wv); fit();
@@ -403,6 +406,49 @@ async function watchView(lid, qs){
   function setCC(html){
     for(const id of ['ccln', 'ccln2']){ const e = $('#' + id); e.hidden = !html || !ccOn(); if(html) e.innerHTML = html; }
   }
+  /* one-line takeaway (page.takeaway) and multiple-choice quiz (page.quiz, asked when the page ends) */
+  const quizOn = () => store.get('quiz', true);
+  const quizBtn = () => $('#bQuiz').classList.toggle('on', quizOn());
+  const quizzes = scenes.filter(s => s.quiz);
+  const qkey = 'quiz:' + lid;
+  let quizOpen = false, lastT = -1, quizSc = null;
+  function showQuiz(sc){
+    quizOpen = true; quizSc = sc; audio.pause();
+    const q = sc.quiz, no = quizzes.indexOf(sc) + 1;
+    const e = document.createElement('div'); e.className = 'quiz'; e.id = 'quiz';
+    e.innerHTML = `<div class="qbox" role="dialog" aria-label="퀴즈">
+      <div class="qh"><span class="qtag">퀴즈</span><span class="qn">${no} / ${quizzes.length}</span></div>
+      <div class="qq">${esc(q.q)}</div>
+      <div class="qopts">${q.choices.map((c, i) => `<button class="qo" data-i="${i}"><i>${i + 1}</i><span>${esc(c)}</span></button>`).join('')}</div>
+      <div class="qfb" hidden><b></b><p>${esc(q.why)}</p></div>
+      <div class="qact"><button class="pill" id="qSkip">건너뛰기</button><button class="pill pri" id="qGo" hidden>계속 ▶</button></div>
+    </div>`;
+    watch.appendChild(e);
+    let done = false;
+    const pick = i => {
+      if(done || !(i >= 0 && i < q.choices.length)) return; done = true;
+      const ok = i === q.answer;
+      $$('.qo', e).forEach((b, k) => { b.disabled = true; b.classList.toggle('right', k === q.answer); b.classList.toggle('wrong', k === i && !ok); });
+      const fb = $('.qfb', e); fb.hidden = false; fb.classList.toggle('ok', ok); $('b', fb).textContent = ok ? '정답입니다' : '아쉽습니다. 정답은 ' + (q.answer + 1) + '번';
+      const res = store.get(qkey, {}); res[sc.id] = ok ? 1 : 0; store.set(qkey, res);
+      $('#qSkip').hidden = true; $('#qGo').hidden = false; $('#qGo').focus();
+    };
+    const close = () => { quizOpen = false; e.remove(); play(); };
+    $$('.qo', e).forEach(b => b.onclick = () => pick(+b.dataset.i));
+    $('#qSkip').onclick = close; $('#qGo').onclick = close;
+    e._key = k => {
+      if(k >= '1' && k <= '9') pick(+k - 1);
+      else if((k === 'Enter' || k === ' ') && done) close();
+      else if(k === 'Escape' && !done) close();
+    };
+  }
+  function maybeQuiz(){
+    const t = now(), prev = lastT; lastT = t;
+    if(quizOpen && scenes[state.si] !== quizSc){ quizOpen = false; $('#quiz')?.remove(); }   // paged or sought away: drop the quiz
+    if(quizOpen || audio.paused || document.hidden || !quizOn()) return;
+    const sc = scenes[state.si];
+    if(sc && sc.quiz && prev >= 0 && prev < sc.quiz_t && t >= sc.quiz_t && sceneAt(prev) === state.si) showQuiz(sc);
+  }
   function render(jump){
     const t = now();
     const si = sceneAt(t), sc = scenes[si];
@@ -416,6 +462,9 @@ async function watchView(lid, qs){
       $$('.pli').forEach((e, i) => e.classList.toggle('cur', i === si));
       if(navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: `${si+1}. ${sc.title}`, artist: L.title, album: ser ? ser.title : 'Peripato'});
     }
+    const tkOn = !!sc.takeaway && t >= sc.takeaway_t && !quizOpen;
+    if(tkOn !== !$('#tk').hidden){ $('#tk').hidden = !tkOn; stage.classList.toggle('tkon', tkOn); }
+    if(tkOn && $('#tkt').textContent !== sc.takeaway) $('#tkt').textContent = sc.takeaway;
     const step = stepAt(sc, t);
     if(step !== state.step){ applyStep(slides[si], step, jump || state.step === -1); state.step = step; }
     const li = lineAt(sc, t);
@@ -434,7 +483,7 @@ async function watchView(lid, qs){
     $('#knob').style.left = (t/TOTAL*100) + '%';
     $('#time').textContent = `${fmt(t)} / ${fmt(TOTAL)}`;
   }
-  function loop(){ render(false); raf = requestAnimationFrame(loop); }
+  function loop(){ render(false); maybeQuiz(); raf = requestAnimationFrame(loop); }
 
   /* controls */
   const setPlayIcon = () => { const p = !audio.paused; watch.classList.toggle('playing', p); for(const id of ['bPlay', 'bigplay']){ $('#' + id).innerHTML = p ? IC.pause : IC.play; $('#' + id).setAttribute('aria-label', p ? '일시정지' : '재생'); } wake(); };
@@ -551,7 +600,8 @@ async function watchView(lid, qs){
 
   function endCard(){
     const e = document.createElement('div'); e.className = 'endcard'; e.id = 'endcard';
-    e.innerHTML = `<div class="in"><b>${nextL ? '다음 회차' : '강의를 다 들었습니다'}</b>${nextL ? `<span>${nextL.index}편 · ${esc(nextL.title)}</span>` : ''}
+    const res = store.get(qkey, {}), asked = quizzes.filter(s => s.id in res), right = asked.filter(s => res[s.id]).length;
+    e.innerHTML = `<div class="in">${asked.length ? `<span class="qscore">퀴즈 ${asked.length}개 중 ${right}개 정답</span>` : ''}<b>${nextL ? '다음 회차' : '강의를 다 들었습니다'}</b>${nextL ? `<span>${nextL.index}편 · ${esc(nextL.title)}</span>` : ''}
       <div class="btns"><button class="pill" id="eAgain">처음부터</button><button class="pill" id="eOv">페이지 목록</button>${nextL ? `<button class="pill pri" id="eNext">다음 회차 ▶</button>` : `<button class="pill pri" id="eUp">목록으로</button>`}</div></div>`;
     watch.appendChild(e);
     $('#eAgain').onclick = () => { e.remove(); seek(0); play(); };
@@ -564,6 +614,8 @@ async function watchView(lid, qs){
   function onKey(e){
     if(e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
+    if(quizOpen){ $('#quiz')?._key(k); e.preventDefault(); return; }
+    if(k === 'q'){ store.set('quiz', !quizOn()); quizBtn(); toast(quizOn() ? '퀴즈 켬' : '퀴즈 끔'); e.preventDefault(); return; }
     if(k === ' ' || k === 'k'){ toggle(); }
     else if(k === 'ArrowRight' || k === 'PageDown') page(state.si + 1);
     else if(k === 'ArrowLeft' || k === 'PageUp') page(state.si - 1);
@@ -589,6 +641,9 @@ async function watchView(lid, qs){
   const onVis = () => { if(!document.hidden){ render(true); wake(); } else W && W.save(); };
   document.addEventListener('visibilitychange', onVis);
   const saveTimer = setInterval(() => !audio.paused && W && W.save(), 5000);
+
+  $('#bQuiz').onclick = () => { store.set('quiz', !quizOn()); quizBtn(); toast(quizOn() ? '퀴즈 켬' : '퀴즈 끔'); };
+  quizBtn(); if(!quizzes.length) $('#bQuiz').hidden = true;
 
   W = {
     id: lid,

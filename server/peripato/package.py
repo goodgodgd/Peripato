@@ -11,7 +11,10 @@ A cue inside a line ("cue_at") is placed by its character position in the spoken
 (the STT service gives no word timestamps yet; SPEC 5.4 forced alignment is the next step).
 
 Voices: data/settings.json (settings page), engines: server/tts/engines.json (peripato.voices).
-Usage: cd server && .venv/bin/python -m peripato.package ../data/lessons/<id> [--no-thumbs]
+Usage: cd server && .venv/bin/python -m peripato.package ../data/lessons/<id> [--no-thumbs | --extras-only]
+
+Pages may carry "takeaway" (one line the player shows at the page end) and "quiz" (multiple choice the player asks
+after the page; see page_extras). --extras-only refreshes just those fields in an already packaged lesson.
 """
 import argparse, concurrent.futures as cf, datetime, hashlib, io, json, pathlib, re, shutil, subprocess, sys, tempfile, wave
 import urllib.request
@@ -73,6 +76,63 @@ def thumbs(d, ids):
             subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
                             str(out / (sid + '.jpg'))], check=True)
             png.unlink()
+
+
+TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least
+
+
+def quiz_ok(q):
+    """A quiz is {q, choices:[2-4 strings], answer:index, why}. Returns a list of problems (empty = fine)."""
+    probs = []
+    if not isinstance(q, dict):
+        return ['quiz is not an object']
+    if not str(q.get('q', '')).strip():
+        probs.append('quiz.q is empty')
+    ch = q.get('choices')
+    if not isinstance(ch, list) or not 2 <= len(ch) <= 4 or not all(isinstance(c, str) and c.strip() for c in ch):
+        probs.append('quiz.choices must be 2-4 non-empty strings')
+    elif not isinstance(q.get('answer'), int) or not 0 <= q['answer'] < len(ch):
+        probs.append('quiz.answer must be an index into choices')
+    if not str(q.get('why', '')).strip():
+        probs.append('quiz.why is empty')
+    return probs
+
+
+def page_extras(sp, t0, t1, lines):
+    """takeaway / quiz of a page (script.json) -> lesson.json fields. The quiz stops the player at the page end,
+    the takeaway card shows from the start of the last spoken line (at least TAKEAWAY_SHOW s) to the page end."""
+    out = {}
+    tk = str(sp.get('takeaway', '')).strip()
+    if tk:
+        spoken = [l for l in lines if l['who'] != 'pause']
+        start = spoken[-1]['t0'] if spoken else t1
+        out['takeaway'] = tk
+        out['takeaway_t'] = round(max(t0, min(start, t1 - TAKEAWAY_SHOW)), 3)
+    q = sp.get('quiz')
+    if q:
+        bad = quiz_ok(q)
+        if bad:
+            raise SystemExit('%s: %s' % (sp.get('scene', '?'), '; '.join(bad)))
+        out['quiz'] = {k: q[k] for k in ('q', 'choices', 'answer', 'why')}
+        out['quiz_t'] = round(t1, 3)
+    return out
+
+
+def refresh_extras(d):
+    """Copy takeaway / quiz from script.json into an existing build/lesson.json without re-synthesising anything."""
+    d = pathlib.Path(d).resolve()
+    f = d / 'build' / 'lesson.json'
+    lesson = json.loads(f.read_text(encoding='utf-8'))
+    n = 0
+    for sc in lesson['scenes']:
+        for k in ('takeaway', 'takeaway_t', 'quiz', 'quiz_t'):
+            sc.pop(k, None)
+        sp = json.loads((d / 'scenes' / sc['id'] / 'script.json').read_text(encoding='utf-8'))
+        ex = page_extras(sp, sc['t0'], sc['t1'], sc['lines'])
+        sc.update(ex)
+        n += bool(ex)
+    f.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), encoding='utf-8')
+    print('%s: takeaway/quiz refreshed on %d pages' % (d.name, n))
 
 
 def package(d, do_thumbs=True, workers=2, prune=True):
@@ -139,7 +199,8 @@ def package(d, do_thumbs=True, workers=2, prune=True):
                            'file': 'scenes/%s/scene.html' % sid, 'thumb': 'build/thumbs/%s.jpg' % sid,
                            't0': round(t0, 3), 't1': round(t, 3), 'lines': lines,
                            'cues': sorted(cues, key=lambda c: c['t']),
-                           'sources': sp.get('sources', [])})
+                           'sources': sp.get('sources', []),
+                           **page_extras(sp, t0, t, lines)})
     parts.append(silence(TAIL)); t += TAIL
     pcm = np.concatenate(parts)
 
@@ -182,5 +243,10 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('dir')
     ap.add_argument('--no-thumbs', action='store_true')
+    ap.add_argument('--extras-only', action='store_true',
+                    help='only copy takeaway/quiz from script.json into build/lesson.json (no TTS, no audio)')
     a = ap.parse_args()
-    package(a.dir, not a.no_thumbs)
+    if a.extras_only:
+        refresh_extras(a.dir)
+    else:
+        package(a.dir, not a.no_thumbs)
