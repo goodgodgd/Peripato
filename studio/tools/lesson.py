@@ -13,7 +13,7 @@ Usage:
   lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
   lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
   lesson.py shots <dir> [sNN ...]  screenshot each scene at every step -> build/shots/sNN_k.png
-  lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words
+  lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words, takeaway/quiz fields
 """
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
 
@@ -174,6 +174,8 @@ def lint(d):
     if (d / 'glossary.json').exists():
         gl = json.loads((d / 'glossary.json').read_text(encoding='utf-8'))
     probs, chars = [], {'peri': 0, 'pato': 0}
+    n_tk = n_quiz = 0
+    answers = []
     for sd in scene_dirs(d):
         sp, hp = sd / 'script.json', sd / 'scene.html'
         if not sp.exists():
@@ -202,6 +204,25 @@ def lint(d):
                     probs.append('%s line %d: %r not in glossary.json' % (sd.name, i, ab))
             if who == 'pause' and 'sec' not in ln:
                 probs.append('%s line %d: pause without sec' % (sd.name, i))
+        tk = str(sc.get('takeaway', '')).strip()
+        if 'takeaway' in sc and not tk:
+            probs.append('%s: takeaway is empty' % sd.name)
+        if len(tk) > 70:
+            probs.append('%s: takeaway is %d chars (keep it to one short line, <= 70)' % (sd.name, len(tk)))
+        if tk:
+            n_tk += 1
+        if sc.get('quiz'):
+            n_quiz += 1
+            q = sc['quiz']
+            ch = q.get('choices') if isinstance(q, dict) else None
+            if not isinstance(q, dict) or not str(q.get('q', '')).strip() or not str(q.get('why', '')).strip() \
+                    or not isinstance(ch, list) or not 2 <= len(ch) <= 4 \
+                    or not isinstance(q.get('answer'), int) or not 0 <= q['answer'] < len(ch):
+                probs.append('%s: quiz needs q, choices (2-4), answer (index), why' % sd.name)
+            else:
+                answers.append(q['answer'])
+                if max(len(c) for c in ch) > 60:
+                    probs.append('%s: a quiz choice is over 60 chars (choices are tapped on a phone)' % sd.name)
         miss = sorted(k for k in have - used - {0})
         if miss:
             probs.append('%s: steps %s in scene.html but no line cues them' % (sd.name, miss))
@@ -211,6 +232,12 @@ def lint(d):
     tot = sum(chars.values()) or 1
     ratio = chars['pato'] / tot
     print('pato ratio %.0f%% (target 20-25%%)' % (ratio * 100))
+    n_sc = len(scene_dirs(d))
+    print('takeaway on %d/%d pages, quiz on %d pages (target: takeaway only where something must be remembered, a quiz every 3-4 pages)' % (n_tk, n_sc, n_quiz))
+    if n_tk >= n_sc - 1 and n_sc > 4:
+        probs.append('takeaway on almost every page: keep it for pages with something that must be remembered')
+    if len(answers) >= 3 and len(set(answers)) == 1:
+        probs.append('every quiz has the same answer position (%d): vary it' % (answers[0] + 1))
     print('\n'.join(probs) if probs else 'LINT CLEAN')
 
 
