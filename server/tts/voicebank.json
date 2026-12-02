@@ -1,0 +1,200 @@
+{
+ "_doc": "Fixed voices cloned from one reference clip each. See server/tts/common/voicebank.py.",
+ "voices": [
+  {
+   "id": "v01",
+   "num": 1,
+   "name": "하린",
+   "gender": "female",
+   "engine": "ming",
+   "style": "밝은 20대 후반 여성 해설자",
+   "ref_text": "트랜스포머의 셀프 어텐션은 쿼리와 키의 내적으로 가중치를 구하고, 그 가중치로 밸류를 섞습니다. 토큰이 엔개면 비용은 엔 제곱으로 늘어나요.",
+   "source": {
+    "engine": "ming",
+    "voice": "vd-peri-bright",
+    "note": "owner picked this Self-Attention sample (2026-12-02); clip kept from the settings page cache"
+   }
+  },
+  {
+   "id": "v02",
+   "num": 2,
+   "name": "하린V",
+   "gender": "female",
+   "engine": "voxcpm2",
+   "style": "1번 하린과 같은 목소리 · VoxCPM2로 복제 (2배 빠름)",
+   "ref_text": "트랜스포머의 셀프 어텐션은 쿼리와 키의 내적으로 가중치를 구하고, 그 가중치로 밸류를 섞습니다. 토큰이 엔개면 비용은 엔 제곱으로 늘어나요.",
+   "source": {
+    "note": "copy of v01.wav"
+   }
+  },
+  {
+   "id": "v03",
+   "num": 3,
+   "name": "서윤",
+   "gender": "female",
+   "engine": "ming",
+   "style": "차분한 30대 여성 강의자",
+   "ref_text": "강화학습에서 에이전트는 보상을 가장 크게 만드는 행동을 배웁니다. 처음에는 엉뚱하게 움직이지만, 시행착오를 거치면서 점점 똑똑해지죠.",
+   "source": {
+    "engine": "ming",
+    "voice": "vd-peri-calm"
+   }
+  },
+  {
+   "id": "v04",
+   "num": 4,
+   "name": "지안",
+   "gender": "female",
+   "engine": "ming",
+   "style": "안정적인 40대 여성 앵커",
+   "ref_text": "강화학습에서 에이전트는 보상을 가장 크게 만드는 행동을 배웁니다. 처음에는 엉뚱하게 움직이지만, 시행착오를 거치면서 점점 똑똑해지죠.",
+   "source": {
+    "engine": "ming",
+    "voice": "vd-peri-anchor"
+   }
+  },
+  {
+   "id": "v05",
+   "num": 5,
+   "name": "소은",
+   "gender": "female",
+   "engine": "voxcpm2",
+   "style": "차분한 30대 여성 강의자",
+   "ref_text": "강화학습에서 에이전트는 보상을 가장 크게 만드는 행동을 배웁니다. 처음에는 엉뚱하게 움직이지만, 시행착오를 거치면서 점점 똑똑해지죠.",
+   "source": {
+    "engine": "voxcpm2",
+    "voice": "peri-calm"
+   }
+  },
+  {
+   "id": "v06",
+   "num": 6,
+   "name": "유나",
+   "gender": "female",
+   "engine": "voxcpm2",
+   "style": "밝은 20대 후반 여성 해설자",
+   "ref_text": "강화학습에서 에이전트는 보상을 가장 크게 만드는 행동을 배웁니다. 처음에는 엉뚱하게 움직이지만, 시행착오를 거치면서 점점 똑똑해지죠.",
+   "source": {
+    "engine": "voxcpm2",
+    "voice": "peri-bright"
+   }
+  },
+  {
+   "id": "v07",
+   "num": 7,
+   "name": "다인",
+   "gender": "female",
+   "engine": "voxcpm2",
+   "style": "안정적인 40대 여성 앵커",
+   "ref_text": "강화학습에서 에이전트는 보상을 가장 크게 만드는 행동을 배웁니다. 처음에는 엉뚱하게 움직이지만, 시행착오를 거치면서 점점 똑똑해지죠.",
+   "source": {
+    "engine": "voxcpm2",
+    "voice": "peri-anchor"
+   }
+  },
+  {
+   "id": "v08",
+   "num": 8,
+   "name": "도윤",
+   "gender": "male",
+   "engine": "voxcpm2",
+   "style": "장난기 있는 20대 남성 (Qwen3 디자인)",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "qwen3",
+    "voice": "vd-pato-playful"
+   }
+  },
+  {
+   "id": "v09",
+   "num": 9,
+   "name": "준호",
+   "gender": "male",
+   "engine": "voxcpm2",
+   "style": "호기심 많은 남성 대학원생 (Qwen3 디자인)",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "qwen3",
+    "voice": "vd-pato-curious"
+   }
+  },
+  {
+   "id": "v10",
+   "num": 10,
+   "name": "태민",
+   "gender": "male",
+   "engine": "ming",
+   "style": "장난기 있는 20대 남성",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "ming",
+    "voice": "vd-pato-playful"
+   }
+  },
+  {
+   "id": "v11",
+   "num": 11,
+   "name": "시우",
+   "gender": "male",
+   "engine": "ming",
+   "style": "호기심 많은 남성 대학원생",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "ming",
+    "voice": "vd-pato-curious"
+   }
+  },
+  {
+   "id": "v12",
+   "num": 12,
+   "name": "현우",
+   "gender": "male",
+   "engine": "ming",
+   "style": "능청스러운 30대 남성",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "ming",
+    "voice": "vd-pato-deadpan"
+   }
+  },
+  {
+   "id": "v13",
+   "num": 13,
+   "name": "민재",
+   "gender": "male",
+   "engine": "voxcpm2",
+   "style": "장난기 있는 20대 남성",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "voxcpm2",
+    "voice": "pato-playful"
+   }
+  },
+  {
+   "id": "v14",
+   "num": 14,
+   "name": "건우",
+   "gender": "male",
+   "engine": "voxcpm2",
+   "style": "호기심 많은 남성 대학원생",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "voxcpm2",
+    "voice": "pato-curious"
+   }
+  },
+  {
+   "id": "v15",
+   "num": 15,
+   "name": "재민",
+   "gender": "male",
+   "engine": "voxcpm2",
+   "style": "능청스러운 30대 남성",
+   "ref_text": "아, 그러니까 결국 보상만 잘 정해 주면 알아서 배운다는 거네요? 와, 생각보다 단순한데요. 근데 그게 진짜 그렇게 잘 돼요?",
+   "source": {
+    "engine": "voxcpm2",
+    "voice": "pato-deadpan"
+   }
+  }
+ ]
+}

@@ -1,16 +1,22 @@
 """Voice engines and the narrator choice (SPEC 5.3).
 
-  server/tts/engines.json   engines and their voices (written when an engine is installed)
+  server/tts/engines.json   engines and their fixed voices (written when an engine is installed)
+  server/tts/voicebank.json voices cloned from one reference clip each (server/tts/common/voicebank.py);
+                            listed under their engine once the clip exists in data/voices/refs/
   data/voices/catalog.json  audition samples per voice (data/voices/<engine>/<voice>__A.wav)
   data/settings.json        {"voices": {"peri": {engine, voice, instructions?}, "pato": {...}}}
 
 Every engine speaks the same OpenAI-compatible API: POST /v1/audio/speech {input, voice, response_format:"wav",
 instructions?} -> WAV. The two Murmur services are always listed, even before engines.json exists.
+Voice-design voices (a text description, drawn again for every text) are not offered: they sound like a
+different person from sentence to sentence. The engines still have them to make the bank's reference clips.
 페리 is the female main lecturer, 파토 the male sidekick (owner's decision, 2026-12-01).
 """
-import hashlib, json, os, pathlib, re, urllib.request
+import hashlib, json, os, pathlib, re, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'server' / 'tts' / 'common'))
+import voicebank as VB  # noqa: E402
 ENGINES = ROOT / 'server' / 'tts' / 'engines.json'
 SAMPLES = ROOT / 'data' / 'voices'
 SETTINGS = pathlib.Path(os.environ.get('PERIPATO_SETTINGS') or ROOT / 'data' / 'settings.json')
@@ -46,9 +52,9 @@ TRY_LINES = [
 MURMUR = [
     {'id': 'supertonic', 'name': 'Supertonic 3 (Murmur)', 'model': 'supertonic-3', 'license': 'OpenRAIL-M',
      'url': 'http://127.0.0.1:8713/v1/audio/speech', 'device': 'CPU', 'supports_instructions': False,
-     'voices': [{'id': v, 'label': l, 'gender': 'female' if v[0] == 'F' else 'male'} for v, l in [
-         ('F1', '여성 1 (차분한 낮은 톤)'), ('F2', '여성 2 (밝고 경쾌)'), ('F3', '여성 3 (아나운서)'),
-         ('M1', '남성 1 (활기찬)'), ('M2', '남성 2 (낮고 묵직)'), ('M3', '남성 3 (신뢰감 있는 발표 톤)')]]},
+     'voices': [{'id': v, 'label': v, 'style': l, 'gender': 'female' if v[0] == 'F' else 'male'} for v, l in [
+         ('F1', '차분한 낮은 톤'), ('F2', '밝고 경쾌'), ('F3', '아나운서'),
+         ('M1', '활기찬'), ('M2', '낮고 묵직'), ('M3', '신뢰감 있는 발표 톤')]]},
 ]
 DEFAULT = {'peri': {'engine': 'supertonic', 'voice': 'F3'}, 'pato': {'engine': 'supertonic', 'voice': 'M1'}}
 
@@ -61,9 +67,12 @@ def _read(p, default):
 
 
 def engines():
-    out = {e['id']: e for e in MURMUR}
+    out = {e['id']: dict(e) for e in MURMUR}
     for e in _read(ENGINES, []):
-        out[e['id']] = e
+        out[e['id']] = dict(e)
+    for e in out.values():
+        bank = [VB.public(v) for v in VB.voices_for(e['id'])]
+        e['voices'] = bank + [v for v in e.get('voices', []) if v['id'] not in {b['id'] for b in bank}]
     return list(out.values())
 
 
@@ -105,7 +114,8 @@ def save_settings(body):
         if k in DEFAULT and x.get('engine') and x.get('voice'):
             if not _known(x['engine'], x['voice']):
                 raise KeyError('unknown voice %s/%s' % (x['engine'], x['voice']))
-            cur['voices'][k] = {'engine': x['engine'], 'voice': x['voice'], **({'instructions': x['instructions']} if x.get('instructions') else {})}
+            ins = x.get('instructions') if not voice_meta(x['engine'], x['voice']).get('bank') else None
+            cur['voices'][k] = {'engine': x['engine'], 'voice': x['voice'], **({'instructions': ins} if ins else {})}
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding='utf-8')
     return cur
@@ -122,8 +132,9 @@ def synth_raw(eid, vid, text, instructions=None, timeout=300):
     """WAV bytes from one engine. Voice-level default instructions apply when none are given."""
     e = engine(eid)
     body = {'input': text, 'voice': vid, 'response_format': 'wav'}
-    ins = instructions or voice_meta(eid, vid).get('instructions')
-    if ins and e.get('supports_instructions'):
+    meta = voice_meta(eid, vid)
+    ins = instructions or meta.get('instructions')
+    if ins and e.get('supports_instructions') and not meta.get('bank'):  # a cloned voice takes no instructions
         body['instructions'] = ins
     req = urllib.request.Request(e['url'], data=json.dumps(body).encode(), headers={'content-type': 'application/json'})
     return urllib.request.urlopen(req, timeout=timeout).read()
