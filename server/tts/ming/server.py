@@ -1,6 +1,8 @@
 """Peripato TTS engine: Ming-3.0-tts-0.5b (inclusionAI / Ant Group, MIT), released 2026-10.
 
-Two kinds of voices, all spoken with target language Korean (language_id "ko"):
+Three kinds of voices, all spoken with target language Korean (language_id "ko"):
+  - bank voices (server/tts/voicebank.json, engine "ming"): zero-shot cloning (task TTS) of a fixed reference
+    clip with its transcript. The same voice for every text; this is what lessons use.
   - "vd-*": voice design. The voice is a free-text description (Chinese, as in upstream's examples:
     the model was trained on Chinese/English captions). Fixed seed per voice.
   - "ip-*": built-in premium voices (Chinese and English native speakers reading Korean).
@@ -31,6 +33,7 @@ sys.path.insert(0, str(HERE.parent / "common"))
 
 import numpy as np  # noqa: E402
 
+import voicebank  # noqa: E402
 from ttsbase import Engine, join_pieces, make_app, split_text  # noqa: E402
 
 MODELS = Path(os.environ.get("PERIPATO_MODELS_DIR", HERE.parents[2] / "data" / "models"))
@@ -73,13 +76,23 @@ class MingEngine(Engine):
     name = "ming"
     model = "inclusionAI/Ming-3.0-tts-0.5b"
     sample_rate = 44100
-    voices = [{k: v for k, v in x.items() if k not in ("seed", "ip")} for x in VOICES]
     default_voice = "vd-peri-calm"
     supports_instructions = True
 
     def __init__(self):
         self._m = None
-        self._full = {v["id"]: v for v in VOICES}
+        self._design = {v["id"]: v for v in VOICES}
+
+    @property
+    def voices(self):
+        own = [{k: v for k, v in x.items() if k not in ("seed", "ip")} for x in VOICES]
+        return [voicebank.public(v) for v in voicebank.voices_for(self.name)] + own
+
+    def _full(self, vid):
+        for v in voicebank.voices_for(self.name):
+            if v["id"] == vid:
+                return v
+        return self._design[vid]
 
     @property
     def loaded(self):
@@ -111,7 +124,9 @@ class MingEngine(Engine):
             mb.torch.bfloat16 = getattr(torch, DTYPE)
         from ming_tts import MingTTS
 
-        m = MingTTS(str(MODEL_DIR), device="cuda:0", text_normalization=False)
+        # cache_prompts=False: encoding a prompt samples noise, so a cached prompt would make the output depend on
+        # which request came first. Encoding again each time (under the voice's seed) keeps it deterministic.
+        m = MingTTS(str(MODEL_DIR), device="cuda:0", text_normalization=False, cache_prompts=False)
         if DTYPE != "bfloat16":
             m.model.to(getattr(torch, DTYPE))
             m.model.llm_dytpe = getattr(torch, DTYPE)
@@ -124,8 +139,10 @@ class MingEngine(Engine):
     def synthesize(self, text, voice, instructions, speed, seed):
         import torch
 
-        full = self._full[voice["id"]]
-        if "ip" in full and instructions:
+        full = self._full(voice["id"])
+        if "ref" in full:  # bank voice: clone the reference clip; instructions do not apply
+            kw = dict(task="TTS", prompt_wav_path=full["ref"], prompt_text=full["ref_text"], use_spk_emb=True)
+        elif "ip" in full and instructions:
             kw = dict(task="FREEFORM", instruction=instructions, use_zero_spk_emb=True)
         elif "ip" in full:
             kw = dict(task="IP", controls={"ip": full["ip"]}, use_zero_spk_emb=True)
@@ -134,7 +151,7 @@ class MingEngine(Engine):
                       use_zero_spk_emb=True)
         chunks = []
         for piece in split_text(text):
-            torch.manual_seed(seed if seed is not None else full["seed"])
+            torch.manual_seed(seed if seed is not None else full.get("seed", 0))
             with torch.inference_mode():
                 wav = self._m.synthesize(text=piece, language_id="ko", max_length=MAX_LENGTH, **kw)
             chunks.append(wav.reshape(-1).float().cpu().numpy())

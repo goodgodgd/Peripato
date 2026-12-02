@@ -4,6 +4,9 @@ Voices are voice-design prompts: VoxCPM2 reads a description in parentheses in f
 "(A calm woman in her thirties...)안녕하세요", and needs no reference audio. Each voice has a fixed seed;
 the timbre can still drift a little between different texts. `instructions` in the request replaces the
 voice's description. `speed` is ignored.
+Bank voices (server/tts/voicebank.json, engine "voxcpm2") clone a fixed reference clip instead: the clip is
+given both as reference audio and as a continuation prompt with its transcript, so every text gets the
+same voice. Instructions do not apply to them.
 
 The checkpoint is bf16; the RTX 2080 Ti has no bf16 kernels, so the runtime dtype is forced to
 PERIPATO_VOXCPM_DTYPE (default float16) by replacing voxcpm's dtype picker.
@@ -25,6 +28,7 @@ sys.path.insert(0, str(HERE.parent / "common"))
 
 import numpy as np  # noqa: E402
 
+import voicebank  # noqa: E402
 from ttsbase import Engine, join_pieces, make_app, split_text  # noqa: E402
 
 MODELS = Path(os.environ.get("PERIPATO_MODELS_DIR", HERE.parents[2] / "data" / "models"))
@@ -58,13 +62,23 @@ class VoxEngine(Engine):
     name = "voxcpm2"
     model = "openbmb/VoxCPM2"
     sample_rate = 48000
-    voices = [{k: v for k, v in x.items() if k != "seed"} for x in VOICES]
     default_voice = "peri-calm"
     supports_instructions = True
 
     def __init__(self):
         self._m = None
-        self._full = {v["id"]: v for v in VOICES}
+        self._design = {v["id"]: v for v in VOICES}
+
+    @property
+    def voices(self):
+        own = [{k: v for k, v in x.items() if k != "seed"} for x in VOICES]
+        return [voicebank.public(v) for v in voicebank.voices_for(self.name)] + own
+
+    def _full(self, vid):
+        for v in voicebank.voices_for(self.name):
+            if v["id"] == vid:
+                return v
+        return self._design[vid]
 
     @property
     def loaded(self):
@@ -85,13 +99,16 @@ class VoxEngine(Engine):
     def synthesize(self, text, voice, instructions, speed, seed):
         import torch
 
-        full = self._full[voice["id"]]
-        desc = instructions if instructions is not None else full["instructions"]
+        full = self._full(voice["id"])
+        if "ref" in full:
+            desc, clone = None, dict(reference_wav_path=full["ref"], prompt_wav_path=full["ref"], prompt_text=full["ref_text"])
+        else:
+            desc, clone = (instructions if instructions is not None else full["instructions"]), {}
         chunks = []
         for piece in split_text(text):
-            torch.manual_seed(seed if seed is not None else full["seed"])
+            torch.manual_seed(seed if seed is not None else full.get("seed", 0))
             wav = self._m.generate(text=f"({desc}){piece}" if desc else piece, cfg_value=CFG,
-                                   inference_timesteps=STEPS, normalize=False, denoise=False)
+                                   inference_timesteps=STEPS, normalize=False, denoise=False, **clone)
             chunks.append(np.asarray(wav, dtype=np.float32))
         return join_pieces(chunks, self.sample_rate)
 

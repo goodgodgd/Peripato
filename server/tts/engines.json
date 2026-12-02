@@ -17,25 +17,25 @@
   "voices": [
    {
     "id": "F1",
-    "label": "Supertonic 여성 1 (차분한 낮은 톤)",
+    "label": "F1",
     "gender": "female",
     "style": "차분한 낮은 톤"
    },
    {
     "id": "F2",
-    "label": "Supertonic 여성 2 (밝고 경쾌)",
+    "label": "F2",
     "gender": "female",
     "style": "밝고 경쾌"
    },
    {
     "id": "F3",
-    "label": "Supertonic 여성 3 (아나운서)",
+    "label": "F3",
     "gender": "female",
     "style": "아나운서"
    },
    {
     "id": "M1",
-    "label": "Supertonic 남성 1 (활기찬)",
+    "label": "M1",
     "gender": "male",
     "style": "활기찬"
    }
@@ -53,22 +53,8 @@
   "supports_instructions": true,
   "readings": {},
   "readings_note": "reads the test terms correctly as written",
-  "voices": [
-   {
-    "id": "vd-pato-playful",
-    "label": "디자인 · 장난기 있는 20대 남성",
-    "gender": "male",
-    "style": "가볍고 재치 있는 맞장구",
-    "instructions": "A Korean man in his mid twenties. Playful, light and witty, bright mid pitch, casual Seoul speech, slightly fast, voice rising at the end as if joking with a friend."
-   },
-   {
-    "id": "vd-pato-curious",
-    "label": "디자인 · 호기심 많은 남성 대학원생",
-    "gender": "male",
-    "style": "엉뚱하게 묻는 학생",
-    "instructions": "A Korean male graduate student in his twenties. Curious and a bit goofy, asks questions with surprised intonation, friendly relaxed voice, natural conversational pace."
-   }
-  ]
+  "voices": [],
+  "voices_note": "voice-design voices are not listed (they drift between texts); this engine's voices come from server/tts/voicebank.json"
  },
  {
   "id": "voxcpm2",
@@ -85,43 +71,8 @@
    "VGGT": "브이지지티"
   },
   "readings_note": "misreads 'Loop Closure' (heard as '클로저블')",
-  "voices": [
-   {
-    "id": "peri-calm",
-    "label": "디자인 · 차분한 30대 여성 강의자",
-    "gender": "female",
-    "style": "차분하고 또렷한 설명조",
-    "instructions": "A Korean woman in her early thirties, a university lecturer, calm and clear voice, steady pace, warm but focused"
-   },
-   {
-    "id": "peri-bright",
-    "label": "디자인 · 밝은 20대 후반 여성 해설자",
-    "gender": "female",
-    "style": "밝고 생기 있는 해설",
-    "instructions": "A young Korean woman in her late twenties, bright and lively science presenter, friendly and curious tone"
-   },
-   {
-    "id": "peri-anchor",
-    "label": "디자인 · 안정적인 40대 여성 앵커",
-    "gender": "female",
-    "style": "낮고 신뢰감 있는 낭독",
-    "instructions": "A Korean woman in her forties, news anchor voice, low and stable, precise and trustworthy"
-   },
-   {
-    "id": "pato-playful",
-    "label": "디자인 · 장난기 있는 20대 남성",
-    "gender": "male",
-    "style": "가볍고 재치 있는 맞장구",
-    "instructions": "A young Korean man in his mid twenties, playful and witty, light bright voice, slightly fast, joking with a friend"
-   },
-   {
-    "id": "pato-curious",
-    "label": "디자인 · 호기심 많은 남성 대학원생",
-    "gender": "male",
-    "style": "엉뚱하게 묻는 학생",
-    "instructions": "A Korean male graduate student, curious and a bit goofy, surprised questioning tone, friendly relaxed voice"
-   }
-  ]
+  "voices": [],
+  "voices_note": "voice-design voices are not listed (they drift between texts); this engine's voices come from server/tts/voicebank.json"
  },
  {
   "id": "ming",
@@ -139,28 +90,7 @@
    "1킬로미터": "일 킬로미터"
   },
   "readings_note": "skips the English in parentheses; one voice read '1킬로미터' as '질틈'",
-  "voices": [
-   {
-    "id": "vd-peri-calm",
-    "label": "디자인 · 차분한 30대 여성 강의자",
-    "gender": "female",
-    "style": "차분하고 또렷한 설명조",
-    "instructions": "三十岁出头的女性大学讲师，用标准首尔口音的韩语讲课。声音清晰沉稳，中低音，吐字精准，语速平稳从容，温和而专注，像在耐心地向学生解释一个概念。"
-   },
-   {
-    "id": "vd-peri-bright",
-    "label": "디자인 · 밝은 20대 후반 여성 해설자",
-    "gender": "female",
-    "style": "밝고 생기 있는 해설",
-    "instructions": "二十多岁的年轻女性科普主持人，用标准韩语讲解。声音明亮有活力，中高音，语气亲切好奇，重点词加重，语速稍快。"
-   },
-   {
-    "id": "vd-peri-anchor",
-    "label": "디자인 · 안정적인 40대 여성 앵커",
-    "gender": "female",
-    "style": "낮고 신뢰감 있는 낭독",
-    "instructions": "四十岁左右的女性新闻主播，用标准韩语播报。声音低沉稳定、有共鸣，吐字非常清晰，语气可信而冷静，节奏均匀。"
-   }
-  ]
+  "voices": [],
+  "voices_note": "voice-design voices are not listed (they drift between texts); this engine's voices come from server/tts/voicebank.json"
  }
 ]

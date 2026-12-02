@@ -172,6 +172,8 @@ async function settingsView(){
   function draw(){
     const voices = [], cur = lineOf(tab);
     data.engines.forEach(e => (e.voices || []).forEach(v => { if(v.gender === ROLES[tab].gender && (eng === 'all' || eng === e.id)) voices.push({e, v}); }));
+    voices.sort((a, b) => (a.v.bank ? 0 : 1) - (b.v.bank ? 0 : 1) || (a.v.bank && b.v.bank ? parseInt(a.v.label) - parseInt(b.v.label) : 0));  // numbered (fixed) voices first
+    const engs = data.engines.filter(e => (e.voices || []).some(v => v.gender === ROLES[tab].gender));
     $('#app').innerHTML = `<div class="page settings">
       <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a><nav class="crumb"><a href="#/">강의</a><span>›</span><b>설정 · 목소리</b></nav><span class="sp"></span></div>
       <div class="head"><div><h1>목소리</h1><p>강의 음성을 만들 때 쓰는 두 화자의 목소리입니다. 바꾸면 <b>앞으로 만드는 강의</b>에 적용됩니다. 이미 만든 강의는 아래에서 새 목소리로 다시 만들 수 있습니다.</p></div></div>
@@ -192,7 +194,7 @@ async function settingsView(){
         <div class="chips">${tries.map(x => `<button data-line="${esc(x.id)}" class="${x.id===cur.id?'on':''}">${esc(x.title)}<em>${x.who==='pato'?'파토':'페리'}</em></button>`).join('')}</div>
         <p class="ltx">${esc(cur.text)}</p>
       </div>
-      <div class="chips">${['all', ...data.engines.map(e => e.id)].map(id => `<button data-e="${id}" class="${id===eng?'on':''}">${id==='all'?'전체 엔진':esc(data.engines.find(e=>e.id===id).name)}</button>`).join('')}</div>
+      <div class="chips">${['all', ...engs.map(e => e.id)].map(id => `<button data-e="${id}" class="${id===eng?'on':''}">${id==='all'?'전체 엔진':esc(data.engines.find(e=>e.id===id).name)}</button>`).join('')}</div>
       <div class="vlist">${voices.map(({e, v}) => {
         const sm = sample(e.id, v.id, ROLES[tab].line), on = sel[tab].engine === e.id && sel[tab].voice === v.id;
         return `<div class="vrow ${on?'on':''}">
@@ -201,7 +203,7 @@ async function settingsView(){
           <button class="pill sm vplay hear" data-e="${e.id}" data-v="${v.id}" aria-label="${esc(v.label || v.id)} 듣기">${IC.play}<span>듣기</span></button>
           <button class="pill sm ${on?'pri':''}" data-sel="${e.id}|${v.id}">${on ? '선택됨' : '선택'}</button></div>`;
       }).join('') || '<div class="empty">이 엔진에는 맞는 목소리가 없습니다.</div>'}</div>
-      ${(() => { const e = data.engines.find(e => e.id === sel[tab].engine); return e?.supports_instructions ? `<div class="instr"><label>${ROLES[tab].name}의 말투 지시 <span>(${esc(e.name)}만 지원)</span></label><input id="instr" value="${esc(sel[tab].instructions || '')}" placeholder="예: 차분하고 또렷하게, 중요한 단어에서 살짝 힘을 준다"><button class="pill sm" id="instrSave">적용</button></div>` : ''; })()}
+      ${(() => { const e = data.engines.find(e => e.id === sel[tab].engine), v = e?.voices.find(v => v.id === sel[tab].voice); return e?.supports_instructions && !v?.bank ? `<div class="instr"><label>${ROLES[tab].name}의 말투 지시 <span>(${esc(e.name)}만 지원)</span></label><input id="instr" value="${esc(sel[tab].instructions || '')}" placeholder="예: 차분하고 또렷하게, 중요한 단어에서 살짝 힘을 준다"><button class="pill sm" id="instrSave">적용</button></div>` : ''; })()}
       <div class="toastp" id="toastp"></div>
     </div>`;
     $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
