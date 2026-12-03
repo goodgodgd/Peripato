@@ -1,0 +1,5 @@
+# Peripato web server (server/peripato). TTS engines under server/tts/* have their own venvs.
+fastapi==0.165.0
+uvicorn==0.55.0
+numpy==2.5.5
+imageio-ffmpeg==0.8.2

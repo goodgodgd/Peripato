@@ -7,7 +7,8 @@
   /themes/...            design/themes (theme CSS used by scenes)
 
 Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1 --port 8790
-Reach it over the tailnet with Tailscale Serve (SPEC 5.7); never bind a public interface.
+Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
+never bind a public interface.
 """
 import json, os, pathlib, urllib.request
 

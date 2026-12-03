@@ -1,0 +1,12 @@
+# How Murmur runs Peripato at https://<ID>.<tailnet>/peripato/ (Murmur SPEC 7.4.1, V2-97).
+# Deploy: merge a PR to main, then `murmur app deploy <ID> peripato` (pulls, runs setup, restarts).
+# Murmur gives HOST=127.0.0.1, PORT, BASE_PATH=/peripato and DATA_DIR. Only the web server runs here;
+# the TTS engines (server/tts/*) are started separately.
+
+start = "server/.venv/bin/uvicorn peripato.app:app --app-dir server --host $HOST --port $PORT --log-level warning"
+
+# Safe to run again on every deploy.
+setup = "sh server/setup.sh"
+
+# The code reads ROOT/data (lessons, voices, settings): point it at the one real data folder.
+links = { data = "{DATA_DIR}" }
