@@ -65,7 +65,9 @@ Google NotebookLM과 비슷하지만, **모션 그래픽 슬라이드 + 2인 음
 
 - 서버: bear (RTX 2080 Ti 11GB × 2). 나중에 RTX 3090 서버로 옮길 수 있다.
 - 음성 서비스 참고: `/home/ian/.murmur/repo/voice/services/` — STT `faster-whisper large-v3-turbo`(포트 8701), TTS Supertonic 3(8713, CPU, 목소리 F1~F5·M1~M5), Fish S2 Pro(8716, GPU, 비상업 라이선스). 비교 기록은 Murmur `SPEC.html` 9절.
-- 연결은 Tailscale Serve(HTTPS). 서버를 공용 인터넷에 노출하지 않는다. 학생도 같은 tailnet에 있으므로 따로 로그인을 만들지 않고 Tailscale 신원으로 누구인지 안다.
+- 연결은 Tailscale(HTTPS). 서버를 공용 인터넷에 노출하지 않는다. 웹 앱 주소는 **https://ian.tail595f6a.ts.net/peripato/** 이다. Murmur Hub가 토큰 로그인으로 문을 지키고 `127.0.0.1`의 웹 서버로 넘긴다(Murmur V2-97). 화면의 주소는 상대 경로로 쓴다.
+- 배포: **PR 머지 → `murmur app deploy ian peripato`**. 실행 방법은 `murmur-app.toml`. 배포 코드는 `~/.murmur/users/ian/apps/peripato/`(손대지 않는다), 데이터는 `~/.murmur/users/ian/apps-data/peripato/` 한 벌이고 개발 폴더의 `data/`는 그리로 가는 링크다.
+- 개발 중인 서버를 폰에서 보려면 다른 포트로 띄우고(`--host 127.0.0.1 --port 8791`) `murmur app add ian peripato-dev --port 8791`로 붙인다 → `/peripato-dev/`.
 
 세부 기술 옵션과 근거는 **[SPEC.html](SPEC.html)**, 조사 자료는 **[research/](research/)**, 화면·슬라이드 디자인 시안은 **[design/](design/)** (`design/index.html`부터 연다).
 
@@ -94,6 +96,7 @@ Google NotebookLM과 비슷하지만, **모션 그래픽 슬라이드 + 2인 음
 ```
 Peripato/
 ├── CLAUDE.md          # 이 문서: 목표와 원칙 (개발 세션용)
+├── murmur-app.toml    # Murmur가 배포 사본을 설치·실행하는 방법 (start·setup·data 링크)
 ├── .claude/skills/    # 강의 유형별 스킬, 장면 작성·시각화·검수 스킬, 테마·템플릿 스킬(theme-templates). 개발 세션과 강의 생성 세션이 함께 쓴다
 ├── SPEC.html          # 기술 사양, 결정 사항, 강의 유형별 설계 (브라우저로 열기)
 ├── research/          # 심화 조사 결과 (TTS, 강제 정렬, headless, 논문·코드 파이프라인 등)
@@ -102,7 +105,7 @@ Peripato/
 │   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md)
 ├── server/            # FastAPI 서버 (server/.venv, git 제외)
 │   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voices.py
-│   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 실행: cd server && .venv/bin/uvicorn peripato.app:app --port 8790. bear에서는 사용자 systemd 서비스 peripato-web(웹 서버)·peripato-ts(tailnet 노드 peripato)로 상시 실행
+│   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 새 환경 설치: sh server/setup.sh. 개발 실행: cd server && .venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 상시 실행은 Murmur 앱 서비스 murmur-app-ian-peripato(배포 사본, 포트 8790)
 ├── studio/            # 서버의 Claude Code가 작업하는 공간의 템플릿
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
 │   └── tools/         #   lesson.py (init·deck·check·shots·lint) 등 검사 도구
