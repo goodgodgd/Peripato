@@ -4,7 +4,8 @@
   server/tts/voicebank.json voices cloned from one reference clip each (server/tts/common/voicebank.py);
                             listed under their engine once the clip exists in data/voices/refs/
   data/voices/catalog.json  audition samples per voice (data/voices/<engine>/<voice>__A.wav)
-  data/settings.json        {"voices": {"peri": {engine, voice, instructions?}, "pato": {...}}}
+  data/settings.json        {"voices": {"peri": {engine, voice, instructions?}, "pato": {...}},
+                             "hidden": ["<engine>/<voice>", ...]}   voices deleted on the settings page
 
 Every engine speaks the same OpenAI-compatible API: POST /v1/audio/speech {input, voice, response_format:"wav",
 instructions?} -> WAV. The two Murmur services are always listed, even before engines.json exists.
@@ -66,6 +67,12 @@ def _read(p, default):
         return default
 
 
+def hidden():
+    """Voices the owner deleted on the settings page. Only hidden: bank clips and voicebank.json stay as they are,
+    so taking an entry out of this list brings the voice back."""
+    return set(_read(SETTINGS, {}).get('hidden') or [])
+
+
 def engines():
     out = {e['id']: dict(e) for e in MURMUR}
     for e in _read(ENGINES, []):
@@ -73,6 +80,9 @@ def engines():
     for e in out.values():
         bank = [VB.public(v) for v in VB.voices_for(e['id'])]
         e['voices'] = bank + [v for v in e.get('voices', []) if v['id'] not in {b['id'] for b in bank}]
+    gone = hidden()
+    for e in out.values():
+        e['voices'] = [v for v in e['voices'] if '%s/%s' % (e['id'], v['id']) not in gone]
     return list(out.values())
 
 
@@ -116,9 +126,27 @@ def save_settings(body):
                 raise KeyError('unknown voice %s/%s' % (x['engine'], x['voice']))
             ins = x.get('instructions') if not voice_meta(x['engine'], x['voice']).get('bank') else None
             cur['voices'][k] = {'engine': x['engine'], 'voice': x['voice'], **({'instructions': ins} if ins else {})}
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding='utf-8')
+    _write(dict(_read(SETTINGS, {}), voices=cur['voices']))
     return cur
+
+
+def _write(s):
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    tmp = SETTINGS.with_suffix('.part')
+    tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp.replace(SETTINGS)
+
+
+def delete_voice(eid, vid):
+    """Hide one voice from the settings page and the narrator choice. A voice in use by 페리 or 파토 is refused."""
+    if not _known(eid, vid):
+        raise KeyError('unknown voice %s/%s' % (eid, vid))
+    used = [k for k, x in settings()['voices'].items() if x['engine'] == eid and x['voice'] == vid]
+    if used:
+        raise ValueError(used)
+    s = _read(SETTINGS, {})
+    s['hidden'] = sorted(set(s.get('hidden') or []) | {'%s/%s' % (eid, vid)})
+    _write(s)
 
 
 def voice_meta(eid, vid):
