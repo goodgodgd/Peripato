@@ -89,6 +89,18 @@ def put_settings(body: dict = Body(...)):
     return V.save_settings(body)
 
 
+@app.delete('/api/voices/{eid}/{vid}')
+def delete_voice(eid: str, vid: str):
+    """Delete (hide) one voice from the list. 409 when 페리 or 파토 uses it."""
+    try:
+        V.delete_voice(eid, vid)
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(409, 'in use by ' + ','.join(e.args[0]))
+    return voices()
+
+
 @app.post('/api/tts/try')
 def tts_try(body: dict = Body(...)):
     """One voice reading an example sentence ({line: id}, glossary applied) or a custom one ({text}); cached."""

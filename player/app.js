@@ -201,6 +201,7 @@ async function settingsView(){
           <div class="vt"><b>${esc(v.label || v.id)}</b><span>${esc(e.name)}${v.style ? ' · ' + esc(v.style) : ''}</span>
             <span class="tags">${e.device ? `<i>${esc(e.device)}</i>` : ''}${sm && sm.rtf != null ? `<i title="합성 시간 / 음성 길이">속도 ${(+sm.rtf).toFixed(2)}</i>` : ''}${sm && sm.cer != null ? `<i class="${sm.cer > 0.15 ? 'warn' : ''}" title="받아쓰기 오류율 (낮을수록 또렷)">오류 ${Math.round(sm.cer*100)}%</i>` : ''}${e.license ? `<i title="${esc(e.license)}">${esc(e.license.split(/[(;,]/)[0].replace(/^weights\s+/i, '').trim())}</i>` : ''}</span></div>
           <button class="pill sm vplay hear" data-e="${e.id}" data-v="${v.id}" aria-label="${esc(v.label || v.id)} 듣기">${IC.play}<span>듣기</span></button>
+          <button class="pill sm vdel" data-del="${e.id}|${v.id}" aria-label="${esc(v.label || v.id)} 삭제" title="목록에서 삭제"><span>삭제</span></button>
           <button class="pill sm ${on?'pri':''}" data-sel="${e.id}|${v.id}">${on ? '선택됨' : '선택'}</button></div>`;
       }).join('') || '<div class="empty">이 엔진에는 맞는 목소리가 없습니다.</div>'}</div>
       ${(() => { const e = data.engines.find(e => e.id === sel[tab].engine), v = e?.voices.find(v => v.id === sel[tab].voice); return e?.supports_instructions && !v?.bank ? `<div class="instr"><label>${ROLES[tab].name}의 말투 지시 <span>(${esc(e.name)}만 지원)</span></label><input id="instr" value="${esc(sel[tab].instructions || '')}" placeholder="예: 차분하고 또렷하게, 중요한 단어에서 살짝 힘을 준다"><button class="pill sm" id="instrSave">적용</button></div>` : ''; })()}
@@ -215,6 +216,17 @@ async function settingsView(){
     $$('[data-sel]').forEach(b => b.onclick = async () => {
       const [e, v] = b.dataset.sel.split('|'); sel[tab] = {engine:e, voice:v};
       await save(); draw(); toastPage(`${ROLES[tab].name}: ${vlabel(sel[tab])}`);
+    });
+    $$('[data-del]').forEach(b => b.onclick = () => {
+      const [e, v] = b.dataset.del.split('|'), name = vlabel({engine:e, voice:v});
+      const user = Object.keys(sel).find(k => sel[k].engine === e && sel[k].voice === v);
+      if(user) return toastPage(`${ROLES[user].name}가 쓰는 목소리입니다. 다른 목소리를 고른 뒤 삭제하세요`);
+      confirmBox('이 목소리를 삭제할까요?', `<b>${esc(name)}</b><br>목록과 화자 선택지에서 사라집니다.`, '삭제', async () => {
+        stopClip();
+        const r = await fetch(`api/voices/${encodeURIComponent(e)}/${encodeURIComponent(v)}`, {method:'DELETE'});
+        if(!r.ok) return toastPage('삭제하지 못했습니다: ' + (await r.text()).slice(0, 100));
+        Object.assign(data, await r.json()); draw(); toastPage('삭제했습니다: ' + name);
+      });
     });
     $('#dialog').onclick = async e => { const b = e.currentTarget; if(b.classList.contains('on')) return stopClip(); if(await hear(sel.peri, b, {line:'A'})) await hear(sel.pato, b, {line:'B'}); };
     $('#tryGo').onclick = e => { const t = $('#tryText').value.trim(); if(t) hear(sel[tab], e.currentTarget, {text: t}); else toastPage('문장을 넣어 주세요'); };
@@ -261,6 +273,21 @@ async function settingsView(){
   }
   draw();
   loadRs();
+}
+// in-page confirmation (no window.confirm: it blocks the page and looks foreign on phones)
+function confirmBox(title, html, okLabel, onOk){
+  const old = $('.cfm'); if(old) old.parentNode.removeChild(old);
+  const box = document.createElement('div'); box.className = 'cfm';
+  box.innerHTML = `<div class="cfm-in" role="alertdialog" aria-modal="true"><h3>${esc(title)}</h3><p>${html}</p>
+    <div class="cfm-b"><button class="pill" data-x>취소</button><button class="pill danger" data-ok>${esc(okLabel)}</button></div></div>`;
+  document.body.appendChild(box);
+  const key = k => { if(k.key === 'Escape'){ k.stopPropagation(); close(); } };
+  const close = () => { if(box.parentNode) box.parentNode.removeChild(box); document.removeEventListener('keydown', key, true); };
+  document.addEventListener('keydown', key, true);
+  box.onclick = k => { if(k.target === box) close(); };
+  $('[data-x]', box).onclick = close;
+  $('[data-ok]', box).onclick = () => { close(); onOk(); };
+  $('[data-x]', box).focus();
 }
 function toastPage(msg){ const e = $('#toastp'); if(!e) return; e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 2000); }
 

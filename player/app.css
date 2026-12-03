@@ -297,3 +297,15 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .qact .pill.pri{min-width:120px;justify-content:center}
 .qscore{padding:2px 12px;border-radius:14px;background:var(--ui-ac-soft);color:var(--ui-ac);font-weight:800;font-size:14px}
 @media (orientation:landscape) and (max-height:520px){.qbox{gap:8px}.qo{min-height:46px;padding:6px 14px}.qq{font-size:18px}}
+
+/* settings: delete a voice (in-page confirmation) */
+.vrow .vdel{color:var(--ui-tx2)}
+.vrow .vdel:hover,.vrow .vdel:focus-visible{color:#e5736b;outline:none}
+.cfm{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
+.cfm-in{width:min(100%,380px);padding:20px 20px 16px;border-radius:16px;background:var(--ui-bg2);border:1px solid var(--ui-line);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.cfm-in h3{margin:0 0 8px;font-size:18px}
+.cfm-in p{margin:0 0 16px;font-size:14px;line-height:1.55;color:var(--ui-tx2)}
+.cfm-in p b{color:var(--ui-tx)}
+.cfm-b{display:flex;justify-content:flex-end;gap:8px}
+.cfm-b .pill{background:var(--ui-bg3);color:var(--ui-tx)}
+.cfm-b .pill.danger{background:#c9483e;color:#fff}
