@@ -51,6 +51,17 @@ def scene_dirs(d):
     return sorted(p for p in (d / 'scenes').iterdir() if p.is_dir() and re.match(r's\d\d$', p.name))
 
 
+def deck_pages(d):
+    """The scene folders that are pages of the deck, in page order (#1, #2, ...): those with a scene.html."""
+    return [s for s in scene_dirs(d) if (s / 'scene.html').exists()]
+
+
+def theme_of(outline):
+    """The lesson's theme: the outline's, else the one of its lecture type. The deck (check, shots, thumbnails)
+    and lesson.json (the player) must show the same one."""
+    return outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
+
+
 def init(d, typ, theme=None, title=None):
     d = pathlib.Path(d)
     if typ not in TYPES:
@@ -93,12 +104,9 @@ document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split
 
 def deck(d):
     d, outline = load(d)
-    theme = outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
-    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme)
-    for sd in scene_dirs(d):
+    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme_of(outline))
+    for sd in deck_pages(d):
         f = sd / 'scene.html'
-        if not f.exists():
-            continue
         frag = f.read_text(encoding='utf-8').strip()
         if not frag.startswith('<section'):
             sys.exit('%s: must be one <section class="slide"> fragment' % f)
@@ -155,7 +163,7 @@ def shots(d, only=()):
     out = d / 'build' / 'shots'
     out.mkdir(parents=True, exist_ok=True)
     made = []
-    for n, sd in enumerate([s for s in scene_dirs(d) if (s / 'scene.html').exists()], 1):
+    for n, sd in enumerate(deck_pages(d), 1):
         if only and sd.name not in only:
             continue
         for k in steps_of((sd / 'scene.html').read_text(encoding='utf-8')):

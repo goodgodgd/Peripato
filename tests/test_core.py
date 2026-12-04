@@ -134,6 +134,23 @@ class Packaging(unittest.TestCase):
         warned = [c.args[0] for c in said.call_args_list if 'cue_at' in str(c.args[0])]
         self.assertEqual(warned, ["s01: cue_at word 'Net' is not in the spoken line; its cue falls at the line start"])
 
+    def test_a_lesson_without_a_theme_gets_the_one_of_its_type_everywhere(self):
+        d, L = self.package({'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}}, {'type': 'theory', 'title': 't'})
+        (d / 'scenes' / 's01' / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
+        self.assertEqual(L['theme'], 'sumi')                                    # what the player loads
+        self.assertIn('/sumi/theme.css', lessontool.deck(d).read_text(encoding='utf-8'))   # what check, shots and thumbnails show
+        self.assertEqual(lessontool.theme_of({'type': 'theory', 'theme': 'linen'}), 'linen')
+        self.assertEqual(lessontool.theme_of({}), 'quarterly')
+
+    def test_thumbnails_use_the_page_numbers_of_the_deck(self):
+        d, _ = self.package({sid: {'lines': [{'who': 'peri', 'text': '하나.'}]} for sid in ('s01', 's02', 's03')})
+        for sid in ('s01', 's03'):      # s02 has a script but no page yet: the deck skips it
+            (d / 'scenes' / sid / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
+        with mock.patch.object(lessontool, 'chrome') as chrome:
+            P.thumbs(d, ['s01', 's02', 's03'])
+        shot = [(pathlib.Path(c.args[2].split('=', 1)[1]).stem, c.args[3].rsplit('?', 1)[1]) for c in chrome.call_args_list]
+        self.assertEqual(shot, [('s01', 'thumb#1'), ('s03', 'thumb#2')])
+
     def test_takeaway_and_quiz_times(self):
         lines = [{'who': 'peri', 't0': 10.0, 't1': 12.0}, {'who': 'pause', 't0': 12.3, 't1': 14.0}]
         ex = P.page_extras({'takeaway': ' 한 줄 ', 'quiz': dict(QUIZ, extra='dropped')}, 5.0, 14.0, lines)
