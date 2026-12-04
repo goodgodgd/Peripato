@@ -18,14 +18,14 @@
 | "강화학습 기초", "SLAM 입문" 같은 분야 | 원천 이론 (시리즈) | `lecture-theory` |
 | 도구·프레임워크 ("PyTorch", "ROS 2", "Hydra") | 기술 스택 | `lecture-stack` |
 
-모든 유형에서 함께 쓰는 스킬: **`youtube-research`(antigravity 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
+모든 유형에서 함께 쓰는 스킬: **`youtube-research`(Claude 헤드리스 세션으로 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), `concept-viz`(개념 종류별 시각 패턴·연출 원칙·구현 기법), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
 각 유형 스킬은 **1. 자료조사 방법**과 **2. 강의 구현 방법**으로 되어 있다. 그 순서대로 따른다.
 유형이 애매하면 가장 가까운 것을 고르고 `outline.json`의 `type_reason`에 이유를 적는다. 사용자에게 묻지 않는다.
 
 ## 3. 공통 진행 순서 (파일로 남기며 진행한다)
 
 1. `sources/` — 원문·코드·교재를 받는다. 출처마다 `sources/index.json`에 URL·버전(커밋 해시)·받은 날짜.
-   **동시에** `youtube-research`로 antigravity(Gemini 4 Neon medium)를 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
+   **동시에** `youtube-research`로 유튜브 조사용 Claude 세션(`claude -p --model sonnet`)을 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
 4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.

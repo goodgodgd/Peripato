@@ -1,6 +1,6 @@
 ---
 name: lecture-paper-review
-description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato 리뷰 강의를 만들 때 쓴다. 자료조사(원문 LaTeX, 공식 GitHub 코드와 참조 코드, 선행·후속 연구, antigravity 유튜브 조사)와 강의 구현(고정 11장면 형식, 코드로 새로 그린 구조도, 시각화 패턴, 2인 대본)을 정한다.
+description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato 리뷰 강의를 만들 때 쓴다. 자료조사(원문 LaTeX, 공식 GitHub 코드와 참조 코드, 선행·후속 연구, Claude 유튜브 조사)와 강의 구현(고정 11장면 형식, 코드로 새로 그린 구조도, 시각화 패턴, 2인 대본)을 정한다.
 ---
 
 # 논문 리뷰 강의
@@ -18,11 +18,11 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 5. **맥락**: 직전 선행 연구 1–3편, 주요 후속 연구 2–4편 (Semantic Scholar/OpenAlex).
 
 ### 1.2 유튜브 조사 (필수, `youtube-research` 스킬)
-- 1.1과 병렬로 antigravity를 부른다. 검색어: 논문명 + explained, 약칭 + architecture, 저자 발표 영상.
+- 1.1과 병렬로 유튜브 조사 세션(`claude -p`)을 띄운다. 검색어: 논문명 + explained, 약칭 + architecture, 저자 발표 영상.
 - 특히 받아 올 것: **20초 장난감 반례**(기존 방법이 왜 실패하나를 2D 점 몇 개로), 청취자가 가장 헷갈리는 수식 항, 구조를 거시→미시로 푸는 순서, 학습/추론 차이를 보여 주는 방법.
 
 ### 1.3 산출물
-`sources/index.json`(URL·커밋·날짜·agy conversation_id), `sources/youtube_research.json`, `notes.md`(유튜브 참고 절 포함), `arch.json`, `glossary.json`.
+`sources/index.json`(URL·커밋·날짜·유튜브 조사 session_id), `sources/youtube_research.json`, `notes.md`(유튜브 참고 절 포함), `arch.json`, `glossary.json`.
 
 ## 2. 강의 구현 방법
 
