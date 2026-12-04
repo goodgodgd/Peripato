@@ -17,15 +17,15 @@ p.lead{margin:0 0 22px;color:var(--sub);font-size:16px;max-width:900px}
 .cell:hover{outline:3px solid var(--tx)}
 @media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.th{grid-column:1/-1;margin-top:10px}.hd{display:none}}
 </style></head><body>
-<h1>Peripato 디자인 테마 — 원천 테마 4 × 강의 유형 4</h1>
-<p class="lead">그림을 누르면 덱이 열린다. ← → 로 넘기고, 왼쪽 목록에서 장면 유형을 고른다. 각 덱은 그 강의 유형의 템플릿(예시 페이지)을 한 장씩 담았다. 목록은 <a href="TEMPLATES.md">TEMPLATES.md</a>. 같은 유형의 덱은 네 테마에서 내용이 같고 모양만 다르다.</p>
+<h1>Peripato 디자인 테마 — 원천 테마 4개, 템플릿 덱 하나</h1>
+<p class="lead">그림을 누르면 그 테마의 덱이 열린다. ← → 로 넘기고, 왼쪽 목록에서 템플릿을 고른다. 덱은 모든 강의 유형이 같이 쓰는 템플릿(예시 페이지)을 한 장씩 담았다. 목록은 <a href="TEMPLATES.md">TEMPLATES.md</a>. 네 덱은 내용이 같고 모양만 다르다. 아래 칸은 같은 쪽을 네 테마로 견준다.</p>
 <div class="grid" id="g"></div>
 <script>
 var T=[['quarterly','Quarterly','밝음 · 계간 학술지. 명조 제목, 굵은 가로줄, 마커 밑줄'],['linen','Linen','밝음 · 정돈된 카드. 고딕, 둥근 아이보리 카드, 역 고리'],['commit','Commit','어두움 · 터미널. 프롬프트 줄, # 제목, + 줄 강조'],['sumi','Sumi','어두움 · 먹색 슬레이트. 고딕, 모서리 눈금 카드']];
-var Y=[['paper-review','논문 리뷰'],['lineage','논문 계보'],['theory','원천 이론'],['stack','기술 스택']];
+var P=[[1,'표지'],[9,'블록 흐름'],[20,'막대 비교'],[28,'정리 · 복습']];
 var V=Date.now(),g=document.getElementById('g'),h='<div></div>';
-Y.forEach(function(y){h+='<div class="hd">'+y[1]+'</div>'});
+P.forEach(function(p){h+='<div class="hd">'+p[0]+' · '+p[1]+'</div>'});
 T.forEach(function(t){h+='<div class="th"><b>'+t[1]+'</b><span>'+t[2]+'</span></div>';
-  Y.forEach(function(y){var u=t[0]+'/'+y[0]+'.html';h+='<a class="cell" href="'+u+'?v='+V+'" title="'+t[1]+' · '+y[1]+'"><iframe loading="lazy" src="'+u+'?thumb&v='+V+'#2" tabindex="-1"></iframe></a>'})});
+  P.forEach(function(p){var u=t[0]+'/templates.html';h+='<a class="cell" href="'+u+'?v='+V+'#'+p[0]+'" title="'+t[1]+' · '+p[1]+'"><iframe loading="lazy" src="'+u+'?thumb&v='+V+'#'+p[0]+'" tabindex="-1"></iframe></a>'})});
 g.innerHTML=h;
 </script></body></html>

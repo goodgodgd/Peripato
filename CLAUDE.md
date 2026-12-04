@@ -104,7 +104,7 @@ Peripato/
 ├── research/          # 심화 조사 결과 (TTS, 강제 정렬, headless, 논문·코드 파이프라인 등)
 ├── design/            # 화면·슬라이드 디자인 시안 (index.html = 홈, 유형별 시청 화면 4종)
 │   ├── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
-│   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md). 덱은 build.py가 src/에서 만드는 생성물이라 git 제외
+│   └── themes/        #   장면 테마: 원천 테마 4개 × 템플릿 목록 하나(모든 강의 유형이 같이 씀) = 덱 4개 (index.html, README.md, 템플릿 목록 TEMPLATES.md). 덱은 build.py가 src/templates.html에서 만드는 생성물이라 git 제외
 ├── server/            # FastAPI 서버 (server/.venv, git 제외)
 │   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voices.py
 │   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 배포 사본 설치: sh server/setup.sh (pip, server/.venv). 개발 실행: cd server && ../.venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 상시 실행은 Murmur 앱 서비스 murmur-app-ian-peripato(배포 사본, 포트 8790)

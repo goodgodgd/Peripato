@@ -1,0 +1,397 @@
+<!-- Peripato 템플릿 원본 하나 (네 테마가 같이 쓴다). build.py가 테마마다 덱 하나와 TEMPLATES.md를 만든다.
+형식: "@section <구간>" 줄로 구간을 나누고, 템플릿마다 "@@ <이름> | <출처 줄>", "@when <언제 쓰는가>"(필수),
+"@was <옛 이름, …>"(선택: 강의 유형별 덱 시절의 "유형/이름"), 그 아래 내용. -->
+
+@section 열기
+
+@@ 표지 | 샘플 강의 · 시리즈 3/8
+@when 강의의 첫 장. 제목, 한 줄 소개나 핵심 질문, 길이·선수 편, 순서(구간 3–5개)를 보인다. 시리즈의 한 편이면 순서 자리에 지난 편·오늘(`now`)·다음 편을 둔다.
+@was paper-review/표지, lineage/표지, theory/표지, stack/표지
+<div class="body cover">
+<div class="brand a1"><p class="lbl">원천 이론 · 확률 추론 기초 3/8</p><h1>KL 발산</h1><p class="tag">두 분포는<br>얼마나 다른가?</p><p class="sub">선수 편 · 엔트로피 · 약 15분</p></div>
+<ol class="toc"><li class="a2"><b>01</b><span>확률과 기댓값</span><em>지난 편</em></li><li class="a2"><b>02</b><span>엔트로피</span><em>지난 편</em></li><li class="now a3"><b>03</b><span>KL 발산</span><em>오늘</em></li><li class="a4"><b>04</b><span>교차 엔트로피</span><em>다음 편</em></li><li class="a5"><b>05</b><span>변분 추론</span><em>그다음</em></li></ol>
+</div>
+
+@@ 지난 편 30초 | 시리즈 2편 요약
+@when 앞 편을 한 줄로 되짚고 오늘 질문으로 넘어갈 때. 지난 편 한 줄 → 그 한계 → 오늘의 질문.
+@was theory/지난 편 30초
+<h2>지난 편: 엔트로피는 놀람의 평균</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card a1"><span class="lbl">지난 편 한 줄</span><div class="ctr"><p class="ct">엔트로피 = 놀람의 평균</p><p class="mid28">분포 하나가 얼마나<br>예측하기 어려운지 잰다</p></div></div>
+<div class="card a2"><span class="lbl">그 한계</span><div class="ctr"><p class="ct">분포가 둘이면?</p><p class="mid28">내 예측이 실제와 얼마나<br>다른지는 말해 주지 않는다</p></div></div></div>
+<div class="card hl a3"><span class="lbl">오늘의 질문</span><p class="ask">틀린 분포를 믿으면 얼마나 손해일까?</p></div>
+</div>
+
+@@ 한눈에 | 샘플 수치 · Peebles & Xie, ICCV 2023
+@when 주제를 30초에 소개할 때. 세 줄 요약 + 대표 숫자 2–3개(숫자마다 무엇의 값인지 한 줄) + 계보·시리즈 속 위치 한 줄.
+@was paper-review/한눈에, theory/숫자 한눈에
+<h2>DiT: 확산 모델의 뼈대를 트랜스포머로</h2>
+<div class="body glance">
+<div class="card lede a1"><span class="lbl">세 줄 요약</span>
+<ol class="three"><li><b>1</b><span>U-Net을 <span class="mk">트랜스포머</span>로 바꿨다</span></li><li><b>2</b><span>연산량을 키울수록 그림이 좋아진다</span></li><li><b>3</b><span>조건은 adaLN-Zero로 넣는다</span></li></ol>
+<p class="pos">계보 속 위치 · LDM(2022)의 잠재 공간 위에 ViT를 얹었다</p></div>
+<ul class="stats"><li class="card a2"><span class="lb">FID · ImageNet 256</span><b class="num">2.27</b><span class="ds">낮을수록 좋다</span></li><li class="card a3"><span class="lb">연산량 · DiT-XL/2</span><b class="num">118<i>Gflops</i></b><span class="ds">클수록 향상</span></li><li class="card a4"><span class="lb">파라미터</span><b class="num">675<i>M</i></b><span class="ds">가장 큰 모델</span></li></ul>
+</div>
+
+@section 문제와 동기
+
+@@ 문제 정의 | 개념도 · 논문 1절 요약
+@when 기존 방법이 왜 부족한지, 또는 여러 논문이 함께 푼 공통 질문을 보일 때. 한쪽에 그림(장난감 반례, 축 위의 논문 3–5편), 다른 쪽에 질문 하나와 하위 질문 2–3개.
+@was paper-review/문제 정의, lineage/공통 문제 · 병목 축
+<h2>뼈대는 꼭 U-Net이어야 할까?</h2>
+<div class="body two">
+<div class="card a1"><span class="lbl">장난감 반례</span>
+<svg class="grow" width="490" height="262" viewBox="0 0 490 262"><path class="ax" d="M30 222 H480 M30 222 V16"/>
+<path class="cQ f3" d="M30 204 C180 160 320 84 462 34"/><path class="cP dr" pathLength="1" d="M30 204 C150 112 260 98 462 92"/>
+<text class="tr tP" x="330" y="130">U-Net</text><text class="tr tQ f3" x="216" y="62">트랜스포머?</text>
+<text class="ts end" x="480" y="254">모델 크기 →</text><text class="ts" x="42" y="30">품질</text></svg>
+<p class="say a2">U-Net은 키워도 <span class="mk">어디를 키울지</span><br>설계 규칙이 분명하지 않다.</p></div>
+<div class="card a3"><span class="lbl">기술적 정의</span>
+<div class="ctr"><p class="ask">합성곱의 귀납 편향이<br>확산 모델에 꼭 필요한가?</p>
+<ul class="pts"><li>백본을 표준 ViT로 바꿔도 되는가</li><li>연산량(Gflops)과 FID는 어떤 관계인가</li><li>조건(시간·클래스)은 어디로 넣는가</li></ul></div></div>
+</div>
+
+@@ 비유 · 극소 예시 | 샘플 숫자 · 개념 설명용
+@when 개념을 처음 꺼낼 때. 왼쪽에 비유 그림과 한 문장, 오른쪽에 숫자 몇 개짜리 극소 예시와 단순화 선언.
+@was theory/비유 · 극소 예시
+<h2>틀린 지도로 걷는 손해</h2>
+<div class="body two">
+<div class="card a1"><span class="lbl">비유</span>
+<svg class="grow" width="470" height="250" viewBox="0 0 470 250">
+<path class="cQ f2" d="M50 180 C150 270 400 280 450 52"/><path class="cP dr" pathLength="1" d="M50 180 C180 160 320 80 450 52"/>
+<circle class="dotT" cx="50" cy="180" r="11"/><circle class="dotT" cx="450" cy="52" r="11"/>
+<text class="ts" x="8" y="152">출발</text><text class="ts mid" x="440" y="26">도착</text>
+<text class="tr tP" x="130" y="98">P 진짜 길</text><text class="tr tQ f2" x="232" y="198">Q 믿은 길</text></svg>
+<p class="say a3">틀린 지도 Q를 믿고 걸으면,<br><span class="mk">돌아간 만큼</span>이 KL 발산이다.</p></div>
+<div class="card a2"><span class="lbl">극소 예시 · 날씨 세 가지</span>
+<div class="ctr"><table class="cmp auto"><tbody><tr class="hd"><td></td><td>맑음</td><td>흐림</td><td>비</td></tr><tr><td>P 실제</td><td>0.5</td><td>0.3</td><td>0.2</td></tr><tr><td>Q 예보</td><td>0.8</td><td>0.1</td><td>0.1</td></tr></tbody></table>
+<p class="sub a4">단순화 선언 · 경우는 셋뿐이다.<br>연속 분포는 나중 편에서 다룬다.</p></div></div>
+</div>
+
+@@ 어떻게 골랐나 | 샘플 숫자 · research.json과 같아야 한다
+@when 후보에서 선정까지 줄어든 과정을 보일 때. 왼쪽에 3단 깔때기(개수), 오른쪽에 선정 기준과 빠진 것.
+@was lineage/어떻게 골랐나
+<h2>42편에서 6편으로: 고른 기준</h2>
+<div class="body two">
+<div class="card a1"><span class="lbl">선정 깔때기</span>
+<svg class="grow" width="490" height="380" viewBox="0 0 490 380">
+<g class="f1"><path class="area" d="M0 8 H490 L430 118 H60 Z"/><text class="tb mid" x="245" y="58">후보 42편</text><text class="ts mid" x="245" y="94">서베이 3편의 참고문헌</text></g>
+<g class="f2"><path class="area" d="M68 132 H422 L372 242 H118 Z"/><text class="tb mid" x="245" y="182">계승 간선 14편</text><text class="ts mid" x="245" y="218">영향을 준 인용만</text></g>
+<g class="f3"><path class="area hl" d="M126 256 H364 L324 366 H166 Z"/><text class="tb ta mid" x="245" y="306">선정 6편</text><text class="ts mid" x="245" y="342">오늘 다룬다</text></g></svg></div>
+<div class="card a2"><span class="lbl">선정 기준</span>
+<ul class="checks big fill"><li>방법을 바꾼 논문</li><li>표준이 된 논문</li><li>대안 갈래의 대표</li></ul>
+<p class="sub a4">빠진 논문 · Improved DDPM — 개선 폭이 작아 제외</p></div>
+</div>
+
+@@ 이전과 이후 | 논문 1절 · 기여 요약
+@when 두 상태를 3행(최대 4행)으로 나란히 댈 때. 이전 → 이 논문(기여), 도구가 없을 때 → 있을 때, 한쪽 → 다른 쪽. 행마다 한 가지를 견준다.
+@was paper-review/Contribution, stack/왜 필요한가, theory/이전과 이후
+<h2>기여 세 가지: 이전과 이후</h2>
+<div class="body vs">
+<div class="vh"><span class="lbl">이전</span><span></span><span class="lbl">이 논문</span></div>
+<div class="vr a1"><div class="card"><b>U-Net 백본</b><span class="sub">합성곱 · 다운샘플과 업샘플</span></div><i class="arw"></i><div class="card hl"><b>표준 ViT 백본</b><span class="sub">패치 토큰 · 같은 블록 반복</span></div></div>
+<div class="vr a2"><div class="card"><b>크기와 품질의 관계 불분명</b><span class="sub">어디를 키울지 사람이 정한다</span></div><i class="arw"></i><div class="card hl"><b>Gflops가 늘면 FID가 내려간다</b><span class="sub">깊이 · 폭 · 패치 수 모두 같은 방향</span></div></div>
+<div class="vr a3"><div class="card"><b>조건: 덧셈 · 교차 어텐션</b><span class="sub">블록마다 방식이 다르다</span></div><i class="arw"></i><div class="card hl"><b>adaLN-Zero 조건 주입</b><span class="sub">정규화 층의 배율과 이동으로</span></div></div>
+</div>
+
+@@ 전환점 | 샘플 수치 · DDIM 논문 표 확인 필요
+@when 한 편(한 결정)이 무엇을 바꿨는지 보일 때 (전환점마다 한 장씩 되풀이). 직전 한계 → 아이디어, 축 위의 숫자 변화, 다음으로 넘기는 복선 한 줄.
+@was lineage/전환점
+<h2>전환점 ① DDIM: 걸음을 건너뛴다</h2>
+<div class="body vs">
+<div class="vh"><span class="lbl">직전 한계 · DDPM</span><span></span><span class="lbl">아이디어 · DDIM</span></div>
+<div class="vr a1"><div class="card"><b>모든 걸음을 차례로 밟는다</b><span class="sub">확률적 경로 · 건너뛸 수 없다</span></div><i class="arw"></i><div class="card hl"><b>같은 모델로 건너뛰며 샘플링</b><span class="sub">결정적 경로 · 다시 학습하지 않는다</span></div></div>
+<div class="vr a2"><div class="card"><span class="lbl">병목 축 · 샘플링 걸음</span><b class="num">1000<i>걸음</i></b></div><i class="arw"></i><div class="card hl"><span class="lbl">병목 축 · 샘플링 걸음</span><b class="num">50<i>걸음</i></b></div></div>
+<p class="fine c a3">복선 · 걸음은 줄었지만 <span class="mk">픽셀이 여전히 많다</span> → 다음은 LDM</p>
+</div>
+
+@section 구조와 흐름
+
+@@ 블록 흐름 | 샘플 shape · DiT 3절 · models.py 확인 필요
+@when 블록 2–5개를 왼쪽에서 오른쪽으로 잇는 흐름을 보일 때 (모델 구조의 거시 흐름, 계산 절차의 단계). 화살표마다 shape나 단계 값, 아래에 범례나 결과 줄. 되돌아가는 반복은 조건 점선 `url(#c)`.
+@was paper-review/모델 구조 ① 거시, theory/알고리즘
+<h2>전체 흐름: 잠재를 토큰으로, 다시 잠재로</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<path class="ax" d="M0 36 H1200"/><text class="ts" x="0" y="22">잠재 공간에서 동작 · VAE 인코더와 디코더는 고정</text>
+<g class="f1"><rect class="bx" x="0" y="64" width="200" height="120"/><text class="tn mid" x="100" y="118">잠재 z</text><text class="ts mid" x="100" y="154">Latent</text><text class="tm mid" x="100" y="222">32×32×4</text></g>
+<path class="fl dr" pathLength="1" d="M204 124 H246" marker-end="url(#m)"/>
+<g class="f2"><rect class="bx" x="250" y="64" width="200" height="120"/><text class="tn mid" x="350" y="118">패치화</text><text class="ts mid" x="350" y="154">Patchify · p=2</text><text class="tm mid" x="350" y="222">256 × 1152</text></g>
+<path class="fl dr" pathLength="1" d="M454 124 H496" marker-end="url(#m)"/>
+<g class="f3"><rect class="bx hl" x="500" y="64" width="200" height="120"/><text class="tn mid" x="600" y="118">DiT 블록 ×28</text><text class="ts mid" x="600" y="154">Transformer</text><text class="tm mid" x="600" y="222">256 × 1152</text></g>
+<path class="fl dr" pathLength="1" d="M704 124 H746" marker-end="url(#m)"/>
+<g class="f4"><rect class="bx" x="750" y="64" width="200" height="120"/><text class="tn mid" x="850" y="118">역패치화</text><text class="ts mid" x="850" y="154">Unpatchify</text></g>
+<path class="fl dr" pathLength="1" d="M954 124 H996" marker-end="url(#m)"/>
+<g class="f4"><rect class="bx" x="1000" y="64" width="200" height="120"/><text class="tn mid" x="1100" y="118">잡음 ε, 분산 Σ</text><text class="ts mid" x="1100" y="154">출력</text><text class="tm mid" x="1100" y="222">32×32×8</text></g>
+<g class="f5"><rect class="bx grp" x="0" y="290" width="570" height="206"/><text class="ts" x="24" y="330">shape 범례</text>
+<text class="tm" x="24" y="380">32×32×4</text><text class="tr" x="210" y="380">잠재 z (VAE 출력)</text>
+<text class="tm" x="24" y="424">256 × 1152</text><text class="tr" x="210" y="424">토큰 수 × 차원</text>
+<text class="tm" x="24" y="468">32×32×8</text><text class="tr" x="210" y="468">잡음 4채널 + 분산 4채널</text>
+<rect class="bx hl" x="600" y="290" width="600" height="206"/><text class="tb" x="630" y="352">가운데는 같은 블록 28개</text><text class="tr" x="630" y="404">다운샘플 · 업샘플 · 스킵 연결이 없다</text><text class="tr ta" x="630" y="452" font-weight="700">다음 장면: 블록 하나를 확대</text></g>
+</svg></div>
+
+@@ 블록 확대 | 샘플 · models.py DiTBlock · 확인 필요
+@when 블록 하나의 내부를 확대할 때. 들어가는 길과 조건이 들어가는 길, 문서(논문)와 코드가 다른 점, 학습·추론처럼 갈리는 두 경로.
+@was paper-review/모델 구조 ② 미시
+<h2>DiT 블록: 조건은 adaLN-Zero로 넣는다</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<g class="f1"><rect class="bx grp" x="0" y="0" width="800" height="330"/>
+<path class="fl thin" d="M36 150 V78 H424 V130" marker-end="url(#t)"/><path class="fl thin" d="M452 150 V78 H754 V130" marker-end="url(#t)"/>
+<text class="ts mid" x="230" y="62">잔차 연결 (residual)</text>
+<path class="fl" d="M14 150 H66" marker-end="url(#m)"/><path class="fl" d="M182 150 H210" marker-end="url(#m)"/><path class="fl" d="M386 150 H404" marker-end="url(#m)"/>
+<path class="fl" d="M444 150 H466" marker-end="url(#m)"/><path class="fl" d="M582 150 H610" marker-end="url(#m)"/><path class="fl" d="M716 150 H734" marker-end="url(#m)"/><path class="fl" d="M774 150 H796"/>
+<rect class="bx hl" x="70" y="108" width="110" height="84"/><text class="tn mid" x="125" y="160">adaLN</text>
+<rect class="bx" x="214" y="108" width="170" height="84"/><text class="tn mid" x="299" y="144">셀프 어텐션</text><text class="ts mid" x="299" y="176">Self-Attention</text>
+<circle class="plus" cx="424" cy="150" r="18"/><path class="fl thin" d="M414 150 H434 M424 140 V160"/>
+<rect class="bx hl" x="470" y="108" width="110" height="84"/><text class="tn mid" x="525" y="160">adaLN</text>
+<rect class="bx" x="614" y="108" width="100" height="84"/><text class="tn mid" x="664" y="160">MLP</text>
+<circle class="plus" cx="754" cy="150" r="18"/><path class="fl thin" d="M744 150 H764 M754 140 V160"/>
+<text class="tr" x="24" y="308">α는 0에서 시작 → 처음엔 항등 함수</text></g>
+<g class="f2"><rect class="bx grp" x="840" y="0" width="360" height="330"/><text class="ts" x="862" y="38">조건 (Conditioning)</text>
+<rect class="bx" x="860" y="56" width="150" height="60"/><text class="tr mid" x="935" y="95">시간 t</text>
+<rect class="bx" x="1030" y="56" width="150" height="60"/><text class="tr mid" x="1105" y="95">클래스 y</text>
+<path class="fl thin" d="M935 118 V146" marker-end="url(#t)"/><path class="fl thin" d="M1105 118 V146" marker-end="url(#t)"/>
+<rect class="bx" x="880" y="150" width="280" height="68"/><text class="tn mid" x="1020" y="194">임베딩 + MLP</text>
+<text class="tb ta mid" x="1020" y="306">adaLN-Zero</text></g>
+<g class="f3"><path class="fl cnd" d="M1020 220 V258 H125 V196" marker-end="url(#c)"/><path class="fl cnd" d="M525 258 V196" marker-end="url(#c)"/><text class="tr ta mid" x="330" y="246" font-weight="700">γ, β, α</text></g>
+<g class="f4"><rect class="bx warn" x="0" y="350" width="590" height="146"/><text class="ts tbad" x="24" y="386" font-weight="700">논문 ≠ 코드</text><text class="tn" x="24" y="428">그림에 없는 마지막 층이 있다</text><text class="tr" x="24" y="468">코드의 FinalLayer도 adaLN을 쓴다</text></g>
+<g class="f5"><rect class="bx" x="610" y="350" width="590" height="146"/><text class="ts" x="634" y="386">학습 경로 / 추론 경로</text><text class="tr" x="634" y="428">학습: 잡음 ε을 한 번 예측한다</text><text class="tr" x="634" y="468">추론: 250 걸음을 반복해 샘플링한다</text></g>
+</svg></div>
+
+@@ 층 흐름 | 샘플 · 참조 시스템 POST /items
+@when 요청·데이터가 층 2–4개를 위에서 아래로 지나가는 흐름을 보일 때. 들어가는 길과 나오는 길, 실패가 빠지는 길.
+@was stack/한 장 그림
+<h2>요청이 지나가는 세 층</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<g class="f1"><rect class="bx" x="0" y="0" width="400" height="64"/><text class="tn" x="26" y="42">요청</text><text class="tc" x="112" y="42">POST /items</text>
+<rect class="bx" x="800" y="0" width="400" height="64"/><text class="tn" x="826" y="42">응답</text><text class="tc" x="912" y="42">200 · JSON</text></g>
+<g class="f2"><rect class="band" x="0" y="110" width="1200" height="110"/><path class="rule" d="M0 110 H1200"/><text class="tb" x="120" y="176">Starlette 라우터</text><text class="tr" x="480" y="176">경로와 메서드로 함수를 고른다</text></g>
+<g class="f3"><rect class="band" x="0" y="240" width="1200" height="110"/><path class="rule" d="M0 240 H1200"/><text class="tb" x="120" y="306">Pydantic 검증</text><text class="tr" x="480" y="306">타입을 확인하고 변환한다</text></g>
+<g class="f4"><rect class="band hl" x="0" y="370" width="1200" height="110"/><path class="rule" d="M0 370 H1200"/><text class="tb ta" x="120" y="420">내 함수</text><text class="tr" x="480" y="420">내가 쓰는 코드는 여기뿐</text><text class="ts" x="240" y="420">path operation</text></g><path class="rule" d="M0 480 H1200"/>
+<path class="fl main dr" pathLength="1" d="M70 66 V438 Q70 460 92 460 H1108 Q1130 460 1130 438 V70" marker-end="url(#m)"/>
+<g class="f3"><circle class="nd" cx="70" cy="165" r="9"/><circle class="nd" cx="70" cy="295" r="9"/><circle class="nd" cx="1130" cy="295" r="9"/><circle class="nd" cx="1130" cy="165" r="9"/></g>
+<g class="f5"><rect class="bx warn" x="896" y="268" width="170" height="54"/><text class="tr mid" x="981" y="304">틀리면 422</text><path class="fl alt" d="M1070 295 H1112" marker-end="url(#a)"/></g>
+</svg></div>
+
+@@ 여섯 칸 | 샘플 · 공식 문서 개요
+@when 여섯 항목(3×2)을 한 번에 훑을 때 (구성 요소 지도, 개념 여섯 가지). 칸마다 번호·역할 라벨, 이름, 한 줄 설명. 오늘 다룰 칸이나 내가 손대는 칸을 강조한다.
+@was stack/구성 요소 지도, theory/여섯 칸
+<h2>구성 요소 여섯 칸</h2>
+<div class="body cells">
+<div class="card cell a1"><span class="lbl">01 · 서버</span><b>Uvicorn</b><span class="sub">요청을 받아 앱에 넘긴다</span></div>
+<div class="card cell a1"><span class="lbl">02 · 라우팅</span><b>Starlette</b><span class="sub">경로로 함수를 고른다</span></div>
+<div class="card cell a2"><span class="lbl">03 · 검증</span><b>Pydantic</b><span class="sub">입력 타입을 확인한다</span></div>
+<div class="card cell hl a3"><span class="lbl">04 · 내 코드</span><b>경로 함수</b><span class="sub">내가 쓰는 곳은 여기뿐</span></div>
+<div class="card cell a4"><span class="lbl">05 · 주입</span><b>Depends</b><span class="sub">DB · 인증을 넣어 준다</span></div>
+<div class="card cell a5"><span class="lbl">06 · 문서</span><b>OpenAPI</b><span class="sub">/docs를 만들어 준다</span></div>
+</div>
+
+@@ 세 갈래 | 샘플 · Pydantic 문서 개요
+@when 나란한 세 가지를 카드 3장으로 보일 때 (무엇을 하나·언제 쓰나·흔한 실수, 전제 셋, 쓰임 셋). 카드마다 이름 한 줄과 설명 두 줄. 주의할 카드 하나는 `bad`로 표시한다.
+@was stack/구성 요소, theory/세 갈래
+<h2>Pydantic: 입력 모양을 지킨다</h2>
+<div class="body cards3">
+<div class="card a1"><span class="lbl">무엇을 하나</span><div class="ctr"><p class="ct">타입대로 확인하고<br>바꿔 준다</p><p class="sub">"1.5" → 1.5처럼<br>가능한 것은 변환한다</p></div></div>
+<div class="card a2"><span class="lbl">언제 쓰나</span><div class="ctr"><p class="ct">밖에서 들어오는<br>모든 입력에</p><p class="sub">요청 본문 · 설정 파일 ·<br>다른 서비스의 응답</p></div></div>
+<div class="card bad a3"><span class="lbl">흔한 실수</span><div class="ctr"><p class="ct">dict로 받고<br>나중에 검사한다</p><p class="sub">함수 안에서야 틀린 것을<br>알게 된다</p></div></div>
+</div>
+
+@@ 두 묶음 | 샘플 수치 · 논문 4절 · 확인 필요
+@when 목록 두 묶음을 나란히 보일 때 (데이터셋과 학습 설정, 값과 성질, 버전 고정과 실행 설정). 묶음마다 5행 이하. 항목–값은 `kv`, 버전 목록은 `pre`, 점검 항목은 `checks`로 쓴다.
+@was paper-review/데이터셋 · 학습 설정, theory/두 묶음, stack/재현성 · 실험 관리
+<h2>무엇으로, 어떻게 학습했나</h2>
+<div class="body cards2">
+<div class="card a1"><span class="lbl">데이터셋</span><p class="ct">ImageNet 클래스 조건 생성</p>
+<dl class="kv"><dt>과제</dt><dd>클래스 → 이미지</dd><dt>해상도</dt><dd>256, 512</dd><dt>전처리</dt><dd>VAE로 8배 압축</dd><dt>클래스 수</dt><dd>1,000</dd><dt>지표</dt><dd>FID-50K</dd></dl></div>
+<div class="card a2"><span class="lbl">학습 설정</span><p class="ct">단순한 설정을 그대로</p>
+<dl class="kv"><dt>옵티마이저</dt><dd>AdamW</dd><dt>학습률</dt><dd>1e-4 (고정)</dd><dt>배치</dt><dd>256</dd><dt>EMA</dt><dd>0.9999</dd><dt>추론</dt><dd>250 걸음 · CFG</dd></dl></div>
+</div>
+
+@section 수식과 코드
+
+@@ 수식 전개 | Kullback & Leibler, 1951 · 이산형 정의
+@when 수식을 한 줄씩 쌓을 때 (유도·증명). 3줄(최대 4줄), 줄마다 오른쪽에 말로 한 줄.
+@was theory/수식 전개
+<h2>수식 한 줄씩: 놀람의 차이를 평균한다</h2>
+<div class="body derive">
+<div class="card dv a1"><b>1</b><div class="tex" data-tex="\htmlClass{kc}{\log\dfrac{1}{Q(x)}-\log\dfrac{1}{P(x)}}\;=\;\log\dfrac{P(x)}{Q(x)}">log 1/Q − log 1/P = log P/Q</div><p>Q를 믿어서<br>더 놀란 양</p></div>
+<div class="card dv a2"><b>2</b><div class="tex" data-tex="\htmlClass{ka}{\sum_{x}}\;\htmlClass{kb}{P(x)}\;\htmlClass{kc}{\log\dfrac{P(x)}{Q(x)}}">Σ P(x) log P(x)/Q(x)</div><p>실제로 일어나는<br>만큼 무게를 준다</p></div>
+<div class="card hl dv a3"><b>3</b><div class="tex" data-tex="D_{\mathrm{KL}}(P\,\|\,Q)\;\ge\;0">KL(P‖Q) ≥ 0</div><p>이름을 붙인다.<br>같을 때만 0이다</p></div>
+</div>
+
+@@ 수식 항 읽기 | 샘플 · DDPM 단순 손실 · 코드 위치 확인 필요
+@when 완성된 수식 한 줄을 항마다 읽을 때 (손실 함수, 목적 함수, 핵심 정의). 큰 수식 + 색을 맞춘 설명 3개 + 아래 한 줄(코드 위치나 성질).
+@was paper-review/손실 함수, theory/수식 항 읽기
+<h2>손실: 넣은 잡음을 맞히기</h2>
+<div class="body fx"><div class="tex big a1" data-tex="\mathcal{L}\;=\;\mathbb{E}\Big[\;\htmlClass{kc}{\big\|}\;\htmlClass{ka}{\epsilon}\;-\;\htmlClass{kb}{\epsilon_\theta(z_t,\,t,\,y)}\;\htmlClass{kc}{\big\|^2}\;\Big]">L = E[ ‖ε − ε_θ(z_t, t, y)‖² ]</div>
+<div class="bubs">
+<div class="bub a a2"><div class="tex" data-tex="\epsilon">ε</div><p>내가 넣은<br>진짜 잡음</p></div>
+<div class="bub b a3"><div class="tex" data-tex="\epsilon_\theta(z_t,\,t,\,y)">ε_θ(z_t, t, y)</div><p>모델이 맞힌 잡음<br>(시간·클래스 조건)</p></div>
+<div class="bub c a4"><div class="tex" data-tex="\|\cdot\|^2">‖·‖²</div><p>둘의 차이를<br>제곱해서 잰다</p></div>
+</div>
+<p class="fine c a5">코드 위치 <span class="mono mk">gaussian_diffusion.py · training_losses()</span></p></div>
+
+@@ 그림 | 샘플 숫자 · 극소 예시 그대로
+@when 극소 예시의 숫자를 막대·분포 그림으로 보일 때. 왼쪽에 그림, 오른쪽에 읽는 법 두 가지.
+@was theory/그림
+<h2>그림으로: 어디서 손해가 큰가</h2>
+<div class="body split">
+<div class="card a1"><span class="lbl">실제 P와 예보 Q</span>
+<svg class="grow" width="690" height="400" viewBox="0 0 690 400">
+<path class="ax" d="M20 340 H680"/>
+<g class="f1"><rect class="barP" x="70" y="160" width="76" height="180"/><rect class="barQ" x="150" y="52" width="76" height="288"/><text class="tm mid" x="108" y="148">0.5</text><text class="tm mid" x="188" y="40">0.8</text><text class="tn mid" x="148" y="384">맑음</text></g>
+<g class="f2"><rect class="barP" x="290" y="232" width="76" height="108"/><rect class="barQ" x="370" y="304" width="76" height="36"/><text class="tm mid" x="328" y="220">0.3</text><text class="tm mid" x="408" y="292">0.1</text><text class="tn ta mid" x="368" y="384">흐림</text></g>
+<g class="f3"><rect class="barP" x="510" y="268" width="76" height="72"/><rect class="barQ" x="590" y="304" width="76" height="36"/><text class="tm mid" x="548" y="256">0.2</text><text class="tm mid" x="628" y="292">0.1</text><text class="tn mid" x="628" y="384">비</text></g>
+<text class="tr tP" x="470" y="40">P 실제</text><text class="tr tQ" x="580" y="40">Q 예보</text>
+<g class="f4"><text class="tr ta mid" x="368" y="146" font-weight="700">실제의 1/3만</text><text class="tr ta mid" x="368" y="180" font-weight="700">예보했다</text></g></svg></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">읽는 법</span><p class="say">P는 큰데 Q가 작은 곳에서<br><span class="mk">손해가 크다</span></p></div><div class="card grow a5"><span class="lbl">반대는?</span><p>맑음처럼 Q가 더 크면<br>오히려 값이 깎인다</p></div></div>
+</div>
+
+@@ 코드와 설명 | 의사코드 · models.py DiT.forward · 확인 필요
+@when 10–15줄 코드를 2–3덩어리로 나눠 옆에 붙일 때. 오른쪽은 덩어리마다 설명 카드가 기본이고, 요청·응답이나 실행 결과(`pre`), "AI에게 이렇게 지시"(`checks`) 카드로 바꿀 수 있다. 실행해 확인한 코드만 쓰고 위치는 출처 줄에 적는다.
+@was paper-review/핵심 코드, stack/최소 코드, theory/구현 지시
+<h2>순전파 아홉 줄</h2>
+<div class="body codeex"><div class="card code"><div class="ch a1"><span class="tagx">1 · 토큰으로</span><div class="l"><i>1</i><span class="k">def</span> forward(x, t, y):</div><div class="l"><i>2</i>    x = patchify(x) + pos_embed</div><div class="l"><i>3</i>    c = t_embed(t) + y_embed(y)</div></div>
+<div class="l gp"><i>4</i></div>
+<div class="ch hl a2"><span class="tagx">2 · 블록 반복</span><div class="l"><i>5</i>    <span class="k">for</span> block <span class="k">in</span> blocks:</div><div class="l"><i>6</i>        x = block(x, c)</div></div>
+<div class="l gp"><i>7</i></div>
+<div class="ch a3"><span class="tagx">3 · 잠재로</span><div class="l"><i>8</i>    x = final_layer(x, c)</div><div class="l"><i>9</i>    <span class="k">return</span> unpatchify(x)</div></div></div>
+<div class="side"><div class="card grow a1"><span class="lbl">1 · 토큰으로</span><p>잠재를 패치로 자르고<br>위치 임베딩을 더한다</p></div><div class="card hl grow a2"><span class="lbl">2 · 블록 반복</span><p>같은 블록을 28번.<br>조건 c를 매번 넣는다</p></div><div class="card grow a3"><span class="lbl">3 · 잠재로</span><p>토큰을 다시 잠재<br>모양으로 되돌린다</p></div></div>
+</div>
+
+@section 비교와 계보
+
+@@ 비교 표 | 샘플 · 각 논문 방법 절 요약 · 정성 비교
+@when 항목 3–5개를 같은 기준 3–4개로 견줄 때 (논문, 척도, 도구). 표 한 장, 강조할 행 하나(보통 주인공).
+@was lineage/비교, theory/비교 표
+<h2>네 논문을 네 기준으로 비교</h2>
+<div class="body"><table class="cmp"><colgroup><col style="width:22%"><col style="width:19%"><col style="width:19%"><col style="width:21%"><col style="width:19%"></colgroup>
+<thead class="a1"><tr><th>논문</th><th>백본 Backbone</th><th>공간</th><th>조건 주입</th><th>넘어선 것</th></tr></thead><tbody><tr class="a2"><td>DDPM<i>2020</i></td><td>U-Net</td><td>픽셀</td><td>시간 임베딩</td><td>확산의 출발점</td></tr><tr class="a3"><td>ADM<i>2021</i></td><td>U-Net</td><td>픽셀</td><td>분류기 가이던스</td><td>GAN의 품질</td></tr><tr class="a4"><td>LDM<i>2022</i></td><td>U-Net</td><td>잠재 (VAE)</td><td>교차 어텐션</td><td>픽셀 계산량</td></tr><tr class="hl a5"><td>DiT<i>2023</i></td><td>트랜스포머</td><td>잠재 (VAE)</td><td>adaLN-Zero</td><td>U-Net 뼈대</td></tr></tbody></table></div>
+
+@@ 막대 비교 | 샘플 수치 · 원문 Table 2 확인 필요
+@when 값 2–5개를 가로 막대로 견주고, 옆에 읽는 법(이유)과 주의(비용) 카드를 붙일 때. 주인공 막대 하나를 강조한다. 실제 수치가 아닌 대조면 라벨에 "개념도"라고 쓴다.
+@was paper-review/실험 결과, theory/막대 비교, stack/왜 이렇게 설계했나
+<h2>결과: 같은 조건에서 가장 낮은 FID</h2>
+<div class="body split">
+<div class="card col a1"><span class="lbl">FID-50K · ImageNet 256 · 낮을수록 좋다</span>
+<div class="bars grow"><div class="br a2"><span class="bl">ADM-U</span><i style="--v:100%"></i><b>3.94</b></div><div class="br a2"><span class="bl">LDM-4</span><i style="--v:91%"></i><b>3.60</b></div><div class="br a3"><span class="bl">StyleGAN-XL</span><i style="--v:58%"></i><b>2.30</b></div><div class="br hl a4"><span class="bl">DiT-XL/2</span><i style="--v:57%"></i><b>2.27</b></div></div></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">Ablation · 무엇이 효과였나</span><p class="say">구조가 아니라<br><span class="mk">연산량</span>이 품질을 정한다</p></div><div class="card grow a5"><span class="lbl">비용</span><p>DiT-XL/2 · 118 Gflops<br>ADM-U보다 가볍다</p></div></div>
+</div>
+
+@@ 계보 한눈에 | 샘플 · 간선은 영향 인용 기준
+@when 갈래가 있는 계보를 한 장에 보일 때. 가로는 연도, 세로는 갈래, 간선은 계승·대안·결합. 8개 이하.
+@was lineage/계보 한눈에
+<h2>계보 한눈에: 세 갈래가 DiT에서 만난다</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<path class="ax" d="M0 46 H1200"/><path class="ax" d="M130 38 V54"/><text class="tm mid" x="130" y="26">2020</text><path class="ax" d="M470 38 V54"/><text class="tm mid" x="470" y="26">2021</text><path class="ax" d="M810 38 V54"/><text class="tm mid" x="810" y="26">2022</text><path class="ax" d="M1090 38 V54"/><text class="tm mid" x="1090" y="26">2023</text>
+<path class="fl alt f2" d="M130 270 C270 270 300 112 470 112"/>
+<path class="fl join f4" d="M470 430 H1040 Q1090 430 1090 380 V296"/>
+<path class="fl main dr" pathLength="1" d="M130 270 H1090"/>
+<g class="f1"><circle class="nd" cx="130" cy="270" r="9"/><text class="tb mid" x="130" y="242">DDPM</text><text class="tr mid tsub" x="130" y="320">잡음 제거로 학습</text></g>
+<g class="f2"><circle class="nd alt" cx="470" cy="112" r="9"/><text class="tb mid" x="470" y="84">Score SDE</text><text class="tr mid tsub" x="470" y="162">연속 시간 관점</text></g>
+<g class="f2"><circle class="nd" cx="470" cy="270" r="9"/><text class="tb mid" x="470" y="242">DDIM</text><text class="tr mid tsub" x="470" y="320">적은 걸음 샘플링</text></g>
+<g class="f3"><circle class="nd" cx="810" cy="270" r="9"/><text class="tb mid" x="810" y="242">LDM</text><text class="tr mid tsub" x="810" y="320">잠재 공간 확산</text></g>
+<g class="f4"><circle class="nd jn" cx="470" cy="430" r="9"/><text class="tb mid" x="470" y="402">ViT</text><text class="tr mid tsub" x="470" y="480">이미지 패치 토큰</text></g>
+<g class="f5"><circle class="nd hl" cx="1090" cy="270" r="12"/><text class="tb mid ta" x="1090" y="200">DiT</text><text class="tr mid tsub" x="1090" y="236">트랜스포머 백본</text></g>
+<g class="f1"><path class="fl main" d="M0 392 H54"/><text class="ts" x="68" y="400">계승</text><path class="fl alt" d="M0 428 H54"/><text class="ts" x="68" y="436">대안 관점</text><path class="fl join" d="M0 464 H54"/><text class="ts" x="68" y="472">결합</text></g>
+</svg></div>
+
+@@ 시간표 | 샘플 · 연도는 원 논문 확인 필요
+@when 사건 4–6개를 한 줄 시간축 위에 놓을 때. 가로는 연도, 점마다 이름과 한 줄 설명. 오늘 주제의 점을 강조한다.
+@was theory/시간표
+<h2>시간표: KL 발산이 쓰여 온 곳</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<path class="ax" d="M0 46 H1200"/><path class="ax" d="M110 38 V54"/><text class="tm mid" x="110" y="26">1948</text><path class="ax" d="M350 38 V54"/><text class="tm mid" x="350" y="26">1951</text><path class="ax" d="M600 38 V54"/><text class="tm mid" x="600" y="26">1973</text><path class="ax" d="M850 38 V54"/><text class="tm mid" x="850" y="26">2013</text><path class="ax" d="M1090 38 V54"/><text class="tm mid" x="1090" y="26">2015</text>
+<path class="fl main dr" pathLength="1" d="M110 250 H1090"/>
+<g class="f1"><circle class="nd" cx="110" cy="250" r="9"/><text class="tb mid" x="110" y="222">엔트로피</text><text class="tr mid tsub" x="110" y="300">놀람의 평균</text></g>
+<g class="f2"><circle class="nd hl" cx="350" cy="250" r="12"/><text class="tb mid ta" x="350" y="222">KL 발산</text><text class="tr mid tsub" x="350" y="300">두 분포의 차이</text></g>
+<g class="f3"><circle class="nd" cx="600" cy="250" r="9"/><text class="tb mid" x="600" y="222">AIC</text><text class="tr mid tsub" x="600" y="300">모델 고르기</text></g>
+<g class="f4"><circle class="nd" cx="850" cy="250" r="9"/><text class="tb mid" x="850" y="222">VAE</text><text class="tr mid tsub" x="850" y="300">변분 추론</text></g>
+<g class="f5"><circle class="nd" cx="1090" cy="250" r="9"/><text class="tb mid" x="1090" y="222">TRPO</text><text class="tr mid tsub" x="1090" y="300">정책 갱신 제약</text></g>
+<g class="f5"><rect class="bx grp" x="0" y="376" width="1200" height="120"/><text class="ts" x="24" y="412">한 줄로</text><text class="tr" x="24" y="462">정의는 그대로이고, 쓰는 곳이 통계에서 학습과 제어로 넓어졌다</text></g>
+</svg></div>
+
+@section 함정과 판단
+
+@@ 실패 사례 | 샘플 · 실행 확인 못함
+@when 흔한 오해나 버그 하나를 증상(오해) → 원인 → 한 줄 수정(처방)으로 보일 때. 아래에 검증 명령(`cmds`)이나 실제로 깨지는 곳 한 줄.
+@was stack/버그 지도, theory/실패 사례
+<h2>버그 지도: 422가 돌아올 때</h2>
+<div class="body col">
+<div class="bugfix grow"><div class="card bad a1"><span class="lbl">증상 · 422 Unprocessable</span><div class="ctr"><p class="ct">숫자 자리에 글자를 보냈다</p><div class="pre">{"name":"펜","price":"싸다"}</div><p class="sub">원인 · price는 float여야 한다</p></div></div><i class="arw"></i>
+<div class="card good a2"><span class="lbl">한 줄 수정</span><div class="ctr"><p class="ct">타입에 맞는 값을 보낸다</p><div class="pre">{"name":"펜","price":1.5}</div><p class="sub">응답 · 200 OK</p></div></div></div>
+<div class="cmds a3"><span class="lbl">검증 명령</span><span class="cmd">curl -X POST :8000/items</span><span class="cmd">open :8000/docs</span><span class="cmd">pytest -q</span></div>
+</div>
+
+@@ 할 것과 하지 말 것 | 이 강의 전체
+@when 하지 말 것(나쁜 지시)과 할 것(좋은 지시)을 나란히 대고 2–3개씩 체크 목록으로 보일 때. 카드 위에 예시 문장(`quote`)을 둘 수 있다. 아래 한 줄은 판단 기준이나 퀴즈.
+@was stack/지시 체크리스트 · 퀴즈, theory/할 것과 하지 말 것
+<h2>AI에게 시키는 법: 나쁜 지시와 좋은 지시</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card bad a1"><span class="lbl">나쁜 지시</span><p class="quote">"FastAPI로 API 서버 만들어 줘"</p><ul class="checks x fill"><li>입력 모양이 없다</li><li>확인할 방법이 없다</li></ul></div>
+<div class="card good a2"><span class="lbl">좋은 지시</span><p class="quote">"POST /items는 name(str), price(float)를 받는다. 틀린 입력의 422 시험도 넣어 줘"</p><ul class="checks fill"><li>입력과 출력 타입이 있다</li><li>실패 응답을 시험으로 확인한다</li></ul></div></div>
+<p class="fine c a3">퀴즈 · 타입이 틀린 요청은 <span class="mk">어느 층</span>에서 걸러질까요?</p>
+</div>
+
+@@ 두 경우와 질문 | 샘플 · 개념 정리
+@when 결과가 갈리는 두 경우나 아직 안 풀린 문제 1–2개를 카드로 나란히 놓고, 아래에 내 분야·내 문제에 묻는 질문 한 줄을 둘 때.
+@was theory/두 경우와 질문, lineage/열린 문제
+<h2>어느 쪽 KL을 줄일 것인가</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card a1"><span class="lbl">정방향을 줄이면</span><div class="ctr"><p class="ct">빠뜨리지 않으려 넓게 덮는다</p><ul class="pts"><li>실제가 있는 곳에 모델도 있어야 한다</li><li>없는 것을 지어낼 수 있다</li></ul></div></div>
+<div class="card a2"><span class="lbl">역방향을 줄이면</span><div class="ctr"><p class="ct">확실한 한 곳에 붙는다</p><ul class="pts"><li>모델이 있는 곳에 실제도 있어야 한다</li><li>다른 봉우리를 놓칠 수 있다</li></ul></div></div></div>
+<div class="card hl a3"><span class="lbl">내 문제에 묻는다면</span><p class="say">놓치는 것과 지어내는 것, 어느 쪽이 더 나쁜가?</p></div>
+</div>
+
+@@ 한계 · 후속 | 샘플 · 논문 결론 절 · 후속 논문 확인 필요
+@when 한계 2–3개와 그 뒤의 것(후속 논문 2–4편)을 나란히 보일 때. 오른쪽은 계보 미니맵.
+@was paper-review/한계 · 후속
+<h2>남은 문제와 그 뒤의 논문</h2>
+<div class="body two even">
+<div class="card a1"><span class="lbl">한계</span>
+<ul class="checks x big fill"><li>큰 모델만 좋다 — 학습 비용이 크다</li><li>클래스 조건만 실험했다</li><li>VAE 품질에 묶여 있다</li></ul>
+<p class="sub">앞의 둘은 저자가 밝힌 것, 마지막은 코드에서 본 제약</p></div>
+<div class="card a2"><span class="lbl">후속 연구</span>
+<svg class="grow" width="540" height="340" viewBox="0 0 540 340"><path class="fl alt f3" d="M40 180 C190 180 210 62 330 62"/><path class="fl main dr" pathLength="1" d="M40 180 H330"/><path class="fl join f4" d="M40 180 C190 180 210 298 330 298"/>
+<circle class="nd hl" cx="40" cy="180" r="12"/><text class="tb ta" x="24" y="144">DiT</text><text class="tm" x="24" y="226">2023</text>
+<g class="f3"><circle class="nd alt" cx="330" cy="62" r="9"/><text class="tn" x="354" y="58">PixArt-α</text><text class="ts" x="354" y="90">텍스트 조건</text></g>
+<g class="f2"><circle class="nd" cx="330" cy="180" r="9"/><text class="tn" x="354" y="176">SiT</text><text class="ts" x="354" y="208">흐름 정합으로</text></g>
+<g class="f4"><circle class="nd jn" cx="330" cy="298" r="9"/><text class="tn" x="354" y="294">SD3</text><text class="ts" x="354" y="326">다중 모달 DiT</text></g></svg></div>
+</div>
+
+@section 요약과 마무리
+
+@@ 중간 요약 | 여기까지 장면 1–5
+@when 3–5분마다 지금까지를 줄일 때. 진행 칩(끝남·지금·남음) + 요점 두 줄(또는 한 문장) + 다음 구간 예고.
+@was lineage/중간 요약, theory/중간 요약
+<h2>중간 요약: 지금까지 바뀐 축 두 가지</h2>
+<div class="body recap">
+<div class="chips a1"><span class="chip done">공통 문제</span><span class="chip done">DDIM</span><span class="chip done">LDM</span><span class="chip now">DiT</span><span class="chip todo">비교</span><span class="chip todo">열린 문제</span></div>
+<div class="card grow a2"><span class="lbl">지금까지</span>
+<ol class="three"><li><b>1</b><span>걸음 수 — DDIM이 1000에서 50으로 줄였다</span></li><li><b>2</b><span>공간 — LDM이 픽셀에서 잠재로 옮겼다</span></li></ol></div>
+<p class="fine a3">다음 · 남은 것은 <span class="mk">뼈대</span>다. U-Net을 바꾼다.</p>
+</div>
+
+@@ 정리 · 복습 | 이 강의 전체
+@when 강의의 마지막 장. 세 문장 정리 + 오른쪽 카드 둘(퀴즈 1개, "내 연구에 쓴다면?"이나 다음 편 제안).
+@was paper-review/정리 · 복습, lineage/정리 · 복습
+<h2>세 문장으로 정리</h2>
+<div class="body split">
+<div class="card a1"><span class="lbl">정리</span>
+<ol class="three"><li><b>1</b><span>뼈대는 U-Net이 아니어도 된다</span></li><li><b>2</b><span>트랜스포머는 <span class="mk">키우는 만큼</span> 좋아진다</span></li><li><b>3</b><span>조건은 정규화 층으로, 0에서 시작</span></li></ol></div>
+<div class="side"><div class="card hl grow a2"><span class="lbl">퀴즈</span><p>DiT에서 시간 t와 클래스 y는<br>블록의 어디로 들어갈까요?</p></div><div class="card grow a3"><span class="lbl">내 연구에 쓴다면?</span><p>U-Net을 쓰는 내 모델,<br>뼈대만 ViT로 바꾸면?</p></div></div>
+</div>
+
+@@ 다음 편 지도 · 복습 | 시리즈 지도
+@when 시리즈 한 편의 마지막 장. 오늘 개념이 시리즈의 어디로 이어지는지 지도 + 퀴즈 1–2개.
+@was theory/다음 편 지도 · 복습
+<h2>다음 편으로: 교차 엔트로피</h2>
+<div class="body split">
+<div class="card a1"><span class="lbl">오늘 개념이 이어지는 곳</span>
+<svg class="grow" width="690" height="400" viewBox="0 0 690 400">
+<path class="fl main dr" pathLength="1" d="M60 200 H432" marker-end="url(#m)"/><path class="fl alt f3" d="M450 200 C530 200 520 100 600 100"/><path class="fl alt f3" d="M450 200 C530 200 520 300 600 300"/>
+<g class="f1"><circle class="nd" cx="60" cy="200" r="9"/><text class="tn mid" x="64" y="160">엔트로피</text><text class="ts mid" x="60" y="246">2편</text></g>
+<g class="f2"><circle class="nd hl" cx="230" cy="200" r="12"/><text class="tn ta mid" x="230" y="160">KL 발산</text><text class="ts mid" x="230" y="246">오늘</text></g>
+<g class="f3"><circle class="nd" cx="450" cy="200" r="9"/><text class="tn end" x="474" y="160">교차 엔트로피</text><text class="ts mid" x="440" y="246">다음 편</text></g>
+<g class="f4"><circle class="nd alt" cx="600" cy="100" r="9"/><text class="tn mid" x="600" y="64">변분 추론</text><text class="ts mid" x="600" y="140">5편</text><circle class="nd alt" cx="600" cy="300" r="9"/><text class="tn mid" x="600" y="350">확산 모델</text><text class="ts mid" x="600" y="382">응용</text></g></svg></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">퀴즈 1</span><p>KL(P‖Q)가 0이 되는 것은<br>언제일까요?</p></div><div class="card grow a5"><span class="lbl">퀴즈 2</span><p>P와 Q를 바꾸면 값은<br>그대로일까요?</p></div></div>
+</div>

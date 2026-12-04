@@ -57,7 +57,7 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 - [ ] 유튜브 참고는 구조·비유만, 문장·그림 복제 없음. 출처 탭에 "설명 구성 참고" 표기.
 - [ ] `scene-author`의 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/paper-review.html`
-- 테마와 템플릿: `theme-templates` 스킬. 장면마다 `/home/ian/work/Peripato/design/themes/TEMPLATES.md`의 `paper-review` 템플릿에서 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다.
+- 테마와 템플릿: `theme-templates` 스킬. 템플릿은 모든 유형이 같이 쓰는 목록 하나다(`/home/ian/work/Peripato/design/themes/TEMPLATES.md`). 장면마다 정보의 모양으로 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다. 이 유형에서 자주 쓰는 순서: 표지 · 한눈에 · 문제 정의 · 이전과 이후 · 블록 흐름 · 블록 확대 · 수식 항 읽기 · 두 묶음 · 코드와 설명 · 막대 비교 · 한계 · 후속 · 정리 · 복습.
 
 ## 터치 퀴즈와 한 줄 요약
 
