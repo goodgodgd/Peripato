@@ -31,6 +31,7 @@
 4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.
 5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·시각화 패턴·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
 6. `scenes/sNN/script.json` — 2인 대본 (`dialogue-script`). 꼭 기억할 내용이 있는 페이지에만 `takeaway`(한 줄 요약)를, 개념 2–4페이지마다 `quiz`(터치 객관식)를 더한다 (`recall-aids`). 모든 페이지에 넣지 않는다.
+   **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이를 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/`에 더한다.
 8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots .` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성·강제 정렬·패키징은 서버 워커가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
