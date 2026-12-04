@@ -48,14 +48,14 @@ class Speakable(unittest.TestCase):
 
 class Quiz(unittest.TestCase):
     def test_well_formed_quiz_has_no_problems(self):
-        self.assertEqual(P.quiz_ok(QUIZ), [])
+        self.assertEqual(lessontool.quiz_ok(QUIZ), [])
 
     def test_each_broken_field_is_reported(self):
         for bad in ({'q': ' '}, {'choices': ['가']}, {'choices': ['가', '']}, {'choices': ['가', 1]},
                     {'choices': list('가나다라마')}, {'answer': 3}, {'answer': '1'}, {'why': ''}):
             with self.subTest(bad=bad):
-                self.assertTrue(P.quiz_ok(dict(QUIZ, **bad)))
-        self.assertTrue(P.quiz_ok(['not', 'an', 'object']))
+                self.assertTrue(lessontool.quiz_ok(dict(QUIZ, **bad)))
+        self.assertTrue(lessontool.quiz_ok(['not', 'an', 'object']))
 
 
 class Packaging(unittest.TestCase):
