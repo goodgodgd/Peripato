@@ -281,6 +281,14 @@ class VoiceSettings(unittest.TestCase):
         with self.assertRaises(KeyError):
             V.save_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'zzz'}}})
 
+    def test_saving_an_unknown_voice_is_refused_as_not_found(self):
+        with self.assertRaises(HTTPException) as e:
+            A.put_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'zzz'}}})
+        self.assertEqual((e.exception.status_code, e.exception.detail), (404, "'unknown voice supertonic/zzz'"))
+        self.assertFalse(self.file.exists())
+        saved = A.put_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'F1'}}})
+        self.assertEqual(saved['voices']['pato'], {'engine': 'supertonic', 'voice': 'F1'})
+
     def test_a_voice_in_use_cannot_be_deleted(self):
         with self.assertRaises(ValueError):
             V.delete_voice('supertonic', V.DEFAULT['peri']['voice'])

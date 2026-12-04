@@ -86,7 +86,10 @@ def voices():
 
 @app.put('/api/settings')
 def put_settings(body: dict = Body(...)):
-    return V.save_settings(body)
+    try:
+        return V.save_settings(body)
+    except KeyError as e:   # a voice that is not (or no longer) in the list
+        raise HTTPException(404, str(e))
 
 
 @app.delete('/api/voices/{eid}/{vid}')
