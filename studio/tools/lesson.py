@@ -74,7 +74,6 @@ DECK_HEAD = '''<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Noto+Serif+KR:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <link rel="stylesheet" href="{t}/shell/deck.css"><link rel="stylesheet" href="{t}/base.css"><link rel="stylesheet" href="{t}/{theme}/theme.css">
-<style>{extra}</style>
 </head><body><main id="deck">
 '''
 DECK_TAIL = '''</main>
@@ -92,11 +91,10 @@ document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split
 '''
 
 
-def deck(d, final_hl=False):
+def deck(d):
     d, outline = load(d)
     theme = outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
-    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme,
-                           extra='')
+    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme)
     for sd in scene_dirs(d):
         f = sd / 'scene.html'
         if not f.exists():

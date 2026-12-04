@@ -17,7 +17,6 @@ const CC_SIZES = {s:['작게', 24], m:['보통', 30], l:['크게', 38]};   // st
 const DOUBLE_MS = 300, REWIND = 10;
 
 const IC = {
-  back:'<svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   up:'<svg class="ic" viewBox="0 0 24 24"><path d="M11 5 4 12l7 7M4 12h16"/></svg>',
   play:'<svg class="ic fillc" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>',
   pause:'<svg class="ic fillc" viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',

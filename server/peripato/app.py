@@ -22,7 +22,6 @@ from fastapi.staticfiles import StaticFiles
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))
 PLAYER = ROOT / 'player'
-KIND_ORDER = ['paper-review', 'lineage', 'theory', 'stack']
 
 app = FastAPI(title='Peripato', docs_url=None, redoc_url=None)
 
