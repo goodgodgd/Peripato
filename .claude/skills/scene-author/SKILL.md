@@ -33,6 +33,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 - 테마(원천 테마)는 4개다: `quarterly` `linen` `commit` `sumi`. 템플릿은 강의 유형마다 만들어 둔 예시 페이지다. 위치: `/home/ian/work/Peripato/design/themes/` (목록 `TEMPLATES.md`, 규칙 `README.md`).
 - 한 강의는 테마 하나만 쓴다. 색·서체·모양은 테마의 토큰과 클래스로만 쓴다.
 - **글자 크기·여백은 테마 규칙이 1절보다 우선한다**: 본문 32px 이상, 보조·표 셀·코드 26px 이상, 라벨·출처 22px 이상, 제목 52px 한 줄, 보이는 요소는 y 32–640(아래 80px이 자막 자리). 1절의 수치(44px 제목, 24px 본문, y 620)와 유형색은 `design/assets` 예시 엔진 기준이다.
+- **용어 표기**: 화면 글자도 대본과 같다. 연구 분야 전문 용어는 영어 그대로(`backbone`, `loss function`, `polyline`), 설명 문장은 한국어. 한글 번역어 + 괄호 영어 병기를 하지 않는다 (`dialogue-script` 2.1절).
 - 검사: `design/themes/check.sh` (결과 CLEAN).
 
 ## 2. 단계 규약 (대사와 맞물림)
