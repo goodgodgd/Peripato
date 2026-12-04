@@ -29,6 +29,20 @@ description: Peripato 강의의 장면별 2인 대본(script.json)을 쓸 때 �
 - 흐름: 콜드 오픈(질문으로 시작) → 문제 → 심화(비유·오해 바로잡기) → 요약 → "그래서 무엇이 달라지나".
 - 한 문장은 짧게(40자 안팎). 긴 수식어를 앞에 쌓지 않는다.
 
+## 2.1 용어: 연구 분야의 전문 용어는 영어 그대로
+
+사용자는 자기 연구 분야의 강의를 영어 용어 그대로 들을 때 더 잘 이해한다. 연구 분야: 컴퓨터 비전 기반 Physical AI(자율주행, 로봇팔), 위성영상 차선·HD맵, LLM·강화학습·SLAM 등 AI 전반.
+
+- 그 분야 연구자가 한국어로 말할 때 영어로 부르는 용어는 **영어 그대로** 쓴다. 억지로 만든 한글 번역어를 쓰지 않는다.
+  예: attention, transformer, loss function, backbone, reward, policy, value function, SLAM, polyline, segmentation, feature, embedding, token, encoder, decoder, fine-tuning, ground truth, bounding box, loop closure.
+- **문장의 뼈대는 한국어**다. 조사·어미·설명은 한국어로 쓰고 용어만 영어로 둔다.
+  좋음: "backbone이 뽑은 feature를 decoder가 받아서 차선을 polyline으로 바로 내놓아요."
+  나쁨: "골격망이 뽑은 특징을 복호기가 받아서 차선을 다중선으로…" / 영어 문장 통째로 쓰기.
+- 한글 번역어를 앞에 두고 영어를 괄호에 넣지 않는다("정책 경사(Policy Gradient)" 대신 "policy gradient"). 뜻을 알려 줘야 하면 괄호 번역 대신 문장으로 푼다: "policy, 그러니까 상황마다 어떤 행동을 고를지 정하는 규칙이요."
+- 한국어로 굳어 연구자도 한국어로 말하는 일반어(학습, 데이터, 모델, 확률, 오차, 행렬, 미분)는 한국어 그대로 둔다. 판단 기준: 이 분야 연구실 세미나에서 실제로 그렇게 말하는가.
+- 표기는 소문자 일반 명사(`attention`, `loss function`), 고유명·약어는 원래 표기(`Transformer` 논문 이름, `PPO`, `U-Net`). 한 강의 안에서 같은 용어는 같은 표기로 쓴다. 화면(scene.html)·자막·퀴즈의 표기와 대사 표기를 맞춘다.
+- 영어 단어마다 `glossary.json`에 읽는 법을 넣는다(`"backbone": "백본"`, `"loss function": "로스 펑션"`, `"polyline": "폴리라인"`). 치환은 대소문자를 구분하므로 대본에 쓴 그대로를 키로 넣는다. `lesson.py lint`가 읽는 법이 없는 영어 단어를 알려 준다.
+
 ## 3. 형식
 
 ```json
@@ -46,7 +60,7 @@ description: Peripato 강의의 장면별 2인 대본(script.json)을 쓸 때 �
 ```
 
 - `cue`: 이 줄이 시작될 때 장면의 단계가 이 값이 된다 (장면 HTML의 `data-in` 숫자와 맞춘다). 줄 안의 특정 단어에 맞춰야 하면 `"cue_at": {"word": "U-Net", "step": 3}`. 서버가 강제 정렬로 그 단어의 시각을 찾는다. 정렬이 그 단어를 못 찾으면 그 줄의 시작 시각으로 대신한다.
-- `text`에는 원래 표기를 쓴다 (PPO, U-Net). 읽는 법은 `glossary.json`에 넣으면 TTS 직전에 치환된다. 새 약어가 나오면 반드시 `glossary.json`에 추가한다.
+- `text`에는 원래 표기를 쓴다 (PPO, U-Net, backbone). 읽는 법은 `glossary.json`에 넣으면 TTS 직전에 치환된다. 새 약어·영어 용어가 나오면 반드시 `glossary.json`에 추가한다 (2.1절).
 - 숫자·단위는 그대로 쓴다 (TTS 전처리가 한글로 푼다). `1e-4` 같은 표기는 "10의 마이너스 4제곱"처럼 말로 쓴다.
 - `pause`는 "생각해 볼 질문"을 말로 던지고 몇 초 멈출 때만 쓴다. 터치로 고르는 퀴즈와 페이지 끝 "기억할 한 줄"은 `script.json`의 `quiz`·`takeaway` 필드이며 `recall-aids` 스킬을 따른다. `sec`(멈춤 초)를 줄마다 적는다 — 플레이어는 줄별 `sec`를 우선한다.
 - 유튜브 조사(`sources/youtube_research.json`)의 비유·오해 목록을 참고하되, 영상의 문장을 옮기지 않는다.
@@ -56,6 +70,7 @@ description: Peripato 강의의 장면별 2인 대본(script.json)을 쓸 때 �
 - [ ] 화면 의존 표현이 없다 (검색: "보듯", "보시면", "여기 보", "왼쪽", "오른쪽", "위쪽", "아래에", "화면에", "빨간", "파란", "그림은", "표는").
 - [ ] 파토의 줄 중 감탄·동의만으로 끝나는 줄이 없다.
 - [ ] 파토 비율 20–25%.
-- [ ] 모든 약어가 `glossary.json`에 있다.
+- [ ] 연구 분야 전문 용어를 억지 한글 번역어 대신 영어로 썼고, 문장 뼈대는 한국어다 (2.1절).
+- [ ] 모든 약어와 영어 단어가 `glossary.json`에 있다 (`lesson.py lint`).
 - [ ] `cue` 숫자가 장면 HTML의 단계와 맞는다.
 - [ ] `takeaway`·`quiz`는 `recall-aids` 스킬대로 꼭 기억할 내용이 있는 페이지에만 넣었다.

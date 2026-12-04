@@ -1,0 +1,31 @@
+{
+  "type": "theory",
+  "theme": "sumi",
+  "title": "concept-viz 예시: 어텐션",
+  "scenes": [
+    {
+      "id": "s01",
+      "title": "Q·K·V 갈래",
+      "template": "new: 갈래 + 기호 색 고정",
+      "pattern": "S2, E1"
+    },
+    {
+      "id": "s02",
+      "title": "점수 격자와 가림",
+      "template": "new: 점수 격자 + 가림",
+      "pattern": "M1"
+    },
+    {
+      "id": "s03",
+      "title": "softmax",
+      "template": "new: 점수 → 비율 막대",
+      "pattern": "P1"
+    },
+    {
+      "id": "s04",
+      "title": "KV 캐시",
+      "template": "new: 상태 추적",
+      "pattern": "T1"
+    }
+  ]
+}

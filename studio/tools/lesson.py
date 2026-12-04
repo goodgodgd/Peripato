@@ -145,6 +145,9 @@ def steps_of(frag):
         ks |= {int(x) for x in re.findall(a + r'="(\d+)"', frag)}
     for x in re.findall(r'data-hl="([\d,]+)"', frag):
         ks |= {int(y) for y in x.split(',')}
+    # KaTeX \htmlData{in=k} / {hl=k,m} inside data-tex (concept-viz skill)
+    for x in re.findall(r'\\htmlData\{(?:in|out|dim|hl)=([\d,]+)\}', frag):
+        ks |= {int(y) for y in x.split(',')}
     return sorted(ks | {0})
 
 
@@ -166,6 +169,20 @@ def shots(d, only=()):
 
 
 SCREEN_WORDS = ['보듯', '보시면', '여기 보', '왼쪽', '오른쪽', '위쪽', '아래에', '화면에', '빨간', '파란', '그림은', '표는']
+
+
+ABBR = r'(?<![A-Za-z0-9])[A-Z][A-Za-z0-9]*[A-Z0-9](?:[A-Za-z0-9+]|-(?=[A-Za-z0-9]))*'
+
+
+def said(text, gl):
+    """The text with glossary readings in place, as server/peripato/voices.py speakable() gives the TTS."""
+    t = re.sub(r'<[^>]+>', '', text)
+    for k in sorted(gl, key=len, reverse=True):
+        if re.match(r'^[\w.+-]+$', k, re.A):
+            t = re.sub(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])', gl[k], t)
+        else:
+            t = t.replace(k, gl[k])
+    return t
 
 
 def lint(d):
@@ -199,9 +216,13 @@ def lint(d):
             for w in SCREEN_WORDS:
                 if w in text:
                     probs.append('%s line %d: screen word %r' % (sd.name, i, w))
-            for ab in set(re.findall(r'(?<![A-Za-z0-9])[A-Z][A-Za-z0-9]*[A-Z0-9](?:[A-Za-z0-9+]|-(?=[A-Za-z0-9]))*', text)):
+            abbr = set(re.findall(ABBR, text))
+            for ab in abbr:
                 if ab not in gl:
                     probs.append('%s line %d: %r not in glossary.json' % (sd.name, i, ab))
+            # English terms are written as English (dialogue-script 2.1); each needs a reading for the TTS
+            for w in sorted(set(re.findall(r'[A-Za-z][A-Za-z-]*[A-Za-z]', re.sub(ABBR, ' ', said(text, gl))))):
+                probs.append('%s line %d: English word %r has no reading in glossary.json' % (sd.name, i, w))
             if who == 'pause' and 'sec' not in ln:
                 probs.append('%s line %d: pause without sec' % (sd.name, i))
         tk = str(sc.get('takeaway', '')).strip()

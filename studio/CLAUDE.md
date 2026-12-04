@@ -18,14 +18,14 @@
 | "강화학습 기초", "SLAM 입문" 같은 분야 | 원천 이론 (시리즈) | `lecture-theory` |
 | 도구·프레임워크 ("PyTorch", "ROS 2", "Hydra") | 기술 스택 | `lecture-stack` |
 
-모든 유형에서 함께 쓰는 스킬: **`youtube-research`(antigravity 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
+모든 유형에서 함께 쓰는 스킬: **`youtube-research`(Claude 헤드리스 세션으로 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), `concept-viz`(개념 종류별 시각 패턴·연출 원칙·구현 기법), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
 각 유형 스킬은 **1. 자료조사 방법**과 **2. 강의 구현 방법**으로 되어 있다. 그 순서대로 따른다.
 유형이 애매하면 가장 가까운 것을 고르고 `outline.json`의 `type_reason`에 이유를 적는다. 사용자에게 묻지 않는다.
 
 ## 3. 공통 진행 순서 (파일로 남기며 진행한다)
 
 1. `sources/` — 원문·코드·교재를 받는다. 출처마다 `sources/index.json`에 URL·버전(커밋 해시)·받은 날짜.
-   **동시에** `youtube-research`로 antigravity(Gemini 4 Neon medium)를 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
+   **동시에** `youtube-research`로 유튜브 조사용 Claude 세션(`claude -p --model sonnet`)을 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
 4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.
@@ -41,7 +41,7 @@
 - **출처**: 모든 장면에 근거(논문 절·쪽, 표 번호, 코드 `파일:줄`, 교재 장)를 단다. 화면 오른쪽 위 작은 글씨와 `script.json`의 `sources`에.
 - **수치**: 원문 표·본문에서만 가져온다. 확인 못 한 것은 쓰지 않거나 "확인 필요"로 적는다. 지어내지 않는다.
 - **추정과 사실을 나눈다**: 저자 주장, 코드로 확인한 사실, 내 해석을 말로 구분한다 ("저자들은 ~라고 주장합니다", "코드를 보면 실제로는 ~").
-- **언어**: 한국어. 전문 용어는 처음 나올 때 원어 병기 ("정책 경사(Policy Gradient)"). 수식은 KaTeX로 쓰고 말로 풀어 읽는다.
+- **언어**: 문장은 한국어. 연구 분야의 전문 용어(attention, backbone, loss function, reward, policy, polyline, segmentation 등)는 억지 한글 번역어를 만들지 말고 **영어 그대로** 쓴다. 대본·장면·자막·퀴즈 모두 같다 (`dialogue-script` 2.1절). 영어 단어마다 `glossary.json`에 읽는 법을 넣는다. 수식은 KaTeX로 쓰고 말로 풀어 읽는다.
 - **길이**: 장면당 30–90초, 한 편 10–20분. 길면 시리즈로 나눈다.
 - **이론 우선**: 비유 → 그림 → 수식 → (필요하면) 최소 코드 순서.
 - **다른 사람의 요청**: 이 계정(구독)으로는 오너의 요청만 처리한다. 공유받은 사람의 질문은 서버가 다른 경로로 보낸다.
