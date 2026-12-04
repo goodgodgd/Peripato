@@ -41,19 +41,21 @@ def check_engines(want):
 
 
 def _run(items, root):
-    for lid, title in items:
-        with _lock:
-            _state['current'] = {'id': lid, 'title': title}
-        try:
-            P.package(root / lid, do_thumbs=False, workers=1)
-        except Exception as e:   # keep going with the other lessons
-            traceback.print_exc()
+    try:
+        for lid, title in items:
             with _lock:
-                _state['errors'].append({'id': lid, 'error': str(e)[:200]})
+                _state['current'] = {'id': lid, 'title': title}
+            try:
+                P.package(root / lid, do_thumbs=False, workers=1)
+            except Exception as e:   # keep going with the other lessons
+                traceback.print_exc()
+                with _lock:
+                    _state['errors'].append({'id': lid, 'error': str(e)[:200]})
+            with _lock:
+                _state['done'] += 1
+    finally:   # however this thread ends, the job is over: a job left "running" refuses every later start
         with _lock:
-            _state['done'] += 1
-    with _lock:
-        _state.update(running=False, current=None, finished=time.time())
+            _state.update(running=False, current=None, finished=time.time())
 
 
 def start(lessons, root, ids=None):

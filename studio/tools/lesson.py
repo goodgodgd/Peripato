@@ -51,6 +51,17 @@ def scene_dirs(d):
     return sorted(p for p in (d / 'scenes').iterdir() if p.is_dir() and re.match(r's\d\d$', p.name))
 
 
+def deck_pages(d):
+    """The scene folders that are pages of the deck, in page order (#1, #2, ...): those with a scene.html."""
+    return [s for s in scene_dirs(d) if (s / 'scene.html').exists()]
+
+
+def theme_of(outline):
+    """The lesson's theme: the outline's, else the one of its lecture type. The deck (check, shots, thumbnails)
+    and lesson.json (the player) must show the same one."""
+    return outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
+
+
 def init(d, typ, theme=None, title=None):
     d = pathlib.Path(d)
     if typ not in TYPES:
@@ -93,12 +104,9 @@ document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split
 
 def deck(d):
     d, outline = load(d)
-    theme = outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
-    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme)
-    for sd in scene_dirs(d):
+    out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme_of(outline))
+    for sd in deck_pages(d):
         f = sd / 'scene.html'
-        if not f.exists():
-            continue
         frag = f.read_text(encoding='utf-8').strip()
         if not frag.startswith('<section'):
             sys.exit('%s: must be one <section class="slide"> fragment' % f)
@@ -155,7 +163,7 @@ def shots(d, only=()):
     out = d / 'build' / 'shots'
     out.mkdir(parents=True, exist_ok=True)
     made = []
-    for n, sd in enumerate([s for s in scene_dirs(d) if (s / 'scene.html').exists()], 1):
+    for n, sd in enumerate(deck_pages(d), 1):
         if only and sd.name not in only:
             continue
         for k in steps_of((sd / 'scene.html').read_text(encoding='utf-8')):
@@ -182,6 +190,14 @@ def speakable(text, glossary):
         else:
             t = t.replace(k, glossary[k])
     return re.sub(r'\s+', ' ', t).strip()
+
+
+def cue_pos(say, word, glossary):
+    """Where a cue_at word starts in the spoken text of its line, as a fraction 0-1 of the line.
+    None when it is not there: the packager then puts the cue at the line start, and lint reports it."""
+    w = speakable(word, glossary)
+    pos = say.find(w) if w else -1
+    return pos / max(1, len(say)) if pos >= 0 else None
 
 
 def quiz_ok(q):
@@ -227,8 +243,9 @@ def lint(d):
                 used.add(int(ln['cue']))
             if ln.get('cue_at'):
                 used.add(int(ln['cue_at']['step']))
-                if ln['cue_at']['word'] not in text:
-                    probs.append('%s line %d: cue_at word %r not in text' % (sd.name, i, ln['cue_at']['word']))
+                if cue_pos(text if who == 'pause' else speakable(text, gl), ln['cue_at']['word'], gl) is None:
+                    probs.append('%s line %d: cue_at word %r is not in the spoken line (glossary readings applied); '
+                                 'its cue would fall at the line start' % (sd.name, i, ln['cue_at']['word']))
             for w in SCREEN_WORDS:
                 if w in text:
                     probs.append('%s line %d: screen word %r' % (sd.name, i, w))
@@ -251,14 +268,12 @@ def lint(d):
         if sc.get('quiz'):
             n_quiz += 1
             q = sc['quiz']
-            ch = q.get('choices') if isinstance(q, dict) else None
-            if not isinstance(q, dict) or not str(q.get('q', '')).strip() or not str(q.get('why', '')).strip() \
-                    or not isinstance(ch, list) or not 2 <= len(ch) <= 4 \
-                    or not isinstance(q.get('answer'), int) or not 0 <= q['answer'] < len(ch):
-                probs.append('%s: quiz needs q, choices (2-4), answer (index), why' % sd.name)
+            bad = quiz_ok(q)        # the packager refuses exactly these
+            if bad:
+                probs.append('%s: %s' % (sd.name, '; '.join(bad)))
             else:
                 answers.append(q['answer'])
-                if max(len(c) for c in ch) > 60:
+                if max(len(c) for c in q['choices']) > 60:
                     probs.append('%s: a quiz choice is over 60 chars (choices are tapped on a phone)' % sd.name)
         miss = sorted(k for k in have - used - {0})
         if miss:

@@ -4,7 +4,7 @@ which lessons need new voices, what the server lets out of a lesson folder.
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
 Nothing here reads or writes data/: every test works in a temporary folder with a fake synthesiser.
 """
-import json, pathlib, sys, tempfile, unittest
+import contextlib, io, json, pathlib, sys, tempfile, unittest
 from unittest import mock
 
 import numpy as np
@@ -118,6 +118,39 @@ class Packaging(unittest.TestCase):
         # spoken text is '피피오는 케이엘을 씁니다': '케이엘' starts at character 5 of 13
         self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 5 / 13, 3), 'step': 1})
 
+    def test_a_cue_word_that_is_not_spoken_falls_at_the_line_start_with_a_warning(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / 'demo'
+        d.mkdir()
+        write_lesson(d, {'s01': {'lines': [{'who': 'peri', 'text': '먼저.'},
+                                           {'who': 'peri', 'text': 'U-Net 구조', 'cue_at': {'word': 'Net', 'step': 1}}]}})
+        (d / 'glossary.json').write_text(json.dumps({'U-Net': '유넷'}), encoding='utf-8')
+        with mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print') as said:
+            L = P.package(d, do_thumbs=False)
+        sc = L['scenes'][0]
+        self.assertEqual(sc['cues'][1], {'t': sc['lines'][1]['t0'], 'step': 1})
+        warned = [c.args[0] for c in said.call_args_list if 'cue_at' in str(c.args[0])]
+        self.assertEqual(warned, ["s01: cue_at word 'Net' is not in the spoken line; its cue falls at the line start"])
+
+    def test_a_lesson_without_a_theme_gets_the_one_of_its_type_everywhere(self):
+        d, L = self.package({'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}}, {'type': 'theory', 'title': 't'})
+        (d / 'scenes' / 's01' / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
+        self.assertEqual(L['theme'], 'sumi')                                    # what the player loads
+        self.assertIn('/sumi/theme.css', lessontool.deck(d).read_text(encoding='utf-8'))   # what check, shots and thumbnails show
+        self.assertEqual(lessontool.theme_of({'type': 'theory', 'theme': 'linen'}), 'linen')
+        self.assertEqual(lessontool.theme_of({}), 'quarterly')
+
+    def test_thumbnails_use_the_page_numbers_of_the_deck(self):
+        d, _ = self.package({sid: {'lines': [{'who': 'peri', 'text': '하나.'}]} for sid in ('s01', 's02', 's03')})
+        for sid in ('s01', 's03'):      # s02 has a script but no page yet: the deck skips it
+            (d / 'scenes' / sid / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
+        with mock.patch.object(lessontool, 'chrome') as chrome:
+            P.thumbs(d, ['s01', 's02', 's03'])
+        shot = [(pathlib.Path(c.args[2].split('=', 1)[1]).stem, c.args[3].rsplit('?', 1)[1]) for c in chrome.call_args_list]
+        self.assertEqual(shot, [('s01', 'thumb#1'), ('s03', 'thumb#2')])
+
     def test_takeaway_and_quiz_times(self):
         lines = [{'who': 'peri', 't0': 10.0, 't1': 12.0}, {'who': 'pause', 't0': 12.3, 't1': 14.0}]
         ex = P.page_extras({'takeaway': ' 한 줄 ', 'quiz': dict(QUIZ, extra='dropped')}, 5.0, 14.0, lines)
@@ -127,6 +160,12 @@ class Packaging(unittest.TestCase):
         self.assertEqual(P.page_extras({'takeaway': 'x'}, 5.0, 12.5, lines)['takeaway_t'], 8.5)
         self.assertEqual(P.page_extras({'takeaway': 'x'}, 9.5, 12.5, lines)['takeaway_t'], 9.5)
         self.assertEqual(P.page_extras({}, 5.0, 14.0, lines), {})
+
+    def test_a_bad_quiz_is_an_error_of_the_script_not_an_exit(self):
+        with self.assertRaises(P.ScriptError) as e:
+            P.page_extras({'scene': 's07', 'quiz': dict(QUIZ, answer=9)}, 0.0, 9.0, [])
+        self.assertEqual(str(e.exception), 's07: quiz.answer must be an index into choices')
+        self.assertIsInstance(e.exception, ValueError)
 
     def test_extras_only_refresh_follows_the_script(self):
         d, L = self.package({'s01': {'takeaway': '옛 한 줄', 'quiz': QUIZ, 'lines': [{'who': 'peri', 'text': '하나.'}]}})
@@ -152,6 +191,90 @@ class Resynth(unittest.TestCase):
         self.assertTrue(RS.is_stale({'speakers': made}, dict(want, peri={'engine': 'ming', 'voice': 'v01',
                                                                        'instructions': '차분하게'})))
         self.assertTrue(RS.is_stale({}, want))
+
+
+    def job(self, items, root, package=None):
+        """Run the background job's body here, on a private copy of its state; returns the state it leaves."""
+        fresh = dict(running=True, ids=[i for i, _ in items], done=0, total=len(items), current=None, errors=[],
+                     started=0, finished=None)
+        with mock.patch.dict(RS._state, fresh), mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                mock.patch('builtins.print'), mock.patch.object(RS.traceback, 'print_exc'):
+            try:
+                with mock.patch.object(P, 'package', package or P.package):
+                    RS._run(items, root)
+            finally:
+                self.state = RS.state()
+        return self.state
+
+    def test_a_lesson_the_packager_refuses_is_reported_and_the_job_goes_on(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        for lid, quiz in (('bad', dict(QUIZ, choices=['가', ''])), ('good', QUIZ)):
+            (root / lid).mkdir()
+            write_lesson(root / lid, {'s01': {'scene': 's01', 'quiz': quiz, 'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        st = self.job([('bad', 'Bad'), ('good', 'Good')], root)
+        self.assertEqual((st['running'], st['done'], st['current']), (False, 2, None))
+        self.assertEqual([e['id'] for e in st['errors']], ['bad'])
+        self.assertIn('quiz.choices', st['errors'][0]['error'])
+        self.assertFalse((root / 'bad' / 'build' / 'lesson.json').exists())
+        self.assertTrue((root / 'good' / 'build' / 'lesson.json').exists())
+
+    def test_the_job_never_stays_running_after_its_thread_ends(self):
+        def dies(*a, **k):
+            raise SystemExit('the thread ends here')
+        with self.assertRaises(SystemExit):
+            self.job([('x', 'X')], pathlib.Path('/nonexistent'), package=dies)
+        self.assertFalse(self.state['running'])
+        self.assertIsNotNone(self.state['finished'])
+
+
+class Lint(unittest.TestCase):
+    """lint must refuse what the packager refuses or silently moves."""
+
+    def lint(self, script, glossary=None, scene='<section class="slide"><p data-in="1">x</p></section>'):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name)
+        write_lesson(d, {'s01': script})
+        (d / 'scenes' / 's01' / 'scene.html').write_text(scene, encoding='utf-8')
+        (d / 'glossary.json').write_text(json.dumps(glossary or {}), encoding='utf-8')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            lessontool.lint(d)
+        return out.getvalue().splitlines()[2:]      # after the two count lines
+
+    def test_a_good_script_is_clean(self):
+        script = {'quiz': QUIZ, 'lines': [{'who': 'peri', 'text': '하나.'}, {'who': 'pato', 'text': '둘.', 'cue': 1}]}
+        self.assertEqual(self.lint(script), ['LINT CLEAN'])
+
+    def test_quiz_problems_are_the_packagers(self):
+        for bad in ({'choices': ['가', '']}, {'choices': ['가', 1]}, {'answer': 3}, {'why': ' '}):
+            with self.subTest(bad=bad):
+                quiz = dict(QUIZ, **bad)
+                script = {'quiz': quiz, 'lines': [{'who': 'peri', 'text': '하나.', 'cue': 1}]}
+                self.assertEqual(self.lint(script), ['s01: ' + '; '.join(lessontool.quiz_ok(quiz))])
+        long = {'quiz': dict(QUIZ, choices=['가' * 61, '나']), 'lines': [{'who': 'peri', 'text': '하나.', 'cue': 1}]}
+        self.assertIn('over 60 chars', self.lint(long)[0])
+
+    def test_cue_word_is_checked_in_the_spoken_line(self):
+        def line(word):
+            return {'lines': [{'who': 'peri', 'text': 'U-Net 구조를 봅니다', 'cue_at': {'word': word, 'step': 1}}]}
+        gl = {'U-Net': '유넷'}
+        self.assertEqual(self.lint(line('U-Net'), gl), ['LINT CLEAN'])
+        self.assertEqual(self.lint(line('구조'), gl), ['LINT CLEAN'])
+        for word in ('Net', '없는 말', ''):
+            with self.subTest(word=word):
+                self.assertEqual(self.lint(line(word), gl), [
+                    's01 line 0: cue_at word %r is not in the spoken line (glossary readings applied); '
+                    'its cue would fall at the line start' % word])
+
+    def test_cue_position_is_one_rule(self):
+        self.assertEqual(lessontool.cue_pos('피피오는 케이엘을 씁니다', 'KL', {'KL': '케이엘'}), 5 / 13)
+        self.assertEqual(lessontool.cue_pos('가나다', '가', {}), 0.0)
+        self.assertIsNone(lessontool.cue_pos('가나다', '라', {}))
+        self.assertIsNone(lessontool.cue_pos('가나다', '', {}))
 
 
 class SceneSteps(unittest.TestCase):
@@ -237,6 +360,14 @@ class VoiceSettings(unittest.TestCase):
         self.assertEqual(V.settings()['voices'], V.DEFAULT)
         with self.assertRaises(KeyError):
             V.save_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'zzz'}}})
+
+    def test_saving_an_unknown_voice_is_refused_as_not_found(self):
+        with self.assertRaises(HTTPException) as e:
+            A.put_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'zzz'}}})
+        self.assertEqual((e.exception.status_code, e.exception.detail), (404, "'unknown voice supertonic/zzz'"))
+        self.assertFalse(self.file.exists())
+        saved = A.put_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'F1'}}})
+        self.assertEqual(saved['voices']['pato'], {'engine': 'supertonic', 'voice': 'F1'})
 
     def test_a_voice_in_use_cannot_be_deleted(self):
         with self.assertRaises(ValueError):

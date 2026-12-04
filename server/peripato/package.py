@@ -64,10 +64,13 @@ def thumbs(d, ids):
     out = d / 'build' / 'thumbs'
     out.mkdir(parents=True, exist_ok=True)
     deck = lessontool.deck(d)
-    for n, sid in enumerate(ids, 1):
+    page = {sd.name: n for n, sd in enumerate(lessontool.deck_pages(d), 1)}
+    for sid in ids:
+        if sid not in page:     # a scene with a script but no scene.html yet has no page in the deck
+            continue
         png = out / (sid + '.png')
         lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
-                          deck.as_uri() + '?thumb#%d' % n)
+                          deck.as_uri() + '?thumb#%d' % page[sid])
         if png.exists():
             subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
                             str(out / (sid + '.jpg'))], check=True)
@@ -75,6 +78,10 @@ def thumbs(d, ids):
 
 
 TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least
+
+
+class ScriptError(ValueError):
+    """A script.json the packager refuses. An ordinary error, so the re-synthesis job records it and goes on."""
 
 
 def page_extras(sp, t0, t1, lines):
@@ -91,7 +98,7 @@ def page_extras(sp, t0, t1, lines):
     if q:
         bad = lessontool.quiz_ok(q)
         if bad:
-            raise SystemExit('%s: %s' % (sp.get('scene', '?'), '; '.join(bad)))
+            raise ScriptError('%s: %s' % (sp.get('scene', '?'), '; '.join(bad)))
         out['quiz'] = {k: q[k] for k in ('q', 'choices', 'answer', 'why')}
         out['quiz_t'] = round(t1, 3)
     return out
@@ -140,10 +147,10 @@ def timeline(scenes, audio, gl, meta):
                 step = int(ln['cue']); cues.append({'t': round(t, 3), 'step': step})
             if ln.get('cue_at'):
                 w, k = ln['cue_at']['word'], int(ln['cue_at']['step'])
-                say = ln.get('_say', ln['text'])
-                pos = say.find(lessontool.speakable(w, gl))
-                frac = (pos / max(1, len(say))) if pos >= 0 else 0
-                cues.append({'t': round(t + frac * dur, 3), 'step': k}); step = k
+                frac = lessontool.cue_pos(ln.get('_say', ln['text']), w, gl)
+                if frac is None:
+                    print('%s: cue_at word %r is not in the spoken line; its cue falls at the line start' % (sid, w))
+                cues.append({'t': round(t + (frac or 0) * dur, 3), 'step': k}); step = k
             lines.append({'who': ln['who'], 'text': ln['text'], 't0': round(t, 3), 't1': round(t + dur, 3)})
             parts.append(a); t += dur; prev = ln['who']
         m = meta.get(sid, {})
@@ -205,7 +212,7 @@ def package(d, do_thumbs=True, workers=2, prune=True):
         thumbs(d, [s['id'] for s in out_scenes])
 
     lesson = {
-        'id': d.name, 'kind': outline.get('type', 'paper-review'), 'theme': outline.get('theme', 'quarterly'),
+        'id': d.name, 'kind': outline.get('type', 'paper-review'), 'theme': lessontool.theme_of(outline),
         'title': outline.get('title', d.name), 'short': outline.get('short', ''), 'desc': outline.get('desc', ''),
         'goals': outline.get('goals', []), 'tags': outline.get('tags', []), 'paper': outline.get('paper'),
         'series': outline.get('series') or {'id': d.name, 'title': outline.get('title', d.name), 'index': 1},
@@ -233,7 +240,10 @@ if __name__ == '__main__':
     ap.add_argument('--extras-only', action='store_true',
                     help='only copy takeaway/quiz from script.json into build/lesson.json (no TTS, no audio)')
     a = ap.parse_args()
-    if a.extras_only:
-        refresh_extras(a.dir)
-    else:
-        package(a.dir, not a.no_thumbs)
+    try:
+        if a.extras_only:
+            refresh_extras(a.dir)
+        else:
+            package(a.dir, not a.no_thumbs)
+    except ScriptError as e:
+        sys.exit(str(e))
