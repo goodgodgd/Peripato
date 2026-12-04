@@ -83,10 +83,6 @@ def templates(ykey):
     return out
 
 
-def pages(ykey):
-    return [(label + ' | ' + note, body) for label, note, _, body in templates(ykey)]
-
-
 def layout(body):
     m = re.search(r'class="body ?([^"]*)"', body)
     kind = (m.group(1).split() or ['']) [0] if m else ''
@@ -131,8 +127,7 @@ def build(tkey, ykey):
     v = version(tkey)
     out = HEAD.format(v=v, tname=THEMES[tkey][0], yname=TYPES[ykey], ykey=ykey,
                       extra=SERIF if tkey == 'quarterly' else '')
-    for n, (head, body) in enumerate(pages(ykey), 1):
-        label, _, note = [s.strip() for s in head.partition('|')]
+    for n, (label, note, _, body) in enumerate(templates(ykey), 1):
         pfx = 'p%d' % n
         if 'url(#' in body:
             body = re.sub(r'url\(#([mcat])\)', lambda m: 'url(#%s-%s)' % (pfx, m.group(1)), body)
@@ -156,4 +151,4 @@ if __name__ == '__main__':
         for y in TYPES:
             if (HERE / 'src' / (y + '.html')).exists():
                 build(t, y)
-                print('built', t + '/' + y + '.html', len(pages(y)), 'pages')
+                print('built', t + '/' + y + '.html', len(templates(y)), 'pages')

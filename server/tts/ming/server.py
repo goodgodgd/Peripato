@@ -31,8 +31,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
 
-import numpy as np  # noqa: E402
-
 import voicebank  # noqa: E402
 from ttsbase import Engine, join_pieces, make_app, split_text  # noqa: E402
 

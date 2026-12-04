@@ -16,8 +16,7 @@ Usage: cd server && .venv/bin/python -m peripato.package ../data/lessons/<id> [-
 Pages may carry "takeaway" (one line the player shows at the page end) and "quiz" (multiple choice the player asks
 after the page; see page_extras). --extras-only refreshes just those fields in an already packaged lesson.
 """
-import argparse, concurrent.futures as cf, datetime, hashlib, io, json, pathlib, re, shutil, subprocess, sys, tempfile, wave
-import urllib.request
+import argparse, concurrent.futures as cf, datetime, hashlib, json, pathlib, subprocess, sys, wave
 
 import numpy as np
 
