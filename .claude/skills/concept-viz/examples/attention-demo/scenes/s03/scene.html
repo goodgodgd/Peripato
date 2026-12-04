@@ -1,0 +1,9 @@
+<section class="slide"><div class="top"><span class="kick"><i class="kn">03</i><b class="kt">원천 이론</b><em class="kp">점수 → 비율 막대</em></span><span class="srcnote">Vaswani et al. 2017 §3.2.1 · 점수는 예시</span></div>
+<h2>점수를 투표 비율로 바꾸는 softmax</h2>
+<div class="body split"><div class="swap">
+<div class="bars" data-in="1" data-out="2"><div class="br"><span class="bl">고양이가</span><i style="--v:95%"></i><b>2.1</b></div><div class="br"><span class="bl">생선을</span><i style="--v:14%"></i><b>0.3</b></div><div class="br"><span class="bl">물고</span><i style="--v:54%"></i><b>1.2</b></div><div class="br"><span class="bl">담을</span><i style="--v:77%"></i><b>1.7</b></div><div class="br"><span class="bl">넘었다</span><i style="--v:41%"></i><b>0.9</b></div></div>
+<div class="bars" data-in="2"><div class="br hl"><span class="bl">고양이가</span><i style="--v:95%"></i><b>39%</b></div><div class="br"><span class="bl">생선을</span><i style="--v:16%"></i><b>6%</b></div><div class="br"><span class="bl">물고</span><i style="--v:39%"></i><b>16%</b></div><div class="br"><span class="bl">담을</span><i style="--v:64%"></i><b>26%</b></div><div class="br"><span class="bl">넘었다</span><i style="--v:29%"></i><b>12%</b></div></div></div>
+<div class="col"><div class="card" data-in="1"><span class="lbl">질문: “넘었다”</span><p class="mid28">열쇠 다섯 개와 견준 점수</p></div>
+<div class="card hl" data-in="2"><span class="lbl">softmax</span><div class="tex" data-tex="p_i=\frac{e^{s_i}}{\sum_j e^{s_j}}"></div></div>
+<div class="card" data-in="3"><span class="lbl">뜻</span><p class="mid28">큰 점수가 더 크게, 합은 100%</p></div></div>
+</div></section>

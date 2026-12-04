@@ -145,6 +145,9 @@ def steps_of(frag):
         ks |= {int(x) for x in re.findall(a + r'="(\d+)"', frag)}
     for x in re.findall(r'data-hl="([\d,]+)"', frag):
         ks |= {int(y) for y in x.split(',')}
+    # KaTeX \htmlData{in=k} / {hl=k,m} inside data-tex (concept-viz skill)
+    for x in re.findall(r'\\htmlData\{(?:in|out|dim|hl)=([\d,]+)\}', frag):
+        ks |= {int(y) for y in x.split(',')}
     return sorted(ks | {0})
 
 

@@ -220,3 +220,21 @@
 .slide .cover{grid-template-columns:580px 1fr;gap:40px}
 .slide .cmp.auto{height:auto} .slide .cmp.auto td{height:64px}
 .slide .cmp.auto .hd td{font:700 22px/28px var(--f-label);color:var(--sub)}
+/* concept-viz parts (.claude/skills/concept-viz): symbol colours, state swap, matrix grid, equation-term highlight */
+.slide .sQ{color:var(--ac)} .slide .sK{color:var(--ac2)} .slide .sV{color:var(--k3)}
+.slide svg .fQ{fill:var(--ac)} .slide svg .fK{fill:var(--ac2)} .slide svg .fV{fill:var(--k3)}
+.slide svg .bQ{stroke:var(--ac);stroke-width:2.5px} .slide svg .bK{stroke:var(--ac2);stroke-width:2.5px} .slide svg .bV{stroke:var(--k3);stroke-width:2.5px}
+.slide .tex [data-hl]{border-radius:6px}
+.slide .tex .hl{background:var(--ac-soft);box-shadow:0 0 0 6px var(--ac-soft);color:var(--ac)}
+.slide .swap{position:relative}
+.slide .swap>*{position:absolute;inset:0}
+.slide .mx{display:grid;grid-template-columns:auto repeat(var(--n),var(--cw,96px));grid-auto-rows:var(--ch,60px);gap:6px;align-items:stretch}
+.slide .mx .h{align-self:center;font:700 22px/28px var(--f-label);color:var(--sub);text-align:center;white-space:nowrap}
+.slide .mx .h.r{text-align:right;padding-right:10px}
+.slide .mx .h.hl{color:var(--ac)}
+.slide .mx .c{position:relative;display:flex;align-items:center;justify-content:center;font:700 26px var(--f-mono);letter-spacing:0;background:var(--card);border:var(--bw) solid var(--line);border-radius:calc(var(--rx)/3);overflow:hidden}
+.slide .mx .c.hl{border:3px solid var(--ac)}
+.slide .mx .c>*{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.slide .mx .heat{background:color-mix(in srgb,var(--ac) calc(var(--v,0)*70%),var(--card));color:var(--tx)}
+.slide .mx .cov{background:var(--bad-soft);color:var(--bad)}
+.slide .mx .c.new{border:3px solid var(--ac);background:var(--ac-soft);color:var(--ac)}

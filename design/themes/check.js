@@ -1,4 +1,6 @@
 window.addEventListener('load',function(){setTimeout(function(){
+// visible step range [in, out) from data-in / data-out on the element and its ancestors
+function life(e){var i=0,o=1e9;for(var x=e;x&&x.getAttribute;x=x.parentNode){var n=x.getAttribute('data-in'),f=x.getAttribute('data-out');if(n!=null)i=Math.max(i,+n);if(f!=null)o=Math.min(o,+f)}return[i,o]}
 var out=[],stage=document.getElementById('pp-stage');stage.style.transform='none';
 var slides=[].slice.call(stage.querySelectorAll(':scope>.slide'));
 slides.forEach(function(s,si){
@@ -32,11 +34,12 @@ slides.forEach(function(s,si){
         if(r.right>cr.right+1||r.bottom>cr.bottom+1||r.left<cr.left-1||r.top<cr.top-14)out.push('OUTCARD '+id)}
       if(e instanceof SVGElement){var sv=e.ownerSVGElement.getBoundingClientRect();
         if(r.right>sv.right+1||r.left<sv.left-1||r.bottom>sv.bottom+1||r.top<sv.top-1)out.push('OUTSVG '+id)}
-      if(!e.closest('.kick'))leaves.push({e:e,b:b,id:id});
+      if(!e.closest('.kick'))leaves.push({e:e,b:b,id:id,v:life(e)});
     }
   });
   for(var i=0;i<leaves.length;i++)for(var j=i+1;j<leaves.length;j++){var a=leaves[i],c=leaves[j];
     if(a.e.contains(c.e)||c.e.contains(a.e))continue;
+    if(a.v[1]<=c.v[0]||c.v[1]<=a.v[0])continue;  // never on screen at the same step (data-in / data-out state swap)
     var ox=Math.min(a.b.r,c.b.r)-Math.max(a.b.l,c.b.l),oy=Math.min(a.b.b,c.b.b)-Math.max(a.b.t,c.b.t);
     if(ox>3&&oy>6)out.push('OVERLAP '+a.id+' x '+c.id)}
   var k=s.querySelector('.top');if(k&&k.scrollWidth>k.clientWidth+1)out.push('TOPWIDE '+(si+1));
