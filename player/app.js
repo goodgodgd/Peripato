@@ -27,6 +27,7 @@ const IC = {
   fwd:'<svg class="ic" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.5"/><path d="M20.5 3.6v4.8h-4.8"/><text x="11.6" y="15.6" font-size="7.6" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">10</text></svg>',
   grid:'<svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="7.5" height="6" rx="1"/><rect x="13" y="4.5" width="7.5" height="6" rx="1"/><rect x="3.5" y="13.5" width="7.5" height="6" rx="1"/><rect x="13" y="13.5" width="7.5" height="6" rx="1"/></svg>',
   cc:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.2 10.3a2 2 0 1 0 0 3.4M16.4 10.3a2 2 0 1 0 0 3.4"/></svg>',
+  more:'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="18.5" r="1.6"/></svg>',
   full:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   wake:'<svg class="ic" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2"/><path d="M12 7.6v1.2M12 15.2v1.2M8.6 12h1.2M14.2 12h1.2M9.6 9.6l.8.8M13.6 13.6l.8.8M9.6 14.4l.8-.8M13.6 10.4l.8-.8"/></svg>',
   close:'<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -351,12 +352,15 @@ async function watchView(lid, qs){
       <div class="topb fade" id="topb">
         <button class="rb" id="bUp" aria-label="회차 목록으로" title="회차 목록으로 (Esc)">${IC.up}</button>
         <div class="ttl"><b>${esc(L.title)}</b><span id="where"></span></div>
-        <button class="rb" id="bOv" title="페이지 목록 (G)">${IC.grid}</button>
-        <button class="rb" id="bCC" title="자막 (C)">${IC.cc}</button>
-        <button class="rb" id="bQuiz" title="퀴즈 켜기·끄기 (Q)"><span class="lab">퀴즈</span></button>
-        <button class="rb" id="bSpeed" title="재생 속도"><span class="lab" id="speedLab">1×</span></button>
-        <button class="rb" id="bWake" title="재생 중 화면 켜 두기">${IC.wake}</button>
+        <span class="xb">
+          <button class="rb" id="bOv" title="페이지 목록 (G)">${IC.grid}</button>
+          <button class="rb" id="bCC" title="자막 (C)">${IC.cc}</button>
+          <button class="rb" id="bQuiz" title="퀴즈 켜기·끄기 (Q)"><span class="lab">퀴즈</span></button>
+          <button class="rb" id="bSpeed" title="재생 속도"><span class="lab" id="speedLab">1×</span></button>
+          <button class="rb" id="bWake" title="재생 중 화면 켜 두기">${IC.wake}</button>
+        </span>
         <button class="rb" id="bFull" title="전체 화면 (F)">${IC.full}</button>
+        <button class="rb" id="bMore" aria-label="메뉴" title="메뉴 · 페이지 목록, 자막, 속도, 퀴즈, 화면 켜 두기">${IC.more}</button>
       </div>
       <div class="botb fade" id="botb">
         <div class="prog" id="prog"><div class="segs" id="segs">${scenes.map(s => `<div class="seg" style="flex:${(s.t1 - s.t0).toFixed(2)}"><i></i></div>`).join('')}</div><div class="knob" id="knob"></div><div class="tip" id="tip"></div></div>
@@ -411,6 +415,7 @@ async function watchView(lid, qs){
     $('#cc2').style.fontSize = Math.max(15, Math.min(19, CC_SIZES[ccSize()][1]*0.6)) + 'px';
   }
   const ro = new ResizeObserver(fit); ro.observe(wv); fit();
+  const topRo = new ResizeObserver(() => watch.style.setProperty('--topH', $('#topb').offsetHeight + 'px')); topRo.observe($('#topb'));
 
   /* time -> scene, step, line */
   const sceneAt = t => { let i = 0; for(let k = 0; k < N; k++){ if(scenes[k].t0 <= t + 1e-3) i = k; else break; } return i; };
@@ -561,10 +566,11 @@ async function watchView(lid, qs){
   }
   const wakeBtn = () => $('#bWake').classList.toggle('on', wakeOn());
   wakeBtn();
-  $('#bWake').onclick = () => {
+  function toggleWake(){
     if(!navigator.wakeLock){ toast('이 브라우저는 화면 켜 두기를 지원하지 않습니다'); return; }
     store.set('wake', !wakeOn()); wakeBtn(); wake(); toast(wakeOn() ? '재생 중 화면을 켜 둡니다' : '화면 켜 두기 끔');
-  };
+  }
+  $('#bWake').onclick = toggleWake;
   $('#bPlay').onclick = toggle;
   $('#bRew').onclick = () => seek(now() - REWIND);
   $('#bFwd').onclick = () => seek(now() + REWIND);
@@ -572,7 +578,32 @@ async function watchView(lid, qs){
   $('#pNext').onclick = e => { e.stopPropagation(); page(state.si + 1); };
   const upHash = ser ? '#/s/' + encodeURIComponent(ser.id) : '#/';
   $('#bUp').onclick = () => up(upHash);
-  $('#bFull').onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); else { watch.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } };
+  // fullscreen. The button also locks landscape (Android Chrome). Browsers only allow entering fullscreen
+  // from a user gesture, so turning the phone cannot do it alone: in landscape on a touch screen, the first tap
+  // anywhere enters fullscreen, and turning back to portrait leaves it (SPEC "위쪽 막대와 전체 화면").
+  let autoFull = false;
+  const canFull = () => !!(document.fullscreenEnabled && watch.requestFullscreen);
+  function enterFull(lockLandscape){
+    return watch.requestFullscreen().then(() => { if(lockLandscape) screen.orientation?.lock?.('landscape').catch(() => {}); });
+  }
+  $('#bFull').onclick = () => {
+    if(document.fullscreenElement){ autoFull = false; document.exitFullscreen(); return; }
+    if(!canFull()){ toast('이 브라우저는 전체 화면을 지원하지 않습니다'); return; }
+    autoFull = false; enterFull(true).catch(() => {});
+  };
+  const landTouch = matchMedia('(orientation: landscape) and (pointer: coarse)');
+  function onWatchTap(e){
+    if(document.fullscreenElement || !landTouch.matches || !canFull() || e.target.closest('#bFull,#bUp')) return;
+    enterFull(false).then(() => { autoFull = true; }).catch(() => {});
+  }
+  watch.addEventListener('click', onWatchTap, true);
+  function onTurn(){
+    if(landTouch.matches){ if(!document.fullscreenElement && canFull()) toast('화면을 탭하면 전체 화면'); }
+    else if(autoFull && document.fullscreenElement){ autoFull = false; document.exitFullscreen().catch(() => {}); }
+  }
+  landTouch.addEventListener('change', onTurn);
+  const onFsChange = () => { if(!document.fullscreenElement) autoFull = false; $('#bFull').classList.toggle('on', !!document.fullscreenElement); };
+  document.addEventListener('fullscreenchange', onFsChange);
   $$('.pli').forEach(b => b.onclick = () => { page(+b.dataset.i); play(); });
 
   // progress bar: tap/drag to seek, tip shows page title
@@ -596,18 +627,37 @@ async function watchView(lid, qs){
     bind(m); poke();
   }
   document.addEventListener('pointerdown', W_outside, true);
-  function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bSpeed,#bCC')) closeMenu(); }
+  function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bSpeed,#bCC,#bMore')) closeMenu(); }
   const speedLab = () => { const v = audio.playbackRate; $('#speedLab').textContent = (v === 1 ? '1' : v) + '×'; };
   speedLab();
   $('#bSpeed').onclick = e => openMenu(e.currentTarget, `<h4>재생 속도</h4>${SPEEDS.map(v => `<button data-v="${v}" class="${v===audio.playbackRate?'on':''}">${v===1?'보통':v+'×'}</button>`).join('')}`,
-    m => $$('button', m).forEach(b => b.onclick = () => { audio.playbackRate = +b.dataset.v; store.set('speed', +b.dataset.v); speedLab(); closeMenu(); toast('재생 속도 ' + b.textContent); }));
+    m => $$('button', m).forEach(b => b.onclick = () => { setSpeed(+b.dataset.v); closeMenu(); }));
+  function setSpeed(v){ audio.playbackRate = v; store.set('speed', v); speedLab(); toast('재생 속도 ' + (v === 1 ? '보통' : v + '×')); }
   const ccBtn = () => $('#bCC').classList.toggle('on', ccOn());
   ccBtn();
   $('#bCC').onclick = e => openMenu(e.currentTarget, `<h4>자막</h4><button data-on="1" class="${ccOn()?'on':''}">켜기</button><button data-on="0" class="${ccOn()?'':'on'}">끄기</button>
-      <h4>글자 크기</h4><div class="row">${Object.entries(CC_SIZES).map(([k, v]) => `<button data-sz="${k}" class="${k===ccSize()?'on':''}">${v[0]}</button>`).join('')}</div>`,
+      <h4>글자 크기</h4>${ccSizeRow()}`,
     m => {
-      $$('[data-on]', m).forEach(b => b.onclick = () => { store.set('cc', b.dataset.on === '1'); ccBtn(); state.li = -1; render(true); closeMenu(); });
-      $$('[data-sz]', m).forEach(b => b.onclick = () => { store.set('ccSize', b.dataset.sz); $$('[data-sz]', m).forEach(x => x.classList.toggle('on', x === b)); fit(); });
+      $$('[data-on]', m).forEach(b => b.onclick = () => { setCCOn(b.dataset.on === '1'); closeMenu(); });
+      bindCCSize(m);
+    });
+  function setCCOn(on){ store.set('cc', on); ccBtn(); state.li = -1; render(true); }
+  const ccSizeRow = () => `<div class="row">${Object.entries(CC_SIZES).map(([k, v]) => `<button data-sz="${k}" class="${k===ccSize()?'on':''}">${v[0]}</button>`).join('')}</div>`;
+  const bindCCSize = m => $$('[data-sz]', m).forEach(b => b.onclick = () => { store.set('ccSize', b.dataset.sz); $$('[data-sz]', m).forEach(x => x.classList.toggle('on', x === b)); fit(); });
+
+  // one menu for narrow screens: the buttons in .xb are hidden there and live here instead
+  $('#bMore').onclick = e => openMenu(e.currentTarget, `
+      <button data-act="ov">페이지 목록</button>
+      <h4>자막</h4><button data-act="cc" class="${ccOn()?'on':''}">자막 켜기</button>${ccSizeRow()}
+      <h4>재생 속도</h4><div class="row sp">${SPEEDS.map(v => `<button data-v="${v}" class="${v===audio.playbackRate?'on':''}">${v===1?'1':v}×</button>`).join('')}</div>
+      <h4>기타</h4>${quizzes.length ? `<button data-act="quiz" class="${quizOn()?'on':''}">퀴즈</button>` : ''}<button data-act="wake" class="${wakeOn()?'on':''}">재생 중 화면 켜 두기</button>`,
+    m => {
+      $('[data-act=ov]', m).onclick = () => { closeMenu(); overview(); };
+      $('[data-act=cc]', m).onclick = e => { setCCOn(!ccOn()); e.currentTarget.classList.toggle('on', ccOn()); };
+      bindCCSize(m);
+      $$('[data-v]', m).forEach(b => b.onclick = () => { setSpeed(+b.dataset.v); $$('[data-v]', m).forEach(x => x.classList.toggle('on', x === b)); });
+      const q = $('[data-act=quiz]', m); if(q) q.onclick = () => { toggleQuiz(); q.classList.toggle('on', quizOn()); };
+      $('[data-act=wake]', m).onclick = e => { toggleWake(); e.currentTarget.classList.toggle('on', wakeOn()); };
     });
 
   // page overview (slide sorter)
@@ -642,16 +692,16 @@ async function watchView(lid, qs){
     if(e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
     if(quizOpen){ $('#quiz')?._key(k); e.preventDefault(); return; }
-    if(k === 'q'){ store.set('quiz', !quizOn()); quizBtn(); toast(quizOn() ? '퀴즈 켬' : '퀴즈 끔'); e.preventDefault(); return; }
+    if(k === 'q'){ toggleQuiz(); e.preventDefault(); return; }
     if(k === ' ' || k === 'k'){ toggle(); }
     else if(k === 'ArrowRight' || k === 'PageDown') page(state.si + 1);
     else if(k === 'ArrowLeft' || k === 'PageUp') page(state.si - 1);
     else if(k === 'j') rewindInPage();
     else if(k === 'l') seek(now() + REWIND);
-    else if(k === 'c'){ store.set('cc', !ccOn()); ccBtn(); state.li = -1; render(true); toast(ccOn() ? '자막 켬' : '자막 끔'); }
+    else if(k === 'c'){ setCCOn(!ccOn()); toast(ccOn() ? '자막 켬' : '자막 끔'); }
     else if(k === 'g' || k === 'o') overview();
     else if(k === 'f') $('#bFull').click();
-    else if(k === '>' || k === '<'){ const i = Math.max(0, Math.min(SPEEDS.length-1, SPEEDS.indexOf(audio.playbackRate) + (k === '>' ? 1 : -1))); audio.playbackRate = SPEEDS[i]; store.set('speed', SPEEDS[i]); speedLab(); toast('재생 속도 ' + SPEEDS[i] + '×'); }
+    else if(k === '>' || k === '<'){ const i = Math.max(0, Math.min(SPEEDS.length-1, SPEEDS.indexOf(audio.playbackRate) + (k === '>' ? 1 : -1))); setSpeed(SPEEDS[i]); }
     else if(k === 'Escape'){ if($('.menu')) closeMenu(); else if($('.ov')) $('.ov').remove(); else if(!document.fullscreenElement) up(upHash); }
     else return;
     e.preventDefault(); poke();
@@ -669,13 +719,14 @@ async function watchView(lid, qs){
   document.addEventListener('visibilitychange', onVis);
   const saveTimer = setInterval(() => !audio.paused && W && W.save(), 5000);
 
-  $('#bQuiz').onclick = () => { store.set('quiz', !quizOn()); quizBtn(); toast(quizOn() ? '퀴즈 켬' : '퀴즈 끔'); };
+  function toggleQuiz(){ store.set('quiz', !quizOn()); quizBtn(); toast(quizOn() ? '퀴즈 켬' : '퀴즈 끔'); }
+  $('#bQuiz').onclick = toggleQuiz;
   quizBtn(); if(!quizzes.length) $('#bQuiz').hidden = true;
 
   W = {
     id: lid,
     save(done){ const t = done ? TOTAL : now(); if(t > 1) prog.set(lid, t, TOTAL); },
-    dispose(){ if(lock){ lock.release().catch(() => {}); lock = null; } cancelAnimationFrame(raf); ro.disconnect(); clearInterval(saveTimer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); document.removeEventListener('pointerdown', W_outside, true); audio.onplay = audio.onpause = audio.onended = audio.onseeked = audio.onloadedmetadata = null; audio.removeAttribute('src'); audio.load(); },
+    dispose(){ if(lock){ lock.release().catch(() => {}); lock = null; } cancelAnimationFrame(raf); ro.disconnect(); clearInterval(saveTimer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); document.removeEventListener('pointerdown', W_outside, true); document.removeEventListener('fullscreenchange', onFsChange); landTouch.removeEventListener('change', onTurn); topRo.disconnect(); audio.onplay = audio.onpause = audio.onended = audio.onseeked = audio.onloadedmetadata = null; audio.removeAttribute('src'); audio.load(); },
   };
 
   // start: ?t= / ?s=&step= (review screenshots) / saved progress
