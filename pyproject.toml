@@ -1,0 +1,23 @@
+[project]
+name = "peripato"
+version = "0.1.0"
+description = "Peripato: narrated motion-graphics lecture studio (web server + authoring tools)"
+requires-python = ">=3.12,<3.13"
+# Web server (server/peripato). uv.lock is the source of truth; requirements.txt (all) and server/requirements.txt
+# (server only, used by server/setup.sh on deploy) are exported from it by setup-dev.sh. Add packages with `uv add` / `uv add --dev`.
+dependencies = [
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "numpy==2.5.5",
+    "imageio-ffmpeg==0.8.2",
+]
+
+[dependency-groups]
+# Authoring and research tools (not installed in the deployed copy)
+dev = [
+    "yt-dlp[default]",  # youtube-research / concept-viz: subtitles, low-res clips (yt-dlp-ejs solves JS challenges with node)
+    "pillow",           # design/themes/shot.sh contact sheets, frame crops
+]
+
+[tool.uv]
+package = false
