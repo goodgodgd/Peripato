@@ -93,7 +93,7 @@ async function libraryView(){
     ${kinds.length > 1 ? `<div class="chips">${['all', ...kinds].map(k => `<button data-k="${k}" class="${k===kindFilter?'on':''}">${k==='all'?'전체':KIND[k]||k}</button>`).join('')}</div>` : ''}
     <div class="head"><div><h1>강의</h1></div><span class="meta">${lib.series.length}개 강의 · ${lib.series.reduce((a,s)=>a+s.count,0)}편</span></div>
     ${list.length ? `<div class="board">${list.map(seriesCard).join('')}</div>`
-      : `<div class="empty">아직 패키지된 강의가 없습니다.<br>강의 폴더를 만든 뒤 <code>server/.venv/bin/python -m peripato.package data/lessons/&lt;id&gt;</code>로 음성과 lesson.json을 만듭니다.</div>`}
+      : `<div class="empty">아직 패키지된 강의가 없습니다.<br>강의 폴더를 만든 뒤 <code>cd server &amp;&amp; ../.venv/bin/python -m peripato.package ../data/lessons/&lt;id&gt;</code>로 음성과 lesson.json을 만듭니다.</div>`}
   </div>`;
   $$('.chips button').forEach(b => b.onclick = () => { kindFilter = b.dataset.k; store.set('kind', kindFilter); libraryView(); });
   $$('.board .card').forEach(c => c.onclick = () => go(c.dataset.href));
