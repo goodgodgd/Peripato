@@ -40,7 +40,7 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
 
 규칙:
 1. 유튜브에서 이 주제를 잘 설명한 영상 2~3편(최대 4편)을 고른다. 고르는 기준: 채널 신뢰도(저자 발표·연구자·교육자 우선), 챕터·원어 자막 유무, 조회수, 최신성·적정 길이. 조회수가 낮아도 30일 이내 게시에 설명 품질이 좋으면 허용. 3분 미만 쇼츠·과장형 요약은 많아야 1편. **NotebookLM 등 AI 자동 생성 팟캐스트 영상은 제외**(자막을 열어 확인).
-2. 도구(설치 금지): YTDLP=$(command -v yt-dlp); `$YTDLP --version`이 실패하면(pyenv shim) ~/.pyenv/versions/*/bin/yt-dlp 중 최신을 쓴다. node가 있으면 --js-runtimes node:$(command -v node).
+2. 도구(설치 금지): Peripato 개발 환경 /home/ian/work/Peripato/.venv/bin 을 PATH 앞에 둔다 (yt-dlp·ffmpeg가 있다). 없으면 YTDLP=$(command -v yt-dlp); `$YTDLP --version`이 실패하면(pyenv shim) ~/.pyenv/versions/*/bin/yt-dlp 중 최신. 모든 yt-dlp 호출에 --js-runtimes node 를 붙인다 (JS 챌린지).
    후보: $YTDLP --flat-playlist --dump-json --no-warnings "ytsearch5:<검색어>"
    선정 영상은 **한 편씩 순차로** (병렬 요청은 429): $YTDLP --skip-download --no-playlist --ignore-errors --sleep-subtitles 2 \
      --write-info-json --write-sub --write-auto-sub --sub-lang "<언어 하나: en 또는 ko>" --sub-format json3 \
@@ -48,8 +48,8 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
    자막이 없거나 429면 챕터·설명란만 쓰고(verified_via: yt-dlp-chapters), 둘 다 없으면 다른 영상으로 넘어간다.
    아동용(COPPA) 영상이 막히면 재시도하지 말고 웹 검색(교사용 가이드·방송사 교육 자료)으로 바꾼다.
    화면 확인(선택, ffmpeg가 있을 때): 시각화가 핵심인 영상 1~2편은 시각화 구간만 저화질로 받아 프레임을 보고 패턴을 확인한다.
-     영상 받기는 JS 챌린지 때문에 최신 yt-dlp와 --js-runtimes node가 필요하다. 그래도 막히면 프레임은 건너뛰고 status를 partial로 둔다(시험 실행에서 실제로 막혔다).
-     $YTDLP -f "b[height<=480]/18" --download-sections "*<시작>-<끝>" -o "sources/yt_tmp/%(id)s.%(ext)s" <URL>
+     영상+음성이 합쳐진 저화질 형식은 없을 때가 많아 따로 받아 ffmpeg로 합친다(위 -f). 그래도 막히면 프레임은 건너뛰고 status를 partial로 둔다(시험 실행에서 실제로 막혔다).
+     $YTDLP -f "bv*[height<=480]+ba/b[height<=480]" --download-sections "*<시작>-<끝>" -o "sources/yt_tmp/%(id)s.%(ext)s" <URL>
      ffmpeg -i <파일> -vf "select='gt(scene,0.3)',scale=640:-1" -vsync vfr sources/yt_tmp/<id>_%03d.jpg
      프레임은 Read 도구로 직접 본다. 이렇게 확인한 패턴은 verified_via: yt-dlp-frames. 영상 파일은 끝나면 지운다.
 3. 영상마다 추출: 구성 순서(타임스탬프), 첫 1분의 도입 방식(훅·장난감 반례), 비유, 청취자가 헷갈리는 지점과 푸는 방법, 시각화 기법(무엇을 어떻게 움직이나)과 Peripato에서 HTML/SVG 단계 애니메이션으로 새로 만들 힌트(concept-viz 스킬의 패턴 번호가 맞으면 함께 적는다), 가져올 것 / 피할 것.
