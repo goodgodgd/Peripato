@@ -184,6 +184,14 @@ def speakable(text, glossary):
     return re.sub(r'\s+', ' ', t).strip()
 
 
+def cue_pos(say, word, glossary):
+    """Where a cue_at word starts in the spoken text of its line, as a fraction 0-1 of the line.
+    None when it is not there: the packager then puts the cue at the line start, and lint reports it."""
+    w = speakable(word, glossary)
+    pos = say.find(w) if w else -1
+    return pos / max(1, len(say)) if pos >= 0 else None
+
+
 def quiz_ok(q):
     """A quiz is {q, choices:[2-4 strings], answer:index, why}. Returns a list of problems (empty = fine)."""
     probs = []
@@ -227,8 +235,9 @@ def lint(d):
                 used.add(int(ln['cue']))
             if ln.get('cue_at'):
                 used.add(int(ln['cue_at']['step']))
-                if ln['cue_at']['word'] not in text:
-                    probs.append('%s line %d: cue_at word %r not in text' % (sd.name, i, ln['cue_at']['word']))
+                if cue_pos(text if who == 'pause' else speakable(text, gl), ln['cue_at']['word'], gl) is None:
+                    probs.append('%s line %d: cue_at word %r is not in the spoken line (glossary readings applied); '
+                                 'its cue would fall at the line start' % (sd.name, i, ln['cue_at']['word']))
             for w in SCREEN_WORDS:
                 if w in text:
                     probs.append('%s line %d: screen word %r' % (sd.name, i, w))
@@ -251,14 +260,12 @@ def lint(d):
         if sc.get('quiz'):
             n_quiz += 1
             q = sc['quiz']
-            ch = q.get('choices') if isinstance(q, dict) else None
-            if not isinstance(q, dict) or not str(q.get('q', '')).strip() or not str(q.get('why', '')).strip() \
-                    or not isinstance(ch, list) or not 2 <= len(ch) <= 4 \
-                    or not isinstance(q.get('answer'), int) or not 0 <= q['answer'] < len(ch):
-                probs.append('%s: quiz needs q, choices (2-4), answer (index), why' % sd.name)
+            bad = quiz_ok(q)        # the packager refuses exactly these
+            if bad:
+                probs.append('%s: %s' % (sd.name, '; '.join(bad)))
             else:
                 answers.append(q['answer'])
-                if max(len(c) for c in ch) > 60:
+                if max(len(c) for c in q['choices']) > 60:
                     probs.append('%s: a quiz choice is over 60 chars (choices are tapped on a phone)' % sd.name)
         miss = sorted(k for k in have - used - {0})
         if miss:

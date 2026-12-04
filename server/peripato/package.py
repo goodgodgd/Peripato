@@ -144,10 +144,10 @@ def timeline(scenes, audio, gl, meta):
                 step = int(ln['cue']); cues.append({'t': round(t, 3), 'step': step})
             if ln.get('cue_at'):
                 w, k = ln['cue_at']['word'], int(ln['cue_at']['step'])
-                say = ln.get('_say', ln['text'])
-                pos = say.find(lessontool.speakable(w, gl))
-                frac = (pos / max(1, len(say))) if pos >= 0 else 0
-                cues.append({'t': round(t + frac * dur, 3), 'step': k}); step = k
+                frac = lessontool.cue_pos(ln.get('_say', ln['text']), w, gl)
+                if frac is None:
+                    print('%s: cue_at word %r is not in the spoken line; its cue falls at the line start' % (sid, w))
+                cues.append({'t': round(t + (frac or 0) * dur, 3), 'step': k}); step = k
             lines.append({'who': ln['who'], 'text': ln['text'], 't0': round(t, 3), 't1': round(t + dur, 3)})
             parts.append(a); t += dur; prev = ln['who']
         m = meta.get(sid, {})
