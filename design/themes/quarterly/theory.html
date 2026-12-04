@@ -125,13 +125,111 @@ Q = 모델 (근사)</div><p class="sub">앞이 기준, 뒤가 평가 대상</p><
 <div class="side"><div class="card hl grow a4"><span class="lbl">AI에게 이렇게 지시</span><ul class="checks fill"><li>P와 Q 중 무엇이 실제인지</li><li>확률 0을 어떻게 처리할지</li><li>단위가 nat인지 bit인지</li></ul></div><div class="card a5"><span class="lbl">실행 결과</span><div class="pre">kl(P, Q) → 0.2332</div></div></div>
 </div>
 </section>
+<section class="slide" data-page="숫자 한눈에">
+<div class="top"><span class="kick"><i class="kn">11</i><b class="kt">원천 이론</b><em class="kp">숫자 한눈에</em></span><span class="srcnote">극소 예시 계산 · 자연로그(nat)</span></div>
+<h2>숫자로 한눈에: 날씨 예시의 KL</h2>
+<div class="body glance">
+<div class="card lede a1"><span class="lbl">세 줄 요약</span>
+<ol class="three"><li><b>1</b><span>틀린 분포를 믿은 <span class="mk">평균 추가 놀람</span></span></li><li><b>2</b><span>0 이상이고, 같을 때만 0이다</span></li><li><b>3</b><span>순서를 바꾸면 값이 달라진다</span></li></ol>
+<p class="pos">시리즈 속 위치 · 엔트로피(2편) 위에 얹고 교차 엔트로피(4편)로 간다</p></div>
+<ul class="stats"><li class="card a2"><span class="lb">KL(P‖Q) · 날씨 예시</span><b class="num">0.23<i>nat</i></b><span class="ds">예보를 믿은 손해</span></li><li class="card a3"><span class="lb">KL(Q‖P)</span><b class="num">0.20<i>nat</i></b><span class="ds">순서를 바꾼 값</span></li><li class="card a4"><span class="lb">교차 엔트로피</span><b class="num">1.26<i>nat</i></b><span class="ds">1.03 + 0.23</span></li></ul>
+</div>
+</section>
+<section class="slide" data-page="세 갈래">
+<div class="top"><span class="kick"><i class="kn">12</i><b class="kt">원천 이론</b><em class="kp">세 갈래</em></span><span class="srcnote">샘플 · 개념 정리</span></div>
+<h2>KL 발산이 쓰이는 세 곳</h2>
+<div class="body cards3">
+<div class="card a1"><span class="lbl">학습</span><div class="ctr"><p class="ct">최대우도 학습</p><p class="sub">데이터 분포와 모델 사이의<br>KL을 줄인다</p></div></div>
+<div class="card a2"><span class="lbl">추론</span><div class="ctr"><p class="ct">변분 추론</p><p class="sub">다루기 쉬운 분포를<br>사후 분포에 붙인다</p></div></div>
+<div class="card a3"><span class="lbl">제어</span><div class="ctr"><p class="ct">정책 갱신 제약</p><p class="sub">새 정책이 옛 정책에서<br>멀어지지 않게 묶는다</p></div></div>
+</div>
+</section>
+<section class="slide" data-page="여섯 칸">
+<div class="top"><span class="kick"><i class="kn">13</i><b class="kt">원천 이론</b><em class="kp">여섯 칸</em></span><span class="srcnote">샘플 · 개념 정리</span></div>
+<h2>정보 이론의 여섯 가지 양</h2>
+<div class="body cells">
+<div class="card cell a1"><span class="lbl">01 · 한 사건</span><b>놀람</b><span class="sub">드문 일일수록 크다</span></div>
+<div class="card cell a1"><span class="lbl">02 · 한 분포</span><b>엔트로피</b><span class="sub">놀람의 평균</span></div>
+<div class="card cell a2"><span class="lbl">03 · 두 분포</span><b>교차 엔트로피</b><span class="sub">틀린 분포로 잰 평균 놀람</span></div>
+<div class="card cell hl a3"><span class="lbl">04 · 오늘</span><b>KL 발산</b><span class="sub">추가로 드는 놀람</span></div>
+<div class="card cell a4"><span class="lbl">05 · 두 변수</span><b>상호 정보량</b><span class="sub">함께 보면 줄어드는 놀람</span></div>
+<div class="card cell a5"><span class="lbl">06 · 대칭</span><b>JS 발산</b><span class="sub">양쪽에서 잰 KL의 평균</span></div>
+</div>
+</section>
+<section class="slide" data-page="비교 표">
+<div class="top"><span class="kick"><i class="kn">14</i><b class="kt">원천 이론</b><em class="kp">비교 표</em></span><span class="srcnote">샘플 · 정성 비교</span></div>
+<h2>분포의 차이를 재는 네 가지</h2>
+<div class="body"><table class="cmp"><colgroup><col style="width:25%"><col style="width:20%"><col style="width:28%"><col style="width:27%"></colgroup>
+<thead class="a1"><tr><th>척도</th><th>대칭인가</th><th>겹치지 않으면</th><th>주로 쓰는 곳</th></tr></thead><tbody><tr class="hl a2"><td>정방향 KL</td><td>아니다</td><td>무한대가 된다</td><td>최대우도 학습</td></tr><tr class="a3"><td>역방향 KL</td><td>아니다</td><td>무한대가 된다</td><td>변분 추론</td></tr><tr class="a4"><td>JS 발산</td><td>대칭이다</td><td>일정한 값에 묶인다</td><td>초기 GAN</td></tr><tr class="a5"><td>바서슈타인</td><td>대칭이다</td><td>거리만큼 커진다</td><td>WGAN</td></tr></tbody></table></div>
+</section>
+<section class="slide" data-page="이전과 이후">
+<div class="top"><span class="kick"><i class="kn">15</i><b class="kt">원천 이론</b><em class="kp">이전과 이후</em></span><span class="srcnote">샘플 · 개념 정리</span></div>
+<h2>순서를 바꾸면 달라지는 세 가지</h2>
+<div class="body vs">
+<div class="vh"><span class="lbl">정방향 · KL(P‖Q)</span><span></span><span class="lbl">역방향 · KL(Q‖P)</span></div>
+<div class="vr a1"><div class="card"><b>실제 P를 기준으로 평균</b><span class="sub">실제로 일어나는 일에 무게를 준다</span></div><i class="arw"></i><div class="card hl"><b>모델 Q를 기준으로 평균</b><span class="sub">모델이 내놓는 일에 무게를 준다</span></div></div>
+<div class="vr a2"><div class="card"><b>놓친 곳에서 벌이 크다</b><span class="sub">P는 큰데 Q가 작은 곳</span></div><i class="arw"></i><div class="card hl"><b>지어낸 곳에서 벌이 크다</b><span class="sub">Q는 큰데 P가 작은 곳</span></div></div>
+<div class="vr a3"><div class="card"><b>넓게 덮는 근사가 된다</b><span class="sub">봉우리 사이 빈 곳까지 덮는다</span></div><i class="arw"></i><div class="card hl"><b>한 봉우리에 붙는 근사가 된다</b><span class="sub">다른 봉우리는 놓친다</span></div></div>
+</div>
+</section>
+<section class="slide" data-page="두 묶음">
+<div class="top"><span class="kick"><i class="kn">16</i><b class="kt">원천 이론</b><em class="kp">두 묶음</em></span><span class="srcnote">극소 예시 계산 · 자연로그(nat)</span></div>
+<h2>날씨 예시의 값과 KL의 성질</h2>
+<div class="body cards2">
+<div class="card a1"><span class="lbl">극소 예시의 값</span><p class="ct">실제 P와 예보 Q</p>
+<dl class="kv"><dt>엔트로피 H(P)</dt><dd>1.03 nat</dd><dt>교차 엔트로피</dt><dd>1.26 nat</dd><dt>KL(P‖Q)</dt><dd>0.23 nat</dd><dt>KL(Q‖P)</dt><dd>0.20 nat</dd></dl></div>
+<div class="card a2"><span class="lbl">성질</span><p class="ct">거리처럼 보이지만 거리가 아니다</p>
+<dl class="kv"><dt>가장 작은 값</dt><dd>0</dd><dt>0이 되는 때</dt><dd>P와 Q가 같을 때</dd><dt>대칭</dt><dd>아니다</dd><dt>단위</dt><dd>nat 또는 bit</dd></dl></div>
+</div>
+</section>
+<section class="slide" data-page="막대 비교">
+<div class="top"><span class="kick"><i class="kn">17</i><b class="kt">원천 이론</b><em class="kp">막대 비교</em></span><span class="srcnote">극소 예시 계산 · 자연로그(nat)</span></div>
+<h2>예보를 바꾸면 손해가 얼마나 달라지나</h2>
+<div class="body split">
+<div class="card col a1"><span class="lbl">KL(P‖예보) · nat · 작을수록 좋다</span>
+<div class="bars grow"><div class="br a2"><span class="bl">거꾸로 예보</span><i style="--v:100%"></i><b>0.86</b></div><div class="br hl a3"><span class="bl">원래 예보 Q</span><i style="--v:27%"></i><b>0.23</b></div><div class="br a4"><span class="bl">고른 예보</span><i style="--v:8%"></i><b>0.07</b></div><div class="br a4"><span class="bl">맞는 예보</span><i style="--v:1%"></i><b>0.00</b></div></div></div>
+<div class="side"><div class="card hl grow a4"><span class="lbl">읽는 법</span><p class="say">실제에 가까울수록<br><span class="mk">0에 가까워진다</span></p></div><div class="card grow a5"><span class="lbl">주의</span><p>아무것도 모르는 고른 예보가<br>자신 있게 틀린 예보보다 낫다</p></div></div>
+</div>
+</section>
+<section class="slide" data-page="두 경우와 질문">
+<div class="top"><span class="kick"><i class="kn">18</i><b class="kt">원천 이론</b><em class="kp">두 경우와 질문</em></span><span class="srcnote">샘플 · 개념 정리</span></div>
+<h2>어느 쪽 KL을 줄일 것인가</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card a1"><span class="lbl">정방향을 줄이면</span><div class="ctr"><p class="ct">빠뜨리지 않으려 넓게 덮는다</p><ul class="pts"><li>실제가 있는 곳에 모델도 있어야 한다</li><li>없는 것을 지어낼 수 있다</li></ul></div></div>
+<div class="card a2"><span class="lbl">역방향을 줄이면</span><div class="ctr"><p class="ct">확실한 한 곳에 붙는다</p><ul class="pts"><li>모델이 있는 곳에 실제도 있어야 한다</li><li>다른 봉우리를 놓칠 수 있다</li></ul></div></div></div>
+<div class="card hl a3"><span class="lbl">내 문제에 묻는다면</span><p class="say">놓치는 것과 지어내는 것, 어느 쪽이 더 나쁜가?</p></div>
+</div>
+</section>
+<section class="slide" data-page="시간표">
+<div class="top"><span class="kick"><i class="kn">19</i><b class="kt">원천 이론</b><em class="kp">시간표</em></span><span class="srcnote">샘플 · 연도는 원 논문 확인 필요</span></div>
+<h2>시간표: KL 발산이 쓰여 온 곳</h2>
+<div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
+<path class="ax" d="M0 46 H1200"/><path class="ax" d="M110 38 V54"/><text class="tm mid" x="110" y="26">1948</text><path class="ax" d="M350 38 V54"/><text class="tm mid" x="350" y="26">1951</text><path class="ax" d="M600 38 V54"/><text class="tm mid" x="600" y="26">1973</text><path class="ax" d="M850 38 V54"/><text class="tm mid" x="850" y="26">2013</text><path class="ax" d="M1090 38 V54"/><text class="tm mid" x="1090" y="26">2015</text>
+<path class="fl main dr" pathLength="1" d="M110 250 H1090"/>
+<g class="f1"><circle class="nd" cx="110" cy="250" r="9"/><text class="tb mid" x="110" y="222">엔트로피</text><text class="tr mid tsub" x="110" y="300">놀람의 평균</text></g>
+<g class="f2"><circle class="nd hl" cx="350" cy="250" r="12"/><text class="tb mid ta" x="350" y="222">KL 발산</text><text class="tr mid tsub" x="350" y="300">두 분포의 차이</text></g>
+<g class="f3"><circle class="nd" cx="600" cy="250" r="9"/><text class="tb mid" x="600" y="222">AIC</text><text class="tr mid tsub" x="600" y="300">모델 고르기</text></g>
+<g class="f4"><circle class="nd" cx="850" cy="250" r="9"/><text class="tb mid" x="850" y="222">VAE</text><text class="tr mid tsub" x="850" y="300">변분 추론</text></g>
+<g class="f5"><circle class="nd" cx="1090" cy="250" r="9"/><text class="tb mid" x="1090" y="222">TRPO</text><text class="tr mid tsub" x="1090" y="300">정책 갱신 제약</text></g>
+<g class="f5"><rect class="bx grp" x="0" y="376" width="1200" height="120"/><text class="ts" x="24" y="412">한 줄로</text><text class="tr" x="24" y="462">정의는 그대로이고, 쓰는 곳이 통계에서 학습과 제어로 넓어졌다</text></g>
+</svg></div>
+</section>
+<section class="slide" data-page="할 것과 하지 말 것">
+<div class="top"><span class="kick"><i class="kn">20</i><b class="kt">원천 이론</b><em class="kp">할 것과 하지 말 것</em></span><span class="srcnote">샘플 · 개념 정리</span></div>
+<h2>KL을 쓸 때: 하지 말 것과 할 것</h2>
+<div class="body col">
+<div class="cards2 grow"><div class="card bad a1"><span class="lbl">하지 말 것</span><ul class="checks x fill"><li>순서를 밝히지 않고 KL이라고만 쓴다</li><li>Q가 0인 칸을 그대로 나눈다</li><li>거리처럼 더하고 뺀다</li></ul></div>
+<div class="card good a2"><span class="lbl">할 것</span><ul class="checks fill"><li>앞이 기준, 뒤가 평가 대상임을 적는다</li><li>작은 값을 더해 0을 피한다</li><li>단위(nat, bit)를 함께 적는다</li></ul></div></div>
+<p class="fine c a3">기준 · <span class="mk">순서와 단위</span>를 적지 않은 KL 값은 서로 견줄 수 없다</p>
+</div>
+</section>
 <section class="slide" data-page="다음 편 지도 · 복습">
-<div class="top"><span class="kick"><i class="kn">11</i><b class="kt">원천 이론</b><em class="kp">다음 편 지도 · 복습</em></span><span class="srcnote">시리즈 지도</span></div>
+<div class="top"><span class="kick"><i class="kn">21</i><b class="kt">원천 이론</b><em class="kp">다음 편 지도 · 복습</em></span><span class="srcnote">시리즈 지도</span></div>
 <h2>다음 편으로: 교차 엔트로피</h2>
 <div class="body split">
 <div class="card a1"><span class="lbl">오늘 개념이 이어지는 곳</span>
-<svg class="grow" width="690" height="400" viewBox="0 0 690 400"><defs><marker id="p11-m" class="mm" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker><marker id="p11-c" class="mc" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker><marker id="p11-a" class="ma" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker><marker id="p11-t" class="mt" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker></defs>
-<path class="fl main dr" pathLength="1" d="M60 200 H432" marker-end="url(#p11-m)"/><path class="fl alt f3" d="M450 200 C530 200 520 100 600 100"/><path class="fl alt f3" d="M450 200 C530 200 520 300 600 300"/>
+<svg class="grow" width="690" height="400" viewBox="0 0 690 400"><defs><marker id="p21-m" class="mm" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker><marker id="p21-c" class="mc" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker><marker id="p21-a" class="ma" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker><marker id="p21-t" class="mt" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10"><path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/></marker></defs>
+<path class="fl main dr" pathLength="1" d="M60 200 H432" marker-end="url(#p21-m)"/><path class="fl alt f3" d="M450 200 C530 200 520 100 600 100"/><path class="fl alt f3" d="M450 200 C530 200 520 300 600 300"/>
 <g class="f1"><circle class="nd" cx="60" cy="200" r="9"/><text class="tn mid" x="64" y="160">엔트로피</text><text class="ts mid" x="60" y="246">2편</text></g>
 <g class="f2"><circle class="nd hl" cx="230" cy="200" r="12"/><text class="tn ta mid" x="230" y="160">KL 발산</text><text class="ts mid" x="230" y="246">오늘</text></g>
 <g class="f3"><circle class="nd" cx="450" cy="200" r="9"/><text class="tn end" x="474" y="160">교차 엔트로피</text><text class="ts mid" x="440" y="246">다음 편</text></g>
