@@ -35,9 +35,6 @@ def ffmpeg():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-speakable = V.speakable
-
-
 def synth(text, v, cache, used=None):
     """One line with voice v = {engine, voice, instructions?}; cached; always returned as 44.1 kHz mono s16."""
     key = hashlib.sha1(json.dumps([v.get('engine'), v.get('voice'), v.get('instructions'), text]).encode()).hexdigest()[:16]
@@ -80,23 +77,6 @@ def thumbs(d, ids):
 TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least
 
 
-def quiz_ok(q):
-    """A quiz is {q, choices:[2-4 strings], answer:index, why}. Returns a list of problems (empty = fine)."""
-    probs = []
-    if not isinstance(q, dict):
-        return ['quiz is not an object']
-    if not str(q.get('q', '')).strip():
-        probs.append('quiz.q is empty')
-    ch = q.get('choices')
-    if not isinstance(ch, list) or not 2 <= len(ch) <= 4 or not all(isinstance(c, str) and c.strip() for c in ch):
-        probs.append('quiz.choices must be 2-4 non-empty strings')
-    elif not isinstance(q.get('answer'), int) or not 0 <= q['answer'] < len(ch):
-        probs.append('quiz.answer must be an index into choices')
-    if not str(q.get('why', '')).strip():
-        probs.append('quiz.why is empty')
-    return probs
-
-
 def page_extras(sp, t0, t1, lines):
     """takeaway / quiz of a page (script.json) -> lesson.json fields. The quiz stops the player at the page end,
     the takeaway card shows from the start of the last spoken line (at least TAKEAWAY_SHOW s) to the page end."""
@@ -109,7 +89,7 @@ def page_extras(sp, t0, t1, lines):
         out['takeaway_t'] = round(max(t0, min(start, t1 - TAKEAWAY_SHOW)), 3)
     q = sp.get('quiz')
     if q:
-        bad = quiz_ok(q)
+        bad = lessontool.quiz_ok(q)
         if bad:
             raise SystemExit('%s: %s' % (sp.get('scene', '?'), '; '.join(bad)))
         out['quiz'] = {k: q[k] for k in ('q', 'choices', 'answer', 'why')}
@@ -134,6 +114,49 @@ def refresh_extras(d):
     print('%s: takeaway/quiz refreshed on %d pages' % (d.name, n))
 
 
+def timeline(scenes, audio, gl, meta):
+    """Lay the lesson out on one track: where every line, cue and scene starts and ends.
+    scenes: [(id, script)], each spoken line carrying '_say' (the text the TTS was given);
+    audio: {(who, say): samples}; meta: outline scenes by id.
+    Returns (pieces of the track in order, the scenes of lesson.json, length in seconds)."""
+    parts, t = [silence(LEAD)], LEAD
+    out_scenes = []
+    for si, (sid, sp) in enumerate(scenes):
+        if si:
+            parts.append(silence(SCENE_GAP)); t += SCENE_GAP
+        t0, lines, cues, prev = t, [], [], None
+        step = 0
+        cues.append({'t': round(t0, 3), 'step': 0})
+        for ln in sp['lines']:
+            if prev is not None:
+                g = TURN if ln['who'] != prev else GAP
+                parts.append(silence(g)); t += g
+            if ln['who'] == 'pause':
+                a = silence(float(ln.get('sec', 4)))
+            else:
+                a = audio[(ln['who'], ln['_say'])]
+            dur = len(a) / SR
+            if 'cue' in ln and int(ln['cue']) != step:
+                step = int(ln['cue']); cues.append({'t': round(t, 3), 'step': step})
+            if ln.get('cue_at'):
+                w, k = ln['cue_at']['word'], int(ln['cue_at']['step'])
+                say = ln.get('_say', ln['text'])
+                pos = say.find(lessontool.speakable(w, gl))
+                frac = (pos / max(1, len(say))) if pos >= 0 else 0
+                cues.append({'t': round(t + frac * dur, 3), 'step': k}); step = k
+            lines.append({'who': ln['who'], 'text': ln['text'], 't0': round(t, 3), 't1': round(t + dur, 3)})
+            parts.append(a); t += dur; prev = ln['who']
+        m = meta.get(sid, {})
+        out_scenes.append({'id': sid, 'title': sp.get('title') or m.get('title', sid), 'sub': m.get('sub', ''),
+                           'file': 'scenes/%s/scene.html' % sid, 'thumb': 'build/thumbs/%s.jpg' % sid,
+                           't0': round(t0, 3), 't1': round(t, 3), 'lines': lines,
+                           'cues': sorted(cues, key=lambda c: c['t']),
+                           'sources': sp.get('sources', []),
+                           **page_extras(sp, t0, t, lines)})
+    parts.append(silence(TAIL)); t += TAIL
+    return parts, out_scenes, t
+
+
 def package(d, do_thumbs=True, workers=2, prune=True):
     d = pathlib.Path(d).resolve()
     outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
@@ -154,7 +177,7 @@ def package(d, do_thumbs=True, workers=2, prune=True):
     for sid, sp in scenes:
         for ln in sp['lines']:
             if ln['who'] != 'pause':
-                ln['_say'] = speakable(ln['text'], gl)
+                ln['_say'] = lessontool.speakable(ln['text'], gl)
                 jobs[(ln['who'], ln['_say'])] = None
     print('lines to synthesise: %d (cached: %d)' % (len(jobs), len(list(cache.glob('*.wav')))), flush=True)
     used = set()
@@ -165,42 +188,7 @@ def package(d, do_thumbs=True, workers=2, prune=True):
             if i % 20 == 0:
                 print('  %d/%d' % (i, len(jobs)), flush=True)
 
-    # lay out the track
-    parts, t = [silence(LEAD)], LEAD
-    out_scenes = []
-    for si, (sid, sp) in enumerate(scenes):
-        if si:
-            parts.append(silence(SCENE_GAP)); t += SCENE_GAP
-        t0, lines, cues, prev = t, [], [], None
-        step = 0
-        cues.append({'t': round(t0, 3), 'step': 0})
-        for ln in sp['lines']:
-            if prev is not None:
-                g = TURN if ln['who'] != prev else GAP
-                parts.append(silence(g)); t += g
-            if ln['who'] == 'pause':
-                a = silence(float(ln.get('sec', 4)))
-            else:
-                a = jobs[(ln['who'], ln['_say'])]
-            dur = len(a) / SR
-            if 'cue' in ln and int(ln['cue']) != step:
-                step = int(ln['cue']); cues.append({'t': round(t, 3), 'step': step})
-            if ln.get('cue_at'):
-                w, k = ln['cue_at']['word'], int(ln['cue_at']['step'])
-                say = ln.get('_say', ln['text'])
-                pos = say.find(speakable(w, gl))
-                frac = (pos / max(1, len(say))) if pos >= 0 else 0
-                cues.append({'t': round(t + frac * dur, 3), 'step': k}); step = k
-            lines.append({'who': ln['who'], 'text': ln['text'], 't0': round(t, 3), 't1': round(t + dur, 3)})
-            parts.append(a); t += dur; prev = ln['who']
-        m = meta.get(sid, {})
-        out_scenes.append({'id': sid, 'title': sp.get('title') or m.get('title', sid), 'sub': m.get('sub', ''),
-                           'file': 'scenes/%s/scene.html' % sid, 'thumb': 'build/thumbs/%s.jpg' % sid,
-                           't0': round(t0, 3), 't1': round(t, 3), 'lines': lines,
-                           'cues': sorted(cues, key=lambda c: c['t']),
-                           'sources': sp.get('sources', []),
-                           **page_extras(sp, t0, t, lines)})
-    parts.append(silence(TAIL)); t += TAIL
+    parts, out_scenes, t = timeline(scenes, jobs, gl, meta)
     pcm = np.concatenate(parts)
 
     wav = build / 'audio.wav'

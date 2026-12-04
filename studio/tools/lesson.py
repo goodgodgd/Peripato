@@ -172,15 +172,33 @@ SCREEN_WORDS = ['보듯', '보시면', '여기 보', '왼쪽', '오른쪽', '위
 ABBR = r'(?<![A-Za-z0-9])[A-Z][A-Za-z0-9]*[A-Z0-9](?:[A-Za-z0-9+]|-(?=[A-Za-z0-9]))*'
 
 
-def said(text, gl):
-    """The text with glossary readings in place, as server/peripato/voices.py speakable() gives the TTS."""
+def speakable(text, glossary):
+    """Text the TTS gets: tags removed, glossary readings in place of the written terms (longest first).
+    The one definition: the packager and the settings page call it too (server/peripato)."""
     t = re.sub(r'<[^>]+>', '', text)
-    for k in sorted(gl, key=len, reverse=True):
+    for k in sorted(glossary, key=len, reverse=True):
         if re.match(r'^[\w.+-]+$', k, re.A):
-            t = re.sub(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])', gl[k], t)
+            t = re.sub(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])', glossary[k], t)
         else:
-            t = t.replace(k, gl[k])
-    return t
+            t = t.replace(k, glossary[k])
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def quiz_ok(q):
+    """A quiz is {q, choices:[2-4 strings], answer:index, why}. Returns a list of problems (empty = fine)."""
+    probs = []
+    if not isinstance(q, dict):
+        return ['quiz is not an object']
+    if not str(q.get('q', '')).strip():
+        probs.append('quiz.q is empty')
+    ch = q.get('choices')
+    if not isinstance(ch, list) or not 2 <= len(ch) <= 4 or not all(isinstance(c, str) and c.strip() for c in ch):
+        probs.append('quiz.choices must be 2-4 non-empty strings')
+    elif not isinstance(q.get('answer'), int) or not 0 <= q['answer'] < len(ch):
+        probs.append('quiz.answer must be an index into choices')
+    if not str(q.get('why', '')).strip():
+        probs.append('quiz.why is empty')
+    return probs
 
 
 def lint(d):
@@ -219,7 +237,7 @@ def lint(d):
                 if ab not in gl:
                     probs.append('%s line %d: %r not in glossary.json' % (sd.name, i, ab))
             # English terms are written as English (dialogue-script 2.1); each needs a reading for the TTS
-            for w in sorted(set(re.findall(r'[A-Za-z][A-Za-z-]*[A-Za-z]', re.sub(ABBR, ' ', said(text, gl))))):
+            for w in sorted(set(re.findall(r'[A-Za-z][A-Za-z-]*[A-Za-z]', re.sub(ABBR, ' ', speakable(text, gl))))):
                 probs.append('%s line %d: English word %r has no reading in glossary.json' % (sd.name, i, w))
             if who == 'pause' and 'sec' not in ln:
                 probs.append('%s line %d: pause without sec' % (sd.name, i))

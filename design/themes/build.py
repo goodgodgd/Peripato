@@ -16,6 +16,7 @@ url(#c) (condition), url(#a) (alternative), url(#t) (thin).
 
 Usage:
   python3 design/themes/build.py                    build 16 decks + TEMPLATES.md
+  python3 design/themes/build.py decks              build the 16 decks only (the deployed copy: no tracked file is rewritten)
   python3 design/themes/build.py list [type]        print the catalogue
   python3 design/themes/build.py show <type> <n|label>   print one template's source
 """
@@ -146,7 +147,8 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['show'] and len(sys.argv) == 4:
         show(sys.argv[2], sys.argv[3])
         sys.exit()
-    (HERE / 'TEMPLATES.md').write_text(catalogue() + '\n', encoding='utf-8')
+    if sys.argv[1:2] != ['decks']:
+        (HERE / 'TEMPLATES.md').write_text(catalogue() + '\n', encoding='utf-8')
     for t in THEMES:
         for y in TYPES:
             if (HERE / 'src' / (y + '.html')).exists():

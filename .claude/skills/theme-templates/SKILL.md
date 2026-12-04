@@ -8,8 +8,8 @@ description: Peripato 강의의 장면(scene.html)을 만들 때 항상 쓴다. 
 위치: `/home/ian/work/Peripato/design/themes/` (아래에서 `themes/`). 한눈에 보려면 `themes/index.html`.
 
 - **테마** = 원천 테마. 색·서체·모양을 정한다. 4개: `quarterly` `linen` `commit` `sumi`.
-- **템플릿** = 강의 유형마다 만들어 둔 예시 페이지 한 장. 배치와 부품을 정한다. 유형마다 9–12개.
-- 템플릿의 원본은 `themes/src/<유형>.html` **한 곳**이다. 네 테마가 이 원본을 같이 쓴다. `themes/<테마>/<유형>.html`은 `build.py`가 만든 결과이므로 직접 고치지 않는다.
+- **템플릿** = 강의 유형마다 만들어 둔 예시 페이지 한 장. 배치와 부품을 정한다. 지금 있는 것은 `themes/TEMPLATES.md`에 있다.
+- 템플릿의 원본은 `themes/src/<유형>.html` **한 곳**이다. 네 테마가 이 원본을 같이 쓴다. `themes/<테마>/<유형>.html`은 `build.py`가 만든 결과이므로 직접 고치지 않는다. git에도 넣지 않는다. 파일이 없으면 `python3 themes/build.py`로 만든다.
 
 ## 1. 테마 고르기
 

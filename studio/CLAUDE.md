@@ -34,7 +34,7 @@
    **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이를 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/`에 더한다.
 8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots .` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
-음성 합성·강제 정렬·패키징은 서버 워커가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
+음성 합성과 패키징은 포장 도구(`peripato.package`)가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
 
 ## 4. 어디서나 지키는 것
 

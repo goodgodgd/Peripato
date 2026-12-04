@@ -98,13 +98,13 @@ Peripato/
 ├── CLAUDE.md          # 이 문서: 목표와 원칙 (개발 세션용)
 ├── murmur-app.toml    # Murmur가 배포 사본을 설치·실행하는 방법 (start·setup·data 링크)
 ├── pyproject.toml     # 파이썬 의존성 원본 (uv). uv.lock에서 requirements.txt(전체)·server/requirements.txt(서버, 배포용)를 내보낸다
-├── setup-dev.sh       # 개발 환경 .venv 만들기 (uv sync + ffmpeg 링크 + requirements 내보내기)
+├── setup-dev.sh       # 개발 환경 .venv 만들기 (uv sync + ffmpeg 링크 + 테마 덱 빌드 + requirements 내보내기)
 ├── .claude/skills/    # 강의 유형별 스킬, 장면 작성·시각화·검수 스킬, 테마·템플릿 스킬(theme-templates). 개발 세션과 강의 생성 세션이 함께 쓴다
 ├── SPEC.html          # 기술 사양, 결정 사항, 강의 유형별 설계 (브라우저로 열기)
 ├── research/          # 심화 조사 결과 (TTS, 강제 정렬, headless, 논문·코드 파이프라인 등)
 ├── design/            # 화면·슬라이드 디자인 시안 (index.html = 홈, 유형별 시청 화면 4종)
 │   ├── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
-│   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md)
+│   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md). 덱은 build.py가 src/에서 만드는 생성물이라 git 제외
 ├── server/            # FastAPI 서버 (server/.venv, git 제외)
 │   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voices.py
 │   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 배포 사본 설치: sh server/setup.sh (pip, server/.venv). 개발 실행: cd server && ../.venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 상시 실행은 Murmur 앱 서비스 murmur-app-ian-peripato(배포 사본, 포트 8790)
@@ -112,6 +112,7 @@ Peripato/
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
 │   └── tools/         #   lesson.py (init·deck·check·shots·lint) 등 검사 도구
 ├── player/            # 웹 플레이어 (강의 보드 → 회차 보드 → 시청, 설정·목소리)
+├── tests/             # 화면 없이 잴 수 있는 규칙의 테스트 (표준 라이브러리 unittest, 임시 폴더만 쓴다)
 └── data/              # 생성된 강의(data/lessons/<id>/), 목소리 샘플, 설정, 모델 (git 제외)
 ```
 
@@ -142,7 +143,7 @@ Peripato/
 - 구현할 때는 Phase(0–3)와 관련 SPEC.html 절을 커밋 메시지나 PR 설명에 적는다. 작업 기록(무엇을 만들고 무엇을 확인했는지)은 커밋 메시지와 PR 설명에 남기고, 따로 기록 파일을 만들지 않는다.
 - 비밀값(API 키, `CLAUDE_CODE_OAUTH_TOKEN`, Tailscale auth key)은 `.env`에 두고 저장소에 커밋하지 않는다. 저장소는 **공개**이므로 생성된 강의·원본 자료(`data/`)와 개인 정보도 올리지 않는다.
 - 연구 서버에서는 다른 사용자의 홈 디렉터리, 프로세스, GPU 작업을 건드리지 않는다. Murmur 음성 서비스(`~/.murmur/repo`)는 호출만 하고 고치지 않는다.
-- 고친 뒤에는 확인한다: 강의 장면은 `studio/tools/lesson.py check <강의 폴더>`(결과 CLEAN), 테마는 `design/themes/check.sh`, 플레이어는 서버를 띄워 휴대폰 가로·세로·PC 크기 스크린샷으로 본다.
+- 고친 뒤에는 확인한다: 서버·도구의 규칙(발음 치환, 퀴즈 검증, 줄·큐 시각, 목소리 설정, 강의 파일을 내주는 범위)은 `.venv/bin/python -m unittest discover -s tests`, 강의 장면은 `studio/tools/lesson.py check <강의 폴더>`(결과 CLEAN), 테마는 `design/themes/check.sh`, 플레이어는 서버를 띄워 휴대폰 가로·세로·PC 크기 스크린샷으로 본다. 규칙을 고치거나 더하면 테스트도 함께 고친다.
 
 ## 8. Orca 세션 간 통신 (Antigravity 등 비-Claude 터미널)
 

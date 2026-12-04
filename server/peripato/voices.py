@@ -13,11 +13,13 @@ Voice-design voices (a text description, drawn again for every text) are not off
 different person from sentence to sentence. The engines still have them to make the bank's reference clips.
 페리 is the female main lecturer, 파토 the male sidekick (owner's decision, 2026-12-01).
 """
-import hashlib, json, os, pathlib, re, sys, urllib.request
+import hashlib, json, os, pathlib, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'server' / 'tts' / 'common'))
 import voicebank as VB  # noqa: E402
+sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
+from lesson import speakable  # noqa: E402,F401  (the text the TTS gets; callers here use V.speakable)
 ENGINES = ROOT / 'server' / 'tts' / 'engines.json'
 SAMPLES = ROOT / 'data' / 'voices'
 SETTINGS = pathlib.Path(os.environ.get('PERIPATO_SETTINGS') or ROOT / 'data' / 'settings.json')
@@ -166,17 +168,6 @@ def synth_raw(eid, vid, text, instructions=None, timeout=300):
         body['instructions'] = ins
     req = urllib.request.Request(e['url'], data=json.dumps(body).encode(), headers={'content-type': 'application/json'})
     return urllib.request.urlopen(req, timeout=timeout).read()
-
-
-def speakable(text, glossary):
-    """Text the TTS gets: tags removed, glossary readings in place of the written terms (longest first)."""
-    t = re.sub(r'<[^>]+>', '', text)
-    for k in sorted(glossary, key=len, reverse=True):
-        if re.match(r'^[\w.+-]+$', k, re.A):
-            t = re.sub(r'(?<![A-Za-z0-9])' + re.escape(k) + r'(?![A-Za-z0-9])', glossary[k], t)
-        else:
-            t = t.replace(k, glossary[k])
-    return re.sub(r'\s+', ' ', t).strip()
 
 
 def synth_cached(eid, vid, text, instructions=None):
