@@ -10,7 +10,7 @@ Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1
 Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
 never bind a public interface.
 """
-import json, os, pathlib, urllib.request
+import hashlib, json, os, pathlib, urllib.request
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -150,5 +150,25 @@ def voice_file(path: str):
     return FileResponse(f)
 
 
-app.mount('/themes', StaticFiles(directory=ROOT / 'design' / 'themes'), name='themes')
-app.mount('/', StaticFiles(directory=PLAYER, html=True), name='player')
+@app.get('/')
+@app.get('/index.html')
+def index():
+    """The page names app.js/app.css with a content hash, so a phone that cached the old files must fetch the new ones.
+    (Chromium's reload re-checks only the page, not the files it loads.)"""
+    html = (PLAYER / 'index.html').read_text(encoding='utf-8')
+    for name in ('app.js', 'app.css'):
+        v = hashlib.sha1((PLAYER / name).read_bytes()).hexdigest()[:10]
+        html = html.replace('"%s"' % name, '"%s?v=%s"' % (name, v))
+    return Response(html, media_type='text/html', headers={'Cache-Control': 'no-cache'})
+
+
+class Revalidated(StaticFiles):
+    """Static files the browser must re-check every time (ETag keeps it cheap), so a deploy shows up at once."""
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope)
+        r.headers['Cache-Control'] = 'no-cache'
+        return r
+
+
+app.mount('/themes', Revalidated(directory=ROOT / 'design' / 'themes'), name='themes')
+app.mount('/', Revalidated(directory=PLAYER, html=True), name='player')

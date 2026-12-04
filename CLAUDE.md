@@ -97,6 +97,8 @@ Google NotebookLM과 비슷하지만, **모션 그래픽 슬라이드 + 2인 음
 Peripato/
 ├── CLAUDE.md          # 이 문서: 목표와 원칙 (개발 세션용)
 ├── murmur-app.toml    # Murmur가 배포 사본을 설치·실행하는 방법 (start·setup·data 링크)
+├── pyproject.toml     # 파이썬 의존성 원본 (uv). uv.lock에서 requirements.txt(전체)·server/requirements.txt(서버, 배포용)를 내보낸다
+├── setup-dev.sh       # 개발 환경 .venv 만들기 (uv sync + ffmpeg 링크 + requirements 내보내기)
 ├── .claude/skills/    # 강의 유형별 스킬, 장면 작성·시각화·검수 스킬, 테마·템플릿 스킬(theme-templates). 개발 세션과 강의 생성 세션이 함께 쓴다
 ├── SPEC.html          # 기술 사양, 결정 사항, 강의 유형별 설계 (브라우저로 열기)
 ├── research/          # 심화 조사 결과 (TTS, 강제 정렬, headless, 논문·코드 파이프라인 등)
@@ -105,7 +107,7 @@ Peripato/
 │   └── themes/        #   장면 테마: 원천 테마 4 × 강의 유형 4 = 덱 16개 (index.html, README.md, 템플릿 목록 TEMPLATES.md)
 ├── server/            # FastAPI 서버 (server/.venv, git 제외)
 │   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voices.py
-│   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 새 환경 설치: sh server/setup.sh. 개발 실행: cd server && .venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 상시 실행은 Murmur 앱 서비스 murmur-app-ian-peripato(배포 사본, 포트 8790)
+│   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 배포 사본 설치: sh server/setup.sh (pip, server/.venv). 개발 실행: cd server && ../.venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 상시 실행은 Murmur 앱 서비스 murmur-app-ian-peripato(배포 사본, 포트 8790)
 ├── studio/            # 서버의 Claude Code가 작업하는 공간의 템플릿
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
 │   └── tools/         #   lesson.py (init·deck·check·shots·lint) 등 검사 도구
@@ -121,6 +123,8 @@ Peripato/
 - 사용자는 개념 이해에 집중하고 싶어 한다. 기술적 선택을 물어볼 때는 선택지와 추천을 짧게 제시한다.
 
 ### 작업 규칙 (에이전트용)
+
+- 파이썬은 저장소의 개발 환경 `.venv`(uv, 파이썬 3.12)를 쓴다. 없으면 `sh setup-dev.sh`. yt-dlp·ffmpeg·pillow가 들어 있다. 필요한 패키지는 묻지 않고 `uv add <패키지>`(서버가 쓰는 것) 또는 `uv add --dev <패키지>`(조사·도구용)로 설치해 쓰고, `sh setup-dev.sh`로 requirements 파일을 다시 내보내 함께 커밋한다. TTS 엔진(`server/tts/*`)은 각자 환경을 쓴다.
 
 - 문서는 한국어로, 코드·식별자·커밋 메시지는 영어로 쓴다.
 - 기술을 제안할 때는 장점, 단점, 권장 여부를 함께 적는다. 확인하지 못한 사실에는 "확인 필요"라고 표시한다.
