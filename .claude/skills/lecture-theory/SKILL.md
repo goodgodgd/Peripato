@@ -57,7 +57,7 @@ description: 강화학습·SLAM·확률 추론처럼 원천적인 분야나 개�
 - [ ] 코드는 실행 가능 형태이거나 "의사코드"라고 밝혔다.
 - [ ] `scene-author` 자동 레이아웃 검사 통과.
 - 화면 예시: `/home/ian/work/Peripato/design/theory.html`
-- 테마와 템플릿: `theme-templates` 스킬. 장면마다 `/home/ian/work/Peripato/design/themes/TEMPLATES.md`의 `theory` 템플릿에서 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다.
+- 테마와 템플릿: `theme-templates` 스킬. 템플릿은 모든 유형이 같이 쓰는 목록 하나다(`/home/ian/work/Peripato/design/themes/TEMPLATES.md`). 장면마다 정보의 모양으로 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다. 이 유형에서 자주 쓰는 순서: 표지 · 지난 편 30초 · 비유 · 극소 예시 · 그림 · 수식 전개 · 수식 항 읽기 · 중간 요약 · 블록 흐름(알고리즘) · 실패 사례 · 코드와 설명 · 다음 편 지도 · 복습. 논증 장면에는 한눈에 · 세 갈래 · 여섯 칸 · 비교 표 · 이전과 이후 · 두 묶음 · 막대 비교 · 두 경우와 질문 · 시간표 · 할 것과 하지 말 것.
 
 ## 터치 퀴즈와 한 줄 요약
 

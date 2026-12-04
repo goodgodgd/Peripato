@@ -12,5 +12,5 @@ if [ ! -x .venv/bin/python ]; then
   "$py" -m venv .venv
 fi
 .venv/bin/pip install -q --disable-pip-version-check -r requirements.txt
-# the 16 theme decks (/themes/<theme>/<type>.html) are not in git: build them from design/themes/src
+# the 4 theme decks (/themes/<theme>/templates.html) are not in git: build them from design/themes/src
 .venv/bin/python ../design/themes/build.py decks >/dev/null

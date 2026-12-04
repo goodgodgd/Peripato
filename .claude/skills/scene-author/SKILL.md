@@ -21,7 +21,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 - 글자: 본문 32px 이상, 보조 설명·표 셀·코드 26px 이상, 라벨·출처 22px 이상, 제목 52px 한 줄. 굵기 400 이상. 수치의 원본은 `design/themes/README.md`의 "지키는 규칙"이다.
 - 출처: 라벨 줄 오른쪽의 `.srcnote`. 모든 장면에 있다.
 - 장면을 쓰기 전에 **`theme-templates` 스킬**을 읽는다. 어느 테마를 쓸지, 장면마다 어느 템플릿을 쓸지, 템플릿을 장면으로 옮기는 법, 맞는 템플릿이 없을 때 새로 만들어 네 테마 모두에 더하는 법이 거기 있다.
-- 테마(원천 테마)는 4개다: `quarterly` `linen` `commit` `sumi`. 템플릿은 강의 유형마다 만들어 둔 예시 페이지다. 위치: `/home/ian/work/Peripato/design/themes/` (목록 `TEMPLATES.md`, 규칙 `README.md`).
+- 테마(원천 테마)는 4개다: `quarterly` `linen` `commit` `sumi`. 템플릿은 모든 강의 유형이 같이 쓰는 예시 페이지 목록 하나다(정보의 모양으로 나뉜다). 위치: `/home/ian/work/Peripato/design/themes/` (목록 `TEMPLATES.md`, 규칙 `README.md`).
 - 한 강의는 테마 하나만 쓴다. 색·서체·모양은 테마의 토큰과 클래스로만 쓴다. 장면에 색 값을 직접 적지 않는다. 배치와 부품(카드, 라벨, 표, 막대, 코드)은 `design/themes/base.css`에 있다 (`theme-templates` 4절).
 - **용어 표기**: 화면 글자도 대본과 같다. 연구 분야 전문 용어는 영어 그대로(`backbone`, `loss function`, `polyline`), 설명 문장은 한국어. 한글 번역어 + 괄호 영어 병기를 하지 않는다 (`dialogue-script` 2.1절).
 - `design/*.html`과 `design/assets/`는 초기 화면 시안이다. 장면의 문법과 수치는 거기서 가져오지 않는다.
