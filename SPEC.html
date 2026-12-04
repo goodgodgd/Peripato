@@ -507,11 +507,12 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
 ├── <span class="k">CLAUDE.md</span>          <span class="c"># studio 템플릿에서 복사: 강의 작성 규칙</span>
 ├── <span class="k">.claude/</span>
 │   ├── skills/
-│   │   ├── <span class="s">youtube-research</span>/  <span class="c"># 공통: antigravity 유튜브 조사 (필수)</span>
+│   │   ├── <span class="s">youtube-research</span>/  <span class="c"># 공통: Claude 유튜브 조사 (필수)</span>
 │   │   ├── <span class="s">lecture-paper-review</span>/  <span class="c"># 유형: 논문 리뷰 (고정 형식, 코드 대조)</span>
 │   │   ├── <span class="s">lecture-lineage</span>/  <span class="c"># 유형: 논문 계보 (조사·선정·타임라인)</span>
 │   │   ├── <span class="s">lecture-theory</span>/  <span class="c"># 유형: 원천 이론 시리즈</span>
 │   │   ├── <span class="s">lecture-stack</span>/  <span class="c"># 유형: 기술 스택 (예제 실행 검증)</span>
+│   │   ├── <span class="s">concept-viz</span>/  <span class="c"># 공통: 개념 종류별 시각화 패턴·연출·구현 기법</span>
 │   │   ├── <span class="s">dialogue-script</span>/  <span class="c"># 공통: 2인 대본, 귀로만 들어도 완성</span>
 │   │   ├── <span class="s">arch-diagram</span>/  <span class="c"># 공통: 코드로 확인한 구조도</span>
 │   │   └── <span class="s">scene-author</span>/  <span class="c"># 공통: 장면 HTML 규약 · 스크린샷 검수</span>
@@ -805,11 +806,11 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <div class="panel">
     <ol class="fmt">
       <li><b>유형 판별</b>입력(주제, arXiv, PDF, 논문 묶음, 대상)을 보고 네 유형 중 하나와 길이를 정한다.</li>
-      <li><b>조사</b>유형별 1차 원천(6.2)을 <code>sources/</code>에 받고, <b>동시에</b> antigravity로 유튜브 조사 → <code>youtube_research.json</code>(6.6).</li>
+      <li><b>조사</b>유형별 1차 원천(6.2)을 <code>sources/</code>에 받고, <b>동시에</b> Claude 헤드리스 세션으로 유튜브 조사 → <code>youtube_research.json</code>(6.6).</li>
       <li><b>노트·구조 IR</b><code>notes.md</code>(유튜브 참고 절 포함), <code>arch.json</code>(모델 구조), <code>glossary.json</code>(용어·발음).</li>
       <li><b>아웃라인 승인</b>장면 목록과 학습 목표를 웹 앱에 먼저 보여 주고 승인받는다. 시리즈면 편 목록까지.</li>
       <li><b>2인 대본</b>장면별 <code>script.json</code>. 귀로만 들어도 완성(6.5).</li>
-      <li><b>장면 시각화</b>시각화 문법 12개(6.6) 중에서 고르고, 단계 큐(<code>data-in</code>)로 대사에 맞춰 움직인다.</li>
+      <li><b>장면 시각화</b>개념 종류에 맞는 시각 패턴(6.6, <code>concept-viz</code> 스킬)을 고르고, 단계 큐(<code>data-in</code>)로 대사에 맞춰 움직인다.</li>
       <li><b>음성·정렬</b>한 줄씩 로컬 TTS → 강제 정렬로 큐 시각.</li>
       <li><b>검수</b>자동 레이아웃 검사(아래 100px·18px) → 스크린샷 검수 → 수치·주장을 원문·코드와 대조. 확인 못 한 것은 "확인 필요".</li>
     </ol>
@@ -892,22 +893,22 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
       </ul></div>
   </div>
 
-  <h3 id="t-youtube"><span class="no">6.6</span>유튜브 조사 (antigravity) · 시각화 문법</h3>
-  <p class="desc">유튜브에는 논문·이론을 잘 설명하고 시각화한 영상이 많습니다. 그래서 <b>모든 강의의 자료조사에 antigravity(Gemini 4 Neon medium) 유튜브 조사를 반드시 넣습니다</b>. 무엇을 어떤 순서로 설명하는지, 어떤 비유를 쓰는지, 어떻게 시각화하는지를 참고하고, 사실·수치·수식·코드의 근거는 1차 원천에서만 가져옵니다. 스킬: <code>youtube-research</code>.</p>
+  <h3 id="t-youtube"><span class="no">6.6</span>유튜브 조사 (Claude 헤드리스) · 시각화 문법</h3>
+  <p class="desc">유튜브에는 논문·이론을 잘 설명하고 시각화한 영상이 많습니다. 그래서 <b>모든 강의의 자료조사에 유튜브 조사를 반드시 넣습니다. 별도 Claude 세션(<code>claude -p --model sonnet</code>)이 맡습니다. 처음에는 antigravity(Gemini)에 맡겼으나 Gemini가 유튜브를 꼭 더 잘 보지는 않아 2026-12-04에 Claude로 바꿨습니다</b>. 무엇을 어떤 순서로 설명하는지, 어떤 비유를 쓰는지, 어떻게 시각화하는지를 참고하고, 사실·수치·수식·코드의 근거는 1차 원천에서만 가져옵니다. 스킬: <code>youtube-research</code>.</p>
   <div class="subgrid">
     <div class="panel"><h4 style="margin-top:0">조사 단계</h4>
       <ul style="margin:0;padding-left:18px;font-size:14px">
-        <li>생성용 Claude가 1차 원천 조사와 <b>병렬로</b> <code>agy -p … --model gemini-4-neon-medium</code>을 띄운다. 상한 20분, 실패하면 한 번 다시, 그래도 실패면 아웃라인 승인 화면에 표시.</li>
-        <li>antigravity는 검색어 2–3개로 후보를 모아 2–3편을 고르고(저자 발표·연구자·교육자 우선, AI 자동 생성 팟캐스트 제외), <code>yt-dlp</code>로 챕터·자막만 <b>한 편씩</b> 받아(429 방지) 읽는다. 영상은 받지 않는다.</li>
+        <li>생성용 Claude가 1차 원천 조사와 <b>병렬로</b> <code>claude -p … --model sonnet</code>을 띄운다 (서브에이전트가 아닌 이유: 시간 상한·종료 코드·<code>session_id</code>가 분명하고, 대화형·헤드리스·서버 작업자 어디서 띄워도 같다). 상한 20분, 실패하면 한 번 다시, 그래도 실패면 아웃라인 승인 화면에 표시.</li>
+        <li>조사 세션은 검색어 2–3개로 후보를 모아 2–3편을 고르고(저자 발표·연구자·교육자 우선, AI 자동 생성 팟캐스트 제외), <code>yt-dlp</code>로 챕터·자막만 <b>한 편씩</b> 받아(429 방지) 읽는다. 시각화가 핵심인 영상 1–2편은 그 구간만 저화질로 받아 프레임을 직접 본다(선택, 끝나면 삭제).</li>
         <li>결과: <code>sources/youtube_research.json</code> — 영상별 구성 순서(타임스탬프), 훅·장난감 반례, 비유, 오해와 푸는 법, 시각화 패턴과 구현 힌트, 가져올 것/피할 것 + <code>synthesis</code>.</li>
-        <li>Diffusion Policy로 시험 실행: 저자 발표·연구자 해설·Hidden State 3편, 유튜브 작업 약 30초, Gemini 정리까지 약 14분 (research/09).</li>
+        <li>Diffusion Policy로 시험 실행: 저자 발표·연구자 해설·Hidden State 3편, 유튜브 작업 약 30초, Gemini 정리까지 약 14분 (research/09, antigravity 시절).</li>
       </ul></div>
     <div class="panel"><h4 style="margin-top:0">쓰는 법과 선</h4>
       <ul style="margin:0;padding-left:18px;font-size:14px">
         <li>도입 훅·장난감 반례, 비유, 오해 바로잡기 대사, 장면별 시각화 패턴을 고를 때 반영한다. 안 받아들인 제안은 이유를 <code>notes.md</code>에 적는다.</li>
         <li><b>복제 금지</b>: 자막 문장, 채널 말투, 그림을 옮기지 않는다. 구조·아이디어만.</li>
         <li><b>출처 위계</b>: 영상에서 본 수치·주장은 원문·코드로 다시 확인하지 못하면 강의에 넣지 않는다.</li>
-        <li>출처 탭에 "설명 구성 참고: 채널, 영상 제목"을 남긴다. 조사 과정은 <code>agy -r &lt;conversation_id&gt;</code>로 열어 볼 수 있다.</li>
+        <li>출처 탭에 "설명 구성 참고: 채널, 영상 제목"을 남긴다. 조사 과정은 <code>claude -r &lt;session_id&gt;</code>로 열어 볼 수 있다.</li>
       </ul></div>
   </div>
   <h4 style="margin:18px 0 8px">시각화 문법 12개 — 유튜브 우수 사례 약 20편에서 뽑음 (research/07 C절)</h4>
@@ -927,6 +928,14 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
     <tr><td>누적 진행 체크포인트</td><td>3–5분마다 중간 요약</td><td>Karpathy, AI Coffee Break</td></tr>
   </table>
   <div class="note"><b>합의 과정:</b> antigravity가 유튜브 영상 약 20편의 챕터·자막을 읽고 유형별 사례와 지금 스킬·시안의 결함을 줄 단위로 지적했습니다(research/07, 08). Claude가 대부분 받아들이고 세 가지를 바꿨습니다 — 시간 상한(180초 → 20분, 시험 실행 결과 반영), 유튜브 조사는 "실패해도 무중단"이 아니라 필수 실행 + 실패 시 승인 화면 표시, 연구 분야는 <code>studio/CLAUDE.md</code> 한 곳에만. antigravity가 시험 실행으로 yt-dlp 경로·429·AI 팟캐스트 문제를 찾아 템플릿을 고쳤습니다(research/09).</div>
+  <h4 style="margin:18px 0 8px">개념 시각화 스킬 <code>concept-viz</code> (2026-12-04)</h4>
+  <p class="desc">위 12개를 개념 종류별로 넓혔습니다. 어텐션·트랜스포머 해설 7편(3Blue1Brown, StatQuest, Welch Labs, ByteByteGo 등), danteDeveloper 5편, chyoobi 쇼츠 9편을 저화질로 받아 <b>프레임과 자막을 직접 보고</b> 패턴을 뽑았고, 구현 기술은 공식 문서로 확인했습니다.</p>
+  <ul style="margin:0 0 8px;padding-left:18px;font-size:14px">
+    <li><b>패턴</b>: 구조(S1–S4), 흐름(F1–F3), 행렬(M1–M4), 확률(P1–P3), 변화·알고리즘(T1–T4), 비교(C1–C3), 비유(A1–A3), 수식(E1–E3). 패턴마다 참고 영상·시각과 구현 방법. <code>outline.json</code> 장면에 <code>pattern</code>으로 적는다.</li>
+    <li><b>연출 원칙 12개</b>: 한 장면 한 생각, 말하는 것만 강조(<code>data-hl</code>·<code>data-dim</code>), 기호 하나에 색 하나, 같은 그림을 이어 쓰기, 예시 하나 관통, 직관 → 숫자 → 수식, 격자는 5×5까지 등 (Mayer 멀티미디어 원칙, Bostock, Alammar 근거).</li>
+    <li><b>지금 규약 안의 구현</b>: 상태 바꾸기 <code>.swap</code>, 행렬 격자 <code>.mx</code>(농도 <code>--v</code>), 기호 색 <code>.sQ/.sK/.sV</code>, KaTeX <code>\htmlData{hl=k}</code>로 식의 항을 단계별 강조(플레이어 수정 없이 됨). 부품은 <code>design/themes/base.css</code>, <code>check.js</code>는 같은 단계에 함께 보이지 않는 요소의 겹침을 문제로 치지 않는다.</li>
+    <li><b>제안(플레이어 변경 필요)</b>: 단계 노출 <code>data-step</code>, Web Animations API seek, 사전 렌더 영상 장면(Manim·Motion Canvas) 등 — 장단점과 권장 여부는 스킬 6절.</li>
+  </ul>
 
 </section>
 
@@ -1321,7 +1330,7 @@ setFlow('all');
 const STAGES = [
  {lb:"수집",en:"Ingest",who:["worker","claude"],big:"자료를 모으고 정리",
   in:["주제 문장 또는 arXiv ID·PDF·URL","(묶음) 논문 목록"],out:["sources/*.pdf · *.tex · code/","sources/youtube_research.json"],
-  how:["arXiv 소스 tar·PDF 다운로드, 공식 GitHub 저장소 클론","주제만 있으면 OpenAlex·Semantic Scholar로 핵심 논문 후보 탐색","동시에 antigravity(Gemini)가 유튜브 우수 강의 조사 → youtube_research.json"]},
+  how:["arXiv 소스 tar·PDF 다운로드, 공식 GitHub 저장소 클론","주제만 있으면 OpenAlex·Semantic Scholar로 핵심 논문 후보 탐색","동시에 Claude 헤드리스 세션(sonnet)이 유튜브 우수 강의 조사 → youtube_research.json"]},
  {lb:"이해",en:"Digest",who:["claude"],big:"Claude가 원문을 읽고 노트 작성",
   in:["sources/"],out:["notes.md (핵심 주장·방법·한계)","arch.json (코드로 확인한 모델 구조)","glossary.json (용어·발음)"],
   how:["논문별 '문제–아이디어–방법–결과–한계' 정리","코드·참조 논문·참조 코드로 구조를 확인해 arch.json 작성 (논문과 코드가 다르면 기록)","선수 개념 목록 추출"]},

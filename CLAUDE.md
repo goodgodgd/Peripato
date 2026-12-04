@@ -150,7 +150,7 @@ Peripato/
   ```
 - 모델은 **`gemini-4-neon-medium`**. Gemini 토큰이 넉넉하지 않으므로 high·xhigh는 쓰지 않는다 (사용자 지시, 2026-11-28).
 - 한 번에 몇 분 걸린다. 백그라운드로 돌리고 결과 JSON의 `response`를 읽는다. 대화 기록은 antigravity에 남아 사용자가 `agy -r <id>`로 열어 볼 수 있다.
-- 역할: antigravity는 유튜브 등에서 자료를 모아 의견을 내고, 최종 결정은 Claude가 한다. 결과 파일은 `research/`에 저장하게 하고, CLAUDE.md·SPEC.html·studio/·design/은 Claude만 고친다.
+- 역할: antigravity는 유튜브 등에서 자료를 모아 의견을 내고, 최종 결정은 Claude가 한다. 단, 강의 자료조사의 유튜브 조사(`youtube-research` 스킬)는 2026-12-04부터 Claude 헤드리스 세션이 맡는다. 결과 파일은 `research/`에 저장하게 하고, CLAUDE.md·SPEC.html·studio/·design/은 Claude만 고친다.
 
 ### 열려 있는 대화형 antigravity 창에 보낼 때 (Orca 메일)
 
