@@ -20,15 +20,16 @@ themes/
 ├── index.html            16개 덱 비교판
 ├── base.css              모든 테마가 같이 쓰는 배치와 부품 (색은 토큰으로만)
 ├── <테마>/theme.css       색·서체·모양 토큰 + 시그니처
-├── <테마>/<유형>.html      덱 (build.py가 만든다. 직접 고치지 않는다)
+├── <테마>/<유형>.html      덱 (build.py가 만든다. 직접 고치지 않는다. git에 넣지 않는다)
 ├── src/<유형>.html        유형별 템플릿의 원본 (네 테마가 같이 쓴다)
 ├── TEMPLATES.md          템플릿 목록: 언제 쓰는가 (build.py가 만든다)
 ├── shell/                덱 셸: 왼쪽 목록, ← → 넘김, #n 주소, ?thumb
-├── build.py              src × theme → 덱 16개 + TEMPLATES.md. `list [유형]`, `show <유형> <번호|이름>`
+├── build.py              src × theme → 덱 16개 + TEMPLATES.md. `decks`(덱만), `list [유형]`, `show <유형> <번호|이름>`
 ├── check.sh              자동 레이아웃 검사 (결과 CLEAN이어야 한다)
 └── shot.sh               템플릿 한 장을 네 테마로 찍어 한 장에 모은다
 ```
 
+- 덱 16개는 생성물이라 저장소에 없다 (2026-12-04). 저장소를 새로 받았으면 `sh setup-dev.sh`나 `python3 design/themes/build.py`로 만든다. `check.sh`와 `shot.sh`는 스스로 빌드한다. 배포 사본에서는 `server/setup.sh`가 `build.py decks`로 만든다. 커밋하는 것은 원본(`src/`, `base.css`, `theme.css`)과 `TEMPLATES.md`다.
 - 내용을 고치면 `src/<유형>.html`, 모양을 고치면 `base.css`(모든 테마)나 `<테마>/theme.css`(한 테마)를 고친 뒤 `python3 build.py`, `./check.sh`.
 - 한 테마의 색은 `theme.css`의 `:root` 한 곳에만 있다. 장면 안에 색을 직접 쓰지 않는다 (SVG도 클래스로).
 - 새 강의의 장면은 그 유형의 템플릿을 본으로 삼는다. 같은 클래스와 배치를 쓰면 네 테마 어디에서나 같은 형식이 된다.

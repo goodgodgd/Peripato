@@ -4,3 +4,8 @@ server/.venv/
 __pycache__/
 server/tts/*/.venv/
 .venv/
+# theme decks: built from design/themes/src by design/themes/build.py (setup-dev.sh, server/setup.sh)
+/design/themes/quarterly/*.html
+/design/themes/linen/*.html
+/design/themes/commit/*.html
+/design/themes/sumi/*.html
