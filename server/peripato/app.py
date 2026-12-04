@@ -10,7 +10,7 @@ Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1
 Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
 never bind a public interface.
 """
-import json, os, pathlib, urllib.request
+import hashlib, json, os, pathlib, urllib.request
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -148,6 +148,18 @@ def voice_file(path: str):
     if not f.is_relative_to(base) or not f.is_file() or f.suffix not in ('.wav', '.mp3', '.m4a', '.ogg'):
         raise HTTPException(404)
     return FileResponse(f)
+
+
+@app.get('/')
+@app.get('/index.html')
+def index():
+    """The page names app.js/app.css with a content hash, so a phone that cached the old files must fetch the new ones.
+    (Chromium's reload re-checks only the page, not the files it loads.)"""
+    html = (PLAYER / 'index.html').read_text(encoding='utf-8')
+    for name in ('app.js', 'app.css'):
+        v = hashlib.sha1((PLAYER / name).read_bytes()).hexdigest()[:10]
+        html = html.replace('"%s"' % name, '"%s?v=%s"' % (name, v))
+    return Response(html, media_type='text/html', headers={'Cache-Control': 'no-cache'})
 
 
 class Revalidated(StaticFiles):
