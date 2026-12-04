@@ -1,0 +1,252 @@
+"""Rules of a lesson that have no screen to look at: what the TTS is given, quiz checks, line and cue times,
+which lessons need new voices, what the server lets out of a lesson folder.
+
+Run from the repo root:  .venv/bin/python -m unittest discover -s tests
+Nothing here reads or writes data/: every test works in a temporary folder with a fake synthesiser.
+"""
+import json, pathlib, sys, tempfile, unittest
+from unittest import mock
+
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'server'))
+sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
+
+import lesson as lessontool  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+from peripato import app as A, package as P, resynth as RS, voices as V  # noqa: E402
+
+VOICES = {'peri': {'engine': 'supertonic', 'voice': 'F1'}, 'pato': {'engine': 'supertonic', 'voice': 'M1'}}
+QUIZ = {'q': '무엇이 정하나?', 'choices': ['가', '나', '다'], 'answer': 1, 'why': '이유'}
+
+
+def write_lesson(d, scripts, outline=None):
+    (d / 'outline.json').write_text(json.dumps(outline or {'type': 'theory', 'theme': 'sumi', 'title': '시험 강의'}),
+                                    encoding='utf-8')
+    for sid, sp in scripts.items():
+        (d / 'scenes' / sid).mkdir(parents=True)
+        (d / 'scenes' / sid / 'script.json').write_text(json.dumps(sp, ensure_ascii=False), encoding='utf-8')
+
+
+def one_second_a_line(text, v, cache, used=None):
+    return np.zeros(P.SR, dtype=np.int16)
+
+
+class Speakable(unittest.TestCase):
+    def test_glossary_readings_replace_written_terms(self):
+        gl = {'PPO': '피피오', 'KL': '케이엘', '(Policy Gradient)': ' 폴리시 그래디언트', 'GPU': '지피유'}
+        self.assertEqual(V.speakable('<b>PPO</b>는  KL (Policy Gradient) 방법', gl), '피피오는 케이엘 폴리시 그래디언트 방법')
+
+    def test_plain_terms_match_whole_words_only(self):
+        self.assertEqual(V.speakable('GPU1과 GPU', {'GPU': '지피유'}), 'GPU1과 지피유')
+
+    def test_longest_term_wins(self):
+        gl = {'loss': '로스', 'loss.backward()': '로스 닷 백워드'}
+        self.assertEqual(V.speakable('loss.backward() 다음', gl), '로스 닷 백워드 다음')
+
+
+class Quiz(unittest.TestCase):
+    def test_well_formed_quiz_has_no_problems(self):
+        self.assertEqual(P.quiz_ok(QUIZ), [])
+
+    def test_each_broken_field_is_reported(self):
+        for bad in ({'q': ' '}, {'choices': ['가']}, {'choices': ['가', '']}, {'choices': ['가', 1]},
+                    {'choices': list('가나다라마')}, {'answer': 3}, {'answer': '1'}, {'why': ''}):
+            with self.subTest(bad=bad):
+                self.assertTrue(P.quiz_ok(dict(QUIZ, **bad)))
+        self.assertTrue(P.quiz_ok(['not', 'an', 'object']))
+
+
+class Packaging(unittest.TestCase):
+    """package() with every spoken line exactly one second long."""
+
+    def package(self, scripts, outline=None):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / 'demo'
+        d.mkdir()
+        write_lesson(d, scripts, outline)
+        with mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                mock.patch('builtins.print'):
+            return d, P.package(d, do_thumbs=False)
+
+    def test_line_and_scene_times(self):
+        d, L = self.package({
+            's01': {'title': '첫 장면', 'lines': [{'who': 'peri', 'text': '하나.'}, {'who': 'peri', 'text': '둘.'},
+                                               {'who': 'pato', 'text': '셋.'}]},
+            's02': {'lines': [{'who': 'pause', 'text': '생각해 보기', 'sec': 2}, {'who': 'peri', 'text': '넷.'}]},
+        })
+        s1, s2 = L['scenes']
+        # lead 0.4 | 1 s | same speaker 0.22 | 1 s | other speaker 0.32 | 1 s
+        self.assertEqual([(ln['t0'], ln['t1']) for ln in s1['lines']], [(0.4, 1.4), (1.62, 2.62), (2.94, 3.94)])
+        self.assertEqual((s1['t0'], s1['t1'], s1['title']), (0.4, 3.94, '첫 장면'))
+        # scene gap 0.9 | pause 2 s | other speaker 0.32 | 1 s | tail 1.2
+        self.assertEqual([(ln['t0'], ln['t1']) for ln in s2['lines']], [(4.84, 6.84), (7.16, 8.16)])
+        self.assertEqual((s2['t0'], s2['t1'], s2['title']), (4.84, 8.16, 's02'))
+        self.assertEqual(L['duration'], 9.36)
+        self.assertEqual((L['id'], L['kind'], L['theme'], L['audio']), ('demo', 'theory', 'sumi', 'build/audio.m4a'))
+        self.assertEqual(L['series'], {'id': 'demo', 'title': '시험 강의', 'index': 1})
+        self.assertEqual(L['speakers']['peri'], {'name': '페리', 'engine': 'supertonic', 'voice': 'F1'})
+        self.assertEqual(json.loads((d / 'build' / 'lesson.json').read_text(encoding='utf-8')), L)
+        self.assertGreater((d / 'build' / 'audio.m4a').stat().st_size, 0)
+
+    def test_cues_at_line_starts_and_inside_a_line(self):
+        _, L = self.package({'s01': {'lines': [
+            {'who': 'peri', 'text': '처음.'},
+            {'who': 'peri', 'text': '둘째.', 'cue': 1},
+            {'who': 'peri', 'text': '가나다라마 U-Net 바사', 'cue_at': {'word': 'U-Net', 'step': 2}},
+            {'who': 'peri', 'text': '같은 단계.', 'cue': 2},
+        ]}}, {'type': 'theory', 'theme': 'sumi', 'title': 't'})
+        lines = L['scenes'][0]['lines']
+        # 'U-Net' starts at character 6 of 14, so its cue is 6/14 into the one-second line
+        self.assertEqual(L['scenes'][0]['cues'], [{'t': 0.4, 'step': 0}, {'t': lines[1]['t0'], 'step': 1},
+                                                  {'t': round(lines[2]['t0'] + 6 / 14, 3), 'step': 2}])
+
+    def test_cue_word_is_looked_up_in_the_spoken_text(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / 'demo'
+        d.mkdir()
+        write_lesson(d, {'s01': {'lines': [{'who': 'peri', 'text': 'PPO는 KL을 씁니다',
+                                           'cue_at': {'word': 'KL', 'step': 1}}]}})
+        (d / 'glossary.json').write_text(json.dumps({'PPO': '피피오', 'KL': '케이엘'}), encoding='utf-8')
+        with mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
+            L = P.package(d, do_thumbs=False)
+        # spoken text is '피피오는 케이엘을 씁니다': '케이엘' starts at character 5 of 13
+        self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 5 / 13, 3), 'step': 1})
+
+    def test_takeaway_and_quiz_times(self):
+        lines = [{'who': 'peri', 't0': 10.0, 't1': 12.0}, {'who': 'pause', 't0': 12.3, 't1': 14.0}]
+        ex = P.page_extras({'takeaway': ' 한 줄 ', 'quiz': dict(QUIZ, extra='dropped')}, 5.0, 14.0, lines)
+        # the card shows from the last spoken line, the quiz is asked when the page ends
+        self.assertEqual(ex, {'takeaway': '한 줄', 'takeaway_t': 10.0, 'quiz': QUIZ, 'quiz_t': 14.0})
+        # ... and at least 4 s before the page ends, but never before the page starts
+        self.assertEqual(P.page_extras({'takeaway': 'x'}, 5.0, 12.5, lines)['takeaway_t'], 8.5)
+        self.assertEqual(P.page_extras({'takeaway': 'x'}, 9.5, 12.5, lines)['takeaway_t'], 9.5)
+        self.assertEqual(P.page_extras({}, 5.0, 14.0, lines), {})
+
+    def test_extras_only_refresh_follows_the_script(self):
+        d, L = self.package({'s01': {'takeaway': '옛 한 줄', 'quiz': QUIZ, 'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        self.assertIn('quiz', L['scenes'][0])
+        write = json.dumps({'takeaway': '새 한 줄', 'lines': [{'who': 'peri', 'text': '하나.'}]}, ensure_ascii=False)
+        (d / 'scenes' / 's01' / 'script.json').write_text(write, encoding='utf-8')
+        with mock.patch('builtins.print'):
+            P.refresh_extras(d)
+        sc = json.loads((d / 'build' / 'lesson.json').read_text(encoding='utf-8'))['scenes'][0]
+        self.assertEqual(sc['takeaway'], '새 한 줄')
+        self.assertNotIn('quiz', sc)
+        self.assertNotIn('quiz_t', sc)
+        self.assertEqual(sc['lines'], L['scenes'][0]['lines'])
+
+
+class Resynth(unittest.TestCase):
+    def test_a_lesson_is_stale_when_any_voice_differs(self):
+        made = {'peri': {'name': '페리', 'engine': 'ming', 'voice': 'v01'},
+                'pato': {'name': '파토', 'engine': 'voxcpm2', 'voice': 'v08', 'instructions': ''}}
+        want = {'peri': {'engine': 'ming', 'voice': 'v01'}, 'pato': {'engine': 'voxcpm2', 'voice': 'v08'}}
+        self.assertFalse(RS.is_stale({'speakers': made}, want))
+        self.assertTrue(RS.is_stale({'speakers': made}, dict(want, pato={'engine': 'voxcpm2', 'voice': 'v09'})))
+        self.assertTrue(RS.is_stale({'speakers': made}, dict(want, peri={'engine': 'ming', 'voice': 'v01',
+                                                                       'instructions': '차분하게'})))
+        self.assertTrue(RS.is_stale({}, want))
+
+
+class SceneSteps(unittest.TestCase):
+    def test_steps_named_in_a_scene(self):
+        frag = ('<section class="slide"><p data-in="2">a</p><p data-out="4" data-dim="3">b</p><i data-hl="1,5">c</i>'
+                r'<div class="tex" data-tex="\htmlData{in=6}{x} + \htmlData{hl=7,8}{y}"></div></section>')
+        self.assertEqual(lessontool.steps_of(frag), [0, 1, 2, 3, 4, 5, 6, 7, 8])
+
+    def test_arrow_markers_get_the_scene_prefix(self):
+        out = lessontool.with_markers('<svg viewBox="0 0 1 1"><path marker-end="url(#m)"/></svg><svg><path/></svg>', 's03')
+        self.assertIn('marker-end="url(#s03-m)"', out)
+        self.assertEqual(out.count('<marker id="s03-m"'), 2)
+        self.assertEqual(lessontool.with_markers('<svg></svg>', 's03'), '<svg></svg>')
+
+
+class Server(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = pathlib.Path(tmp.name)
+        patch = mock.patch.object(A, 'DATA', self.data)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def lesson(self, lid, series, index, created, duration=60.0):
+        b = self.data / lid / 'build'
+        b.mkdir(parents=True)
+        (self.data / lid / 'scenes' / 's01').mkdir(parents=True)
+        (self.data / lid / 'scenes' / 's01' / 'scene.html').write_text('<section class="slide"></section>')
+        (self.data / lid / 'outline.json').write_text('{}')
+        scenes = [{'id': 's01', 'title': '첫 장면', 't0': 0.4, 't1': duration, 'thumb': 'build/thumbs/s01.jpg'}]
+        (b / 'lesson.json').write_text(json.dumps({
+            'id': lid, 'kind': 'theory', 'theme': 'sumi', 'title': lid, 'duration': duration, 'created': created,
+            'series': {'id': series, 'title': series.upper(), 'index': index}, 'scenes': scenes}), encoding='utf-8')
+
+    def test_library_groups_lessons_by_series(self):
+        self.lesson('rl-a', 'rl', 2, '2026-12-02')
+        self.lesson('rl-b', 'rl', 1, '2026-12-01', duration=90.0)
+        self.lesson('slam', 'slam', 1, '2026-12-03')
+        (self.data / 'broken' / 'build').mkdir(parents=True)
+        (self.data / 'broken' / 'build' / 'lesson.json').write_text('{not json')
+        ser = A.library()['series']
+        self.assertEqual([s['id'] for s in ser], ['slam', 'rl'])            # newest first
+        rl = ser[1]
+        self.assertEqual([x['id'] for x in rl['lessons']], ['rl-b', 'rl-a'])  # by episode number, not by folder name
+        self.assertEqual((rl['count'], rl['duration'], rl['updated']), (2, 150.0, '2026-12-02'))
+        self.assertEqual(rl['thumb'], 'lessons/rl-b/build/thumbs/s01.jpg')
+        self.assertEqual(rl['lessons'][0]['chapters'], [{'title': '첫 장면', 't0': 0.4}])
+
+    def test_only_scenes_and_build_leave_a_lesson_folder(self):
+        self.lesson('rl-1', 'rl', 1, '2026-12-01')
+        (self.data / 'secret.json').write_text('{}')
+        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/scene.html').path).name, 'scene.html')
+        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'build/lesson.json').path).name, 'lesson.json')
+        for path in ('outline.json', '../secret.json', 'scenes/../outline.json', 'build/nope.json'):
+            with self.subTest(path=path), self.assertRaises(HTTPException) as e:
+                A.lesson_file('rl-1', path)
+            self.assertEqual(e.exception.status_code, 404)
+        with self.assertRaises(HTTPException):
+            A.lesson('nope')
+
+
+class VoiceSettings(unittest.TestCase):
+    """Only the built-in Supertonic voices: no engines.json, no voice bank, settings in a temporary file."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.file = pathlib.Path(tmp.name) / 'settings.json'
+        for name, value in (('SETTINGS', self.file), ('ENGINES', pathlib.Path(tmp.name) / 'none.json')):
+            patch = mock.patch.object(V, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(V.VB, 'voices_for', lambda engine: [])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_saved_choice_is_read_back_and_unknown_voices_fall_back(self):
+        self.assertEqual(V.settings()['voices'], V.DEFAULT)
+        V.save_settings({'voices': {'peri': {'engine': 'supertonic', 'voice': 'F1'}}})
+        self.assertEqual(V.settings()['voices'], dict(V.DEFAULT, peri={'engine': 'supertonic', 'voice': 'F1'}))
+        self.file.write_text(json.dumps({'voices': {'peri': {'engine': 'gone', 'voice': 'x'}}}))
+        self.assertEqual(V.settings()['voices'], V.DEFAULT)
+        with self.assertRaises(KeyError):
+            V.save_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'zzz'}}})
+
+    def test_a_voice_in_use_cannot_be_deleted(self):
+        with self.assertRaises(ValueError):
+            V.delete_voice('supertonic', V.DEFAULT['peri']['voice'])
+        with self.assertRaises(KeyError):
+            V.delete_voice('supertonic', 'zzz')
+        V.delete_voice('supertonic', 'F1')
+        self.assertEqual(json.loads(self.file.read_text())['hidden'], ['supertonic/F1'])
+        self.assertNotIn('F1', [v['id'] for v in V.engine('supertonic')['voices']])
+
+
+if __name__ == '__main__':
+    unittest.main()
