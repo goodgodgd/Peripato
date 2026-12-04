@@ -15,7 +15,7 @@ Usage:
   lesson.py shots <dir> [sNN ...]  screenshot each scene at every step -> build/shots/sNN_k.png
   lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words, takeaway/quiz fields
 """
-import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
+import json, pathlib, re, shutil, subprocess, sys, tempfile, html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 THEMES = ROOT / 'design' / 'themes'

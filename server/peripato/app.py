@@ -10,7 +10,7 @@ Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1
 Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
 never bind a public interface.
 """
-import hashlib, json, os, pathlib, urllib.request
+import hashlib, json, os, pathlib
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, Response
