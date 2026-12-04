@@ -77,6 +77,10 @@ def thumbs(d, ids):
 TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least
 
 
+class ScriptError(ValueError):
+    """A script.json the packager refuses. An ordinary error, so the re-synthesis job records it and goes on."""
+
+
 def page_extras(sp, t0, t1, lines):
     """takeaway / quiz of a page (script.json) -> lesson.json fields. The quiz stops the player at the page end,
     the takeaway card shows from the start of the last spoken line (at least TAKEAWAY_SHOW s) to the page end."""
@@ -91,7 +95,7 @@ def page_extras(sp, t0, t1, lines):
     if q:
         bad = lessontool.quiz_ok(q)
         if bad:
-            raise SystemExit('%s: %s' % (sp.get('scene', '?'), '; '.join(bad)))
+            raise ScriptError('%s: %s' % (sp.get('scene', '?'), '; '.join(bad)))
         out['quiz'] = {k: q[k] for k in ('q', 'choices', 'answer', 'why')}
         out['quiz_t'] = round(t1, 3)
     return out
@@ -233,7 +237,10 @@ if __name__ == '__main__':
     ap.add_argument('--extras-only', action='store_true',
                     help='only copy takeaway/quiz from script.json into build/lesson.json (no TTS, no audio)')
     a = ap.parse_args()
-    if a.extras_only:
-        refresh_extras(a.dir)
-    else:
-        package(a.dir, not a.no_thumbs)
+    try:
+        if a.extras_only:
+            refresh_extras(a.dir)
+        else:
+            package(a.dir, not a.no_thumbs)
+    except ScriptError as e:
+        sys.exit(str(e))

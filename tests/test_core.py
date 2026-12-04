@@ -128,6 +128,12 @@ class Packaging(unittest.TestCase):
         self.assertEqual(P.page_extras({'takeaway': 'x'}, 9.5, 12.5, lines)['takeaway_t'], 9.5)
         self.assertEqual(P.page_extras({}, 5.0, 14.0, lines), {})
 
+    def test_a_bad_quiz_is_an_error_of_the_script_not_an_exit(self):
+        with self.assertRaises(P.ScriptError) as e:
+            P.page_extras({'scene': 's07', 'quiz': dict(QUIZ, answer=9)}, 0.0, 9.0, [])
+        self.assertEqual(str(e.exception), 's07: quiz.answer must be an index into choices')
+        self.assertIsInstance(e.exception, ValueError)
+
     def test_extras_only_refresh_follows_the_script(self):
         d, L = self.package({'s01': {'takeaway': '옛 한 줄', 'quiz': QUIZ, 'lines': [{'who': 'peri', 'text': '하나.'}]}})
         self.assertIn('quiz', L['scenes'][0])
@@ -152,6 +158,43 @@ class Resynth(unittest.TestCase):
         self.assertTrue(RS.is_stale({'speakers': made}, dict(want, peri={'engine': 'ming', 'voice': 'v01',
                                                                        'instructions': '차분하게'})))
         self.assertTrue(RS.is_stale({}, want))
+
+
+    def job(self, items, root, package=None):
+        """Run the background job's body here, on a private copy of its state; returns the state it leaves."""
+        fresh = dict(running=True, ids=[i for i, _ in items], done=0, total=len(items), current=None, errors=[],
+                     started=0, finished=None)
+        with mock.patch.dict(RS._state, fresh), mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                mock.patch('builtins.print'), mock.patch.object(RS.traceback, 'print_exc'):
+            try:
+                with mock.patch.object(P, 'package', package or P.package):
+                    RS._run(items, root)
+            finally:
+                self.state = RS.state()
+        return self.state
+
+    def test_a_lesson_the_packager_refuses_is_reported_and_the_job_goes_on(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        for lid, quiz in (('bad', dict(QUIZ, choices=['가', ''])), ('good', QUIZ)):
+            (root / lid).mkdir()
+            write_lesson(root / lid, {'s01': {'scene': 's01', 'quiz': quiz, 'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        st = self.job([('bad', 'Bad'), ('good', 'Good')], root)
+        self.assertEqual((st['running'], st['done'], st['current']), (False, 2, None))
+        self.assertEqual([e['id'] for e in st['errors']], ['bad'])
+        self.assertIn('quiz.choices', st['errors'][0]['error'])
+        self.assertFalse((root / 'bad' / 'build' / 'lesson.json').exists())
+        self.assertTrue((root / 'good' / 'build' / 'lesson.json').exists())
+
+    def test_the_job_never_stays_running_after_its_thread_ends(self):
+        def dies(*a, **k):
+            raise SystemExit('the thread ends here')
+        with self.assertRaises(SystemExit):
+            self.job([('x', 'X')], pathlib.Path('/nonexistent'), package=dies)
+        self.assertFalse(self.state['running'])
+        self.assertIsNotNone(self.state['finished'])
 
 
 class SceneSteps(unittest.TestCase):
