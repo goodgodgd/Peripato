@@ -43,6 +43,7 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 | 10 | 정리 · 복습 | 세 문장 정리, "내 연구에 쓴다면?" (운전 중 청취자를 위해 마지막 정리는 따로 둔다) | 누적 진행 체크포인트 |
 
 ### 2.2 대본 포인트 (`dialogue-script` 규칙 위에)
+- 전문 용어는 한글로 옮기지 않고 영어 그대로 쓴다(attention, backbone, loss function, reward, policy …). 문장 뼈대는 한국어 (`dialogue-script` 2.1절).
 - 첫 줄은 장난감 반례에서 나온 질문 ("정답 행동이 둘이면 평균은 어디로 갈까요?").
 - 저자 주장 / 코드로 확인한 것 / 해설자의 해석을 말로 구분한다.
 - 장면 4에서 `discrepancies`를 한 번은 말한다. 교수에게 가장 값진 정보다.
