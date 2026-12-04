@@ -150,5 +150,13 @@ def voice_file(path: str):
     return FileResponse(f)
 
 
-app.mount('/themes', StaticFiles(directory=ROOT / 'design' / 'themes'), name='themes')
-app.mount('/', StaticFiles(directory=PLAYER, html=True), name='player')
+class Revalidated(StaticFiles):
+    """Static files the browser must re-check every time (ETag keeps it cheap), so a deploy shows up at once."""
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope)
+        r.headers['Cache-Control'] = 'no-cache'
+        return r
+
+
+app.mount('/themes', Revalidated(directory=ROOT / 'design' / 'themes'), name='themes')
+app.mount('/', Revalidated(directory=PLAYER, html=True), name='player')
