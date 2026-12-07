@@ -41,6 +41,16 @@ def with_markers(frag, pfx):
     return re.sub(r'(<svg\b[^>]*>)', lambda m: m.group(1) + markers(pfx), frag)
 
 
+ASSET = re.compile(r'(\s(?:src|href|xlink:href)=")(?![A-Za-z][A-Za-z0-9+.-]*:|/|#)([^"]+)"')
+
+
+def with_assets(frag, prefix):
+    """A scene's own files (<img src="shot.png">, <image href="...">) are relative to its folder. The fragment is
+    pasted into a page elsewhere (deck.html in build/, the player), so put the folder in front: prefix + path.
+    Same rule as prepScene in player/app.js. Absolute, rooted, data: and #fragment links stay."""
+    return ASSET.sub(lambda m: '%s%s%s"' % (m.group(1), prefix, m.group(2)), frag)
+
+
 def load(d):
     d = pathlib.Path(d).resolve()
     outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
@@ -110,7 +120,7 @@ def deck(d):
         frag = f.read_text(encoding='utf-8').strip()
         if not frag.startswith('<section'):
             sys.exit('%s: must be one <section class="slide"> fragment' % f)
-        out += with_markers(frag, sd.name) + '\n'
+        out += with_assets(with_markers(frag, sd.name), '../scenes/%s/' % sd.name) + '\n'
     (d / 'build').mkdir(exist_ok=True)
     p = d / 'build' / 'deck.html'
     p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), step=STEP_JS), encoding='utf-8')
