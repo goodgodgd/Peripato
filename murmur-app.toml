@@ -10,3 +10,7 @@ setup = "sh server/setup.sh"
 
 # The code reads ROOT/data (lessons, voices, settings): point it at the one real data folder.
 links = { data = "{DATA_DIR}" }
+
+# Share links (SPEC 7.1): the Hub lets GET/HEAD under share/ through without its login.
+# What a link shows is decided by server/peripato/share.py (an unguessable key per 강의).
+public = ["share/"]
