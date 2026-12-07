@@ -4,7 +4,7 @@ which lessons need new voices, what the server lets out of a lesson folder.
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
 Nothing here reads or writes data/: every test works in a temporary folder with a fake synthesiser.
 """
-import contextlib, io, json, pathlib, sys, tempfile, unittest
+import contextlib, io, json, pathlib, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 import numpy as np
@@ -290,6 +290,47 @@ class SceneSteps(unittest.TestCase):
         self.assertEqual(lessontool.with_markers('<svg></svg>', 's03'), '<svg></svg>')
 
 
+ASSET_CASES = [
+    ('<img src="shot.png" alt="a">', '<img src="P/shot.png" alt="a">'),
+    ('<svg><image href="img/x.jpg"/></svg>', '<svg><image href="P/img/x.jpg"/></svg>'),
+    ('<image xlink:href="y.png"/>', '<image xlink:href="P/y.png"/>'),
+    ('<img src="https://e.org/a.png">', None), ('<img src="/abs.png">', None), ('<img src="data:image/png;base64,AA">', None),
+    ('<a href="#top">x</a>', None), ('<p data-src="a.png">', None), ('<img src="">', None),
+]
+
+
+class SceneAssets(unittest.TestCase):
+    """A scene's own image files are relative to its folder, in the deck and in the player alike."""
+    def test_relative_files_get_the_scene_folder(self):
+        for frag, want in ASSET_CASES:
+            with self.subTest(frag=frag):
+                self.assertEqual(lessontool.with_assets(frag, 'P/'), want or frag)
+
+    def test_the_player_uses_the_same_rule(self):
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('node not installed')
+        js = (ROOT / 'player' / 'app.js').read_text(encoding='utf-8')
+        start = js.index('const ASSET = ')
+        code = js[start:js.index('\nfunction renderTex', start)]
+        code = 'const markers = () => "";\n' + code + '\nconsole.log(JSON.stringify(%s.map(f => prepScene(f, "s01", "P/"))));' % (
+            json.dumps([f for f, _ in ASSET_CASES]))
+        out = json.loads(subprocess.run([node, '-e', code], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, [w or f for f, w in ASSET_CASES])
+
+    def test_the_deck_points_back_to_the_scene_folder(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = pathlib.Path(t)
+            (d / 'scenes' / 's02').mkdir(parents=True)
+            (d / 'outline.json').write_text('{"type": "stack"}')
+            (d / 'scenes' / 's02' / 'scene.html').write_text('<section class="slide"><img src="shot.png"></section>')
+            (d / 'scenes' / 's02' / 'shot.png').write_bytes(b'png')
+            deck = lessontool.deck(d)
+            src = re.search(r'<img src="([^"]+)"', deck.read_text(encoding='utf-8')).group(1)
+            self.assertEqual(src, '../scenes/s02/shot.png')
+            self.assertTrue((deck.parent / src).resolve().is_file())
+
+
 class Server(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -329,6 +370,8 @@ class Server(unittest.TestCase):
         (self.data / 'secret.json').write_text('{}')
         self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/scene.html').path).name, 'scene.html')
         self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'build/lesson.json').path).name, 'lesson.json')
+        (self.data / 'rl-1' / 'scenes' / 's01' / 'shot.png').write_bytes(b'png')     # a scene's own image
+        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/shot.png').path).name, 'shot.png')
         for path in ('outline.json', '../secret.json', 'scenes/../outline.json', 'build/nope.json'):
             with self.subTest(path=path), self.assertRaises(HTTPException) as e:
                 A.lesson_file('rl-1', path)

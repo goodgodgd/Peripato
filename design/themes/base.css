@@ -238,3 +238,13 @@
 .slide .mx .heat{background:color-mix(in srgb,var(--ac) calc(var(--v,0)*70%),var(--card));color:var(--tx)}
 .slide .mx .cov{background:var(--bad-soft);color:var(--bad)}
 .slide .mx .c.new{border:3px solid var(--ac);background:var(--ac-soft);color:var(--ac)}
+/* added: a real screen capture with numbered pins, callout cards beside it (template 화면과 설명) */
+.slide .shot{display:flex;gap:28px}
+.slide .shot .phone{position:relative;flex:0 0 360px;border:var(--bw) solid var(--line);border-radius:var(--rx);overflow:hidden;background:var(--card)}
+.slide .shot .phone.wide{flex-basis:620px}
+.slide .shot .phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% var(--y,0%)}
+.slide .shot .phone img~img{position:absolute;inset:0}
+.slide .shot .pin{position:absolute;left:var(--x);top:var(--y);width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--ac);color:var(--bg);font:700 26px/46px var(--f-label);text-align:center;box-shadow:0 0 0 4px var(--bg)}
+.slide .shot .side{flex:1;min-width:0}
+.slide .shot .side .card{padding:14px 22px}
+.slide .shot .side .card p{font-size:28px}

@@ -206,6 +206,15 @@
 <dl class="kv"><dt>옵티마이저</dt><dd>AdamW</dd><dt>학습률</dt><dd>1e-4 (고정)</dd><dt>배치</dt><dd>256</dd><dt>EMA</dt><dd>0.9999</dd><dt>추론</dt><dd>250 걸음 · CFG</dd></dl></div>
 </div>
 
+@@ 화면과 설명 | FastAPI /docs · 샘플 화면
+@when 실제 화면 캡처(폰·웹 화면) 한 장에 번호 2–4개를 찍고, 옆 카드로 번호마다 무엇인지 한 줄씩 설명할 때. 이미지는 장면 폴더에 두고 `<img src="파일">`로 쓴다. 세로 화면이 기본이고 `--y`로 보일 부분을 고른다. 가로로 넓은 화면은 `phone wide`. 두 화면을 차례로 보이려면 `img`를 둘 두고 둘째에 `data-in`을 단다(첫째 위에 겹친다).
+<h2>문서 화면이 저절로 생긴다</h2>
+<div class="body shot">
+<div class="phone a1"><img src="../src/sample-screen.png" alt="FastAPI가 만든 /docs 화면" style="--y:0%">
+<i class="pin a2" style="--x:15%;--y:34%">1</i><i class="pin a3" style="--x:82%;--y:55%">2</i><i class="pin a4" style="--x:50%;--y:84%">3</i></div>
+<div class="side"><div class="card grow a2"><span class="lbl">1 · 경로 목록</span><p>함수마다 한 줄,<br>코드에서 바로 만든다</p></div><div class="card hl grow a3"><span class="lbl">2 · Try it out</span><p>브라우저에서<br>요청을 보내 본다</p></div><div class="card grow a4"><span class="lbl">3 · 응답 모양</span><p>타입 힌트가 그대로<br>schema가 된다</p></div></div>
+</div>
+
 @section 수식과 코드
 
 @@ 수식 전개 | Kullback & Leibler, 1951 · 이산형 정의
