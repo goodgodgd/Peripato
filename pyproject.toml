@@ -17,6 +17,7 @@ dependencies = [
 dev = [
     "yt-dlp[default]",  # youtube-research / concept-viz: subtitles, low-res clips (yt-dlp-ejs solves JS challenges with node)
     "pillow",           # design/themes/shot.sh contact sheets, frame crops
+    "playwright>=1.65.3",
 ]
 
 [tool.uv]
