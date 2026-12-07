@@ -14,7 +14,9 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s/60)%60, x = String(s%60).padStart(2,'0'); return h ? `${h}:${String(m).padStart(2,'0')}:${x}` : `${m}:${x}`; };
 const mins = s => Math.max(1, Math.round((s||0)/60)) + '분';
 const KIND = {'paper-review':'논문 리뷰', lineage:'논문 계보', theory:'원천 이론', stack:'기술 스택'};
-const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const SPEED_MIN = 0.8, SPEED_MAX = 1.5, SPEED_STEP = 0.05;
+const clampSpeed = v => Math.min(SPEED_MAX, Math.max(SPEED_MIN, +(Math.round((+v || 1) / SPEED_STEP) * SPEED_STEP).toFixed(2)));
+const speedLabel = v => v.toFixed(2).replace(/\.?0+$/, '') + '×';
 const CC_SIZES = {s:['작게', 24], m:['보통', 30], l:['크게', 38]};   // stage px
 const DOUBLE_MS = 300, REWIND = 10;
 
@@ -410,7 +412,7 @@ async function watchView(lid, qs){
     <div class="wv" id="wv">
       <div class="stagebox" id="stagebox"><div id="stage" class="quick"></div></div>
       <div class="cc" id="cc"><div class="ln" id="ccln" hidden></div></div>
-      <div class="ripple" id="ripple">${IC.rew}<span>10초 뒤로</span></div>
+      <div class="ripple" id="ripple"></div>
       <div class="toast" id="toast"></div>
       <div class="tk" id="tk" hidden><b>기억할 한 줄</b><span id="tkt"></span></div>
       <button class="parrow l" id="pPrev" aria-label="이전 페이지">${IC.prev}</button>
@@ -452,7 +454,7 @@ async function watchView(lid, qs){
   slides.forEach(sl => { renderTex(sl); $$('[data-hl]', sl).forEach(e => e._hl0 = e.classList.contains('hl')); });
 
   audio.src = base + L.audio;
-  audio.playbackRate = store.get('speed', 1);
+  audio.playbackRate = clampSpeed(store.get('speed', 1));
   audio.preservesPitch = true;
 
   const state = {si:-1, step:-1, li:-1};
@@ -584,11 +586,17 @@ async function watchView(lid, qs){
   const toggle = () => audio.paused ? play() : audio.pause();
   function seek(t){ t = Math.max(0, Math.min(TOTAL - 0.05, t)); if(audio.readyState >= 1){ audio.currentTime = t; pendingT = null; } else pendingT = t; render(true); }
   const page = i => { i = Math.max(0, Math.min(N - 1, i)); seek(scenes[i].t0 + 0.01); poke(); };
-  function rewindInPage(){                       // double tap: back 10 s, but never past the start of this page
+  function ripple(fwd){
+    const r = $('#ripple'); r.innerHTML = fwd ? `<span>10초 앞으로</span>${IC.fwd}` : `${IC.rew}<span>10초 뒤로</span>`;
+    r.classList.toggle('fwd', fwd); r.classList.toggle('rew', !fwd);
+    r.classList.add('on'); clearTimeout(r._h); r._h = setTimeout(() => r.classList.remove('on'), 650);
+  }
+  function rewindInPage(){                       // double tap left: back 10 s, but never past the start of this page
     const sc = scenes[sceneAt(now())];
     seek(Math.max(sc.t0 + 0.01, now() - REWIND));
-    const r = $('#ripple'); r.classList.add('on'); clearTimeout(r._h); r._h = setTimeout(() => r.classList.remove('on'), 650);
+    ripple(false);
   }
+  function forward(){ seek(now() + REWIND); ripple(true); }   // double tap right: 10 s ahead
   function toast(msg){ const e = $('#toast'); e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 1600); }
   let idleH;
   function poke(){ watch.classList.remove('idle'); clearTimeout(idleH); idleH = setTimeout(() => { if(!audio.paused && !$('.menu') && !$('.ov')) watch.classList.add('idle'); }, 2800); }
@@ -599,11 +607,16 @@ async function watchView(lid, qs){
   audio.onseeked = () => render(true);
   audio.onloadedmetadata = () => render(true);
 
-  // tap: single = show/hide controls, double = 10 s back within the page
+  // tap: single = show/hide controls, double = 10 s back (left half, within the page) or 10 s ahead (right half)
   let lastTap = 0, tapH;
   $('#stagebox').addEventListener('click', e => {
     const now = performance.now();
-    if(now - lastTap < DOUBLE_MS){ clearTimeout(tapH); lastTap = 0; rewindInPage(); poke(); return; }
+    if(now - lastTap < DOUBLE_MS){
+      clearTimeout(tapH); lastTap = 0;
+      const b = e.currentTarget.getBoundingClientRect();
+      if(e.clientX - b.left > b.width / 2) forward(); else rewindInPage();
+      poke(); return;
+    }
     lastTap = now;
     tapH = setTimeout(() => { if(watch.classList.contains('idle') || audio.paused) poke(); else hideChrome(); }, DOUBLE_MS);
   });
@@ -686,7 +699,8 @@ async function watchView(lid, qs){
   }
   document.addEventListener('pointerdown', W_outside, true);
   function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bMore')) closeMenu(); }
-  function setSpeed(v){ audio.playbackRate = v; store.set('speed', v); toast('재생 속도 ' + (v === 1 ? '보통' : v + '×')); }
+  function setSpeed(v){ v = clampSpeed(v); audio.playbackRate = v; store.set('speed', v); toast('재생 속도 ' + (v === 1 ? '보통' : speedLabel(v))); return v; }
+  const stepSpeed = d => setSpeed(audio.playbackRate + d * SPEED_STEP);
   function setCCOn(on){ store.set('cc', on); state.li = -1; render(true); }
   const ccSizeRow = () => `<div class="row">${Object.entries(CC_SIZES).map(([k, v]) => `<button data-sz="${k}" class="${k===ccSize()?'on':''}">${v[0]}</button>`).join('')}</div>`;
   const bindCCSize = m => $$('[data-sz]', m).forEach(b => b.onclick = () => { store.set('ccSize', b.dataset.sz); $$('[data-sz]', m).forEach(x => x.classList.toggle('on', x === b)); fit(); });
@@ -695,13 +709,15 @@ async function watchView(lid, qs){
   $('#bMore').onclick = e => openMenu(e.currentTarget, `
       <button data-act="ov">페이지 목록</button>
       <h4>자막</h4><button data-act="cc" class="${ccOn()?'on':''}">자막 켜기</button>${ccSizeRow()}
-      <h4>재생 속도</h4><div class="row sp">${SPEEDS.map(v => `<button data-v="${v}" class="${v===audio.playbackRate?'on':''}">${v===1?'1':v}×</button>`).join('')}</div>
+      <h4>재생 속도</h4><div class="row sp"><button data-sd="-1" aria-label="느리게">−</button><button data-act="sp1" id="spv">${speedLabel(audio.playbackRate)}</button><button data-sd="1" aria-label="빠르게">+</button></div>
       <h4>기타</h4>${quizzes.length ? `<button data-act="quiz" class="${quizOn()?'on':''}">퀴즈</button>` : ''}<button data-act="wake" class="${wakeOn()?'on':''}">재생 중 화면 켜 두기</button>`,
     m => {
       $('[data-act=ov]', m).onclick = () => { closeMenu(); overview(); };
       $('[data-act=cc]', m).onclick = e => { setCCOn(!ccOn()); e.currentTarget.classList.toggle('on', ccOn()); };
       bindCCSize(m);
-      $$('[data-v]', m).forEach(b => b.onclick = () => { setSpeed(+b.dataset.v); $$('[data-v]', m).forEach(x => x.classList.toggle('on', x === b)); });
+      const spv = $('#spv', m), showSp = () => spv.textContent = speedLabel(audio.playbackRate);
+      $$('[data-sd]', m).forEach(b => b.onclick = () => { stepSpeed(+b.dataset.sd); showSp(); });
+      spv.onclick = () => { setSpeed(1); showSp(); };
       const q = $('[data-act=quiz]', m); if(q) q.onclick = () => { toggleQuiz(); q.classList.toggle('on', quizOn()); };
       $('[data-act=wake]', m).onclick = e => { toggleWake(); e.currentTarget.classList.toggle('on', wakeOn()); };
     });
@@ -742,11 +758,11 @@ async function watchView(lid, qs){
     else if(k === 'ArrowRight' || k === 'PageDown') page(state.si + 1);
     else if(k === 'ArrowLeft' || k === 'PageUp') page(state.si - 1);
     else if(k === 'j') rewindInPage();
-    else if(k === 'l') seek(now() + REWIND);
+    else if(k === 'l') forward();
     else if(k === 'c'){ setCCOn(!ccOn()); toast(ccOn() ? '자막 켬' : '자막 끔'); }
     else if(k === 'g' || k === 'o') overview();
     else if(k === 'f') $('#bFull').click();
-    else if(k === '>' || k === '<'){ const i = Math.max(0, Math.min(SPEEDS.length-1, SPEEDS.indexOf(audio.playbackRate) + (k === '>' ? 1 : -1))); setSpeed(SPEEDS[i]); }
+    else if(k === '>' || k === '<') stepSpeed(k === '>' ? 1 : -1);
     else if(k === 'Escape'){ if($('.menu')) closeMenu(); else if($('.ov')) $('.ov').remove(); else if(!document.fullscreenElement) up(upHash); }
     else return;
     e.preventDefault(); poke();

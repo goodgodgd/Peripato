@@ -139,6 +139,8 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 
 .ripple{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:30px;background:rgba(0,0,0,.66);color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;z-index:7;transition:opacity .2s}
 .ripple.on{opacity:1}
+.ripple.rew{left:25%}
+.ripple.fwd{left:75%}
 .toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:rgba(0,0,0,.8);color:#fff;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;white-space:nowrap}
 .toast.on{opacity:1}
 
@@ -153,7 +155,8 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .menu .row button{justify-content:center;flex:1}
 .menu .row button.on::after{content:none}
 .menu .row button.on{background:var(--ui-ac-soft)}
-.menu .row.sp button{padding:0 4px;font-size:14px}
+.menu .row.sp button{padding:0 4px;font-size:20px;font-weight:700}
+.menu .row.sp #spv{flex:1.4;font-size:15px;font-variant-numeric:tabular-nums}
 
 /* page overview (slide sorter) */
 .ov{position:absolute;inset:0;z-index:15;background:rgba(18,18,19,.97);display:flex;flex-direction:column;pointer-events:auto}
