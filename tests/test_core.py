@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 
 import lesson as lessontool  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
-from peripato import app as A, package as P, resynth as RS, voices as V  # noqa: E402
+from peripato import app as A, package as P, resynth as RS, share as SH, voices as V  # noqa: E402
 
 VOICES = {'peri': {'engine': 'supertonic', 'voice': 'F1'}, 'pato': {'engine': 'supertonic', 'voice': 'M1'}}
 QUIZ = {'q': '무엇이 정하나?', 'choices': ['가', '나', '다'], 'answer': 1, 'why': '이유'}
@@ -335,6 +335,63 @@ class Server(unittest.TestCase):
             self.assertEqual(e.exception.status_code, 404)
         with self.assertRaises(HTTPException):
             A.lesson('nope')
+
+
+class Share(unittest.TestCase):
+    """A share link opens one 강의 read-only: its series, its lessons' scenes and build, the player and themes."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = pathlib.Path(tmp.name) / 'lessons'
+        self.data.mkdir()
+        for p in (mock.patch.object(A, 'DATA', self.data), mock.patch.object(SH, 'FILE', pathlib.Path(tmp.name) / 'shares.json')):
+            p.start()
+            self.addCleanup(p.stop)
+        for lid, ser, i in (('rl-1', 'rl', 1), ('rl-2', 'rl', 2), ('slam-1', 'slam', 1)):
+            Server.lesson(self, lid, ser, i, '2026-12-0%d' % i)
+
+    def get(self, key, path):
+        try:
+            return A.share_get(key, path)
+        except HTTPException as e:
+            return e.status_code
+
+    def test_one_link_per_series_and_revoking_closes_it(self):
+        a = A.share_create({'series': 'rl'})
+        self.assertRegex(a['key'], SH.KEY_RE)
+        self.assertEqual(A.share_create({'series': 'rl'})['key'], a['key'])        # the same link again
+        self.assertNotEqual(A.share_create({'series': 'slam'})['key'], a['key'])
+        self.assertEqual([x['key'] for x in A.shares('rl')['links']], [a['key']])
+        with self.assertRaises(HTTPException):
+            A.share_create({'series': 'nope'})
+        self.assertEqual(self.get(a['key'], 'api/library')['series'][0]['id'], 'rl')
+        A.share_revoke(a['key'])
+        self.assertEqual(self.get(a['key'], 'api/library'), 404)
+        self.assertEqual(A.shares('rl')['links'], [])
+        with self.assertRaises(HTTPException):
+            A.share_revoke(a['key'])
+
+    def test_a_link_lets_out_only_its_own_series(self):
+        k = A.share_create({'series': 'rl'})['key']
+        lib = self.get(k, 'api/library')
+        self.assertEqual([s['id'] for s in lib['series']], ['rl'])
+        self.assertEqual([x['id'] for x in lib['series'][0]['lessons']], ['rl-1', 'rl-2'])
+        self.assertEqual(self.get(k, 'api/lessons/rl-2').status_code, 200)
+        self.assertEqual(pathlib.Path(self.get(k, 'lessons/rl-1/scenes/s01/scene.html').path).name, 'scene.html')
+        self.assertEqual(self.get(k, 'index.html').media_type, 'text/html')
+        self.assertEqual(pathlib.Path(self.get(k, 'app.js').path).name, 'app.js')
+        self.assertEqual(pathlib.Path(self.get(k, 'themes/base.css').path).name, 'base.css')
+        for path in ('api/lessons/slam-1', 'lessons/slam-1/build/lesson.json', 'lessons/rl-1/outline.json',
+                     'lessons/rl-1/../slam-1/build/lesson.json', 'themes/../../CLAUDE.md', 'api/voices',
+                     'api/settings', 'api/shares', 'voices/x.wav', 'api/lessons/rl-1/x'):
+            with self.subTest(path=path):
+                self.assertEqual(self.get(k, path), 404)
+
+    def test_unknown_or_malformed_keys_open_nothing(self):
+        A.share_create({'series': 'rl'})
+        for key in ('', 'short', 'x' * 20, '../../etc', 'a' * 65):
+            with self.subTest(key=key):
+                self.assertEqual(self.get(key, 'api/library'), 404)
 
 
 class VoiceSettings(unittest.TestCase):

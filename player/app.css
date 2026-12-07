@@ -310,3 +310,15 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .cfm-b{display:flex;justify-content:flex-end;gap:8px}
 .cfm-b .pill{background:var(--ui-bg3);color:var(--ui-tx)}
 .cfm-b .pill.danger{background:#c9483e;color:#fff}
+
+/* ---------- share (SPEC 7.1) ---------- */
+.sharebtn{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 12px;border-radius:20px;background:var(--ui-bg3);font-weight:700;font-size:15px}
+.sharebtn .ic{width:20px;height:20px}
+.sharebtn:hover,.sharebtn:focus-visible{background:var(--ui-line)}
+.shared-tag{font-size:14px;color:var(--ui-tx3)}
+.share-in{width:min(100%,460px)}
+.sh-url input{width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--ui-line);background:var(--ui-bg);color:var(--ui-tx);font:14px/1 'IBM Plex Mono',monospace}
+.sh-msg{min-height:22px;margin:8px 0 6px;font-size:14px;color:var(--ui-ac)}
+.share-in .cfm-b{align-items:center;flex-wrap:wrap}
+.share-in .cfm-b .sp{flex:1}
+.cfm-b .pill.pri{background:var(--ui-ac);color:var(--ui-bg)}

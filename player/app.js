@@ -1,5 +1,7 @@
 /* Peripato web player (SPEC 5.5, 7.3).
  * Routes (hash):  #/  library board  ·  #/s/<series>  episode board  ·  #/w/<lesson>[?t=sec]  watch
+ * Opened from a share link (…/share/<key>/, SPEC 7.1) the same player shows only that one 강의, read-only:
+ * no library board, no settings, no share button; every relative fetch stays under share/<key>/.
  * A lesson is build/lesson.json + scenes/sNN/scene.html fragments + build/audio.m4a.
  * The <audio> element is the clock: scene, step, subtitle are all derived from audio.currentTime,
  * so seeking, speed changes and screen-off/on (visibilitychange) need no extra bookkeeping.
@@ -29,8 +31,11 @@ const IC = {
   close:'<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   logo:'<svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>',
   gear:'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
+  share:'<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 18 11h-2"/></svg>',
   spk:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
 };
+
+const SHARED = /\/share\/[A-Za-z0-9_-]+\//.test(location.pathname);
 
 /* ---------- per-device storage (SPEC 7.2: progress key = person + device) ---------- */
 const store = {
@@ -71,6 +76,11 @@ async function route(){
   if(parts[0] !== 'w') leaveWatch();
   if(parts[0] !== 'settings'){ player2.pause(); }
   try{
+    if(SHARED && parts[0] !== 's' && parts[0] !== 'w'){   // a share link opens its one 강의
+      const one = (await library()).series[0];
+      if(!one) throw new Error('공유가 끊긴 링크입니다');
+      return location.replace('#/s/' + encodeURIComponent(one.id));
+    }
     if(parts[0] === 'settings') return await settingsView();
     if(parts[0] === 's' && parts[1]) return await seriesView(decodeURIComponent(parts[1]));
     if(parts[0] === 'w' && parts[1]) return await watchView(decodeURIComponent(parts[1]), new URLSearchParams(query || ''));
@@ -114,8 +124,10 @@ async function seriesView(sid){
   if(!s) throw new Error('강의를 찾지 못했습니다: ' + sid);
   document.title = s.title + ' · Peripato';
   $('#app').innerHTML = `<div class="page">
-    <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a>
-      <nav class="crumb"><a href="#/">강의</a><span>›</span><b>${esc(s.title)}</b></nav><span class="sp"></span></div>
+    ${SHARED ? `<div class="bar"><span class="logo"><i>${IC.logo}</i>Peripato</span><span class="sp"></span><span class="shared-tag">공유받은 강의</span></div>`
+      : `<div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a>
+      <nav class="crumb"><a href="#/">강의</a><span>›</span><b>${esc(s.title)}</b></nav><span class="sp"></span>
+      <button class="sharebtn" id="bShare" title="이 강의 공유">${IC.share}<span>공유</span></button></div>`}
     <div class="head"><div><span class="kind" style="--kc:var(--k-${s.kind})">${KIND[s.kind]||s.kind}</span><h1>${esc(s.title)}</h1>${s.desc?`<p>${esc(s.desc)}</p>`:''}</div>
       <span class="meta">${s.count}편 · ${mins(s.duration)}</span></div>
     <div class="board">${s.lessons.map(l => {
@@ -124,8 +136,67 @@ async function seriesView(sid){
         <div class="thumb" style="background-image:url('${esc(l.thumb)}')"><span class="dur">${fmt(l.duration)}</span>${st.frac ? `<span class="pg" style="width:${st.frac*100}%"></span>` : ''}</div>
         <div class="tx"><span class="ep">${l.index}편 · ${l.scenes}장면</span><b>${esc(l.title)}</b><span><i class="state ${st.cls}">${st.label}</i></span></div></button>`;
     }).join('')}</div></div>`;
-  $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
+  if(!SHARED){
+    $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
+    $('#bShare').onclick = () => shareBox(s);
+  }
   $$('.board .card').forEach(c => c.onclick = () => go(c.dataset.href));
+}
+
+/* ---------- share link of one 강의 (SPEC 7.1) ---------- */
+const shareUrl = key => new URL('share/' + key + '/', location.href.split('#')[0]).href;
+async function shareBox(s){
+  const old = $('.cfm'); if(old) old.parentNode.removeChild(old);
+  const box = document.createElement('div'); box.className = 'cfm';
+  document.body.appendChild(box);
+  const key = k => { if(k.key === 'Escape'){ k.stopPropagation(); close(); } };
+  const close = () => { if(box.parentNode) box.parentNode.removeChild(box); document.removeEventListener('keydown', key, true); };
+  document.addEventListener('keydown', key, true);
+  box.onclick = k => { if(k.target === box) close(); };
+  const say = msg => { const e = $('.sh-msg', box); if(e) e.textContent = msg; };
+  const call = async (url, opt) => { const r = await fetch(url, opt); if(!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 80)); return r.json(); };
+  let link = null;
+  function draw(){
+    const who = `같은 tailnet에 있는 사람은 로그인 없이 이 강의의 <b>${s.count}편 전체</b>를 볼 수 있습니다. 설정과 다른 강의는 보이지 않습니다.`;
+    box.innerHTML = `<div class="cfm-in share-in" role="dialog" aria-modal="true" aria-label="강의 공유"><h3>공유 · ${esc(s.title)}</h3>
+      ${link ? `<p>${who}</p>
+        <div class="sh-url"><input id="shUrl" readonly value="${esc(shareUrl(link.key))}" aria-label="공유 주소"></div>
+        <div class="sh-msg" aria-live="polite"></div>
+        <div class="cfm-b"><button class="pill danger" data-cut>링크 끊기</button><span class="sp"></span>
+          ${navigator.share ? '<button class="pill" data-send>보내기</button>' : ''}<button class="pill pri" data-copy>복사</button></div>`
+      : `<p>링크를 만들면 ${who}</p><div class="sh-msg" aria-live="polite"></div>
+        <div class="cfm-b"><button class="pill" data-x>취소</button><button class="pill pri" data-make>링크 만들기</button></div>`}
+    </div>`;
+    if(!link){
+      $('[data-x]', box).onclick = close;
+      $('[data-make]', box).onclick = async () => {
+        try{ link = await call('api/shares', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({series: s.id})}); draw(); copy(); }
+        catch(e){ say('만들지 못했습니다: ' + e.message); }
+      };
+      $('[data-make]', box).focus();
+      return;
+    }
+    const inp = $('#shUrl', box);
+    inp.onfocus = () => inp.select();
+    $('[data-copy]', box).onclick = copy;
+    if($('[data-send]', box)) $('[data-send]', box).onclick = () => navigator.share({title: s.title + ' · Peripato', url: inp.value}).catch(() => {});
+    $('[data-cut]', box).onclick = e => {
+      const b = e.currentTarget;
+      if(!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = '정말 끊기'; say('끊으면 이 주소로는 더 볼 수 없습니다. 한 번 더 누르세요'); return; }
+      call('api/shares/' + encodeURIComponent(link.key), {method:'DELETE'})
+        .then(() => { link = null; draw(); say('링크를 끊었습니다'); })
+        .catch(err => say('끊지 못했습니다: ' + err.message));
+    };
+    $('[data-copy]', box).focus();
+  }
+  async function copy(){
+    const inp = $('#shUrl', box); if(!inp) return;
+    try{ await navigator.clipboard.writeText(inp.value); say('주소를 복사했습니다'); }
+    catch(_){ inp.focus(); inp.select(); say(document.execCommand && document.execCommand('copy') ? '주소를 복사했습니다' : '주소를 길게 눌러 복사하세요'); }
+  }
+  try{ link = (await call('api/shares?series=' + encodeURIComponent(s.id), {cache:'no-store'})).links[0] || null; }
+  catch(e){ box.innerHTML = `<div class="cfm-in"><h3>공유</h3><p>공유 정보를 불러오지 못했습니다: ${esc(e.message)}</p><div class="cfm-b"><button class="pill" data-x>닫기</button></div></div>`; $('[data-x]', box).onclick = close; return; }
+  draw();
 }
 
 /* ---------- settings: narrator voices (SPEC 5.3) ---------- */

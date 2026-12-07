@@ -5,16 +5,19 @@
   /api/lessons/{id}      build/lesson.json of one lesson
   /lessons/{id}/...      scenes/ and build/ of one lesson folder (nothing else: sources stay private)
   /themes/...            design/themes (theme CSS used by scenes)
+  /api/shares            share links of a 강의 (owner only: list, create, revoke)
+  /share/<key>/...       what one share link opens, read-only: the player, its one series, its lessons' files
 
 Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1 --port 8790
 Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
-never bind a public interface.
+only share/ passes the login (GET/HEAD, SPEC 7.1). Never bind a public interface.
 """
 import hashlib, json, os, pathlib
 
 from fastapi import FastAPI, HTTPException, Body
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
+from . import share as SH
 from . import voices as V
 from . import resynth as RS
 from fastapi.staticfiles import StaticFiles
@@ -22,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))
 PLAYER = ROOT / 'player'
+THEMES = ROOT / 'design' / 'themes'
 
 app = FastAPI(title='Peripato', docs_url=None, redoc_url=None)
 
@@ -45,6 +49,10 @@ def summary(L):
 
 @app.get('/api/library')
 def library():
+    return {'series': series_list()}
+
+
+def series_list():
     groups = {}
     for L in lessons():
         s = L['series']
@@ -57,8 +65,7 @@ def library():
         g['duration'] = sum(x['duration'] for x in g['lessons'])
         g['thumb'] = g['lessons'][0]['thumb']
         g['updated'] = max(x['created'] or '' for x in g['lessons'])
-    ser = sorted(groups.values(), key=lambda g: g['updated'], reverse=True)
-    return {'series': ser}
+    return sorted(groups.values(), key=lambda g: g['updated'], reverse=True)
 
 
 @app.get('/api/lessons/{lid}')
@@ -76,6 +83,65 @@ def lesson_file(lid: str, path: str):
     if not (f.is_relative_to(base / 'scenes') or f.is_relative_to(base / 'build')) or not f.is_file():
         raise HTTPException(404)
     return FileResponse(f, headers={'Cache-Control': 'no-cache'})
+
+
+@app.get('/api/shares')
+def shares(series: str):
+    return {'links': SH.links(series)}
+
+
+@app.post('/api/shares')
+def share_create(body: dict = Body(...)):
+    """The share link of one 강의 (series): the one it has, else a new one."""
+    sid = str(body.get('series', ''))
+    if not any(s['id'] == sid for s in series_list()):
+        raise HTTPException(404, 'unknown series')
+    return SH.create(sid)
+
+
+@app.delete('/api/shares/{key}')
+def share_revoke(key: str):
+    if not SH.revoke(key):
+        raise HTTPException(404)
+    return {'ok': True}
+
+
+def shared_series(key):
+    sid = SH.series_of(key)
+    s = next((x for x in series_list() if x['id'] == sid), None) if sid else None
+    if not s:
+        raise HTTPException(404)
+    return s
+
+
+@app.get('/share/{key}')
+def share_slash(key: str):
+    shared_series(key)
+    return RedirectResponse('/share/%s/' % key)   # the Hub puts /peripato in front
+
+
+@app.get('/share/{key}/{path:path}')
+def share_get(key: str, path: str):
+    """One share link, read-only: the same player, but only its series and only its lessons' scenes and build."""
+    s = shared_series(key)
+    if path in ('', 'index.html'):
+        return index()
+    if path in ('app.js', 'app.css'):
+        return FileResponse(PLAYER / path, headers={'Cache-Control': 'no-cache'})
+    if path == 'api/library':
+        return {'series': [s], 'shared': True}
+    ids = {x['id'] for x in s['lessons']}
+    parts = path.split('/')
+    if len(parts) == 3 and parts[:2] == ['api', 'lessons'] and parts[2] in ids:
+        return lesson(parts[2])
+    if len(parts) > 2 and parts[0] == 'lessons' and parts[1] in ids:
+        return lesson_file(parts[1], '/'.join(parts[2:]))
+    if parts[0] == 'themes':
+        base = THEMES.resolve()
+        f = (base / '/'.join(parts[1:])).resolve()
+        if f.is_relative_to(base) and f.is_file():
+            return FileResponse(f, headers={'Cache-Control': 'no-cache'})
+    raise HTTPException(404)
 
 
 @app.get('/api/voices')
@@ -172,5 +238,5 @@ class Revalidated(StaticFiles):
         return r
 
 
-app.mount('/themes', Revalidated(directory=ROOT / 'design' / 'themes'), name='themes')
+app.mount('/themes', Revalidated(directory=THEMES), name='themes')
 app.mount('/', Revalidated(directory=PLAYER, html=True), name='player')
