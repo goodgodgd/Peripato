@@ -67,6 +67,7 @@ Google NotebookLM과 비슷하지만, **모션 그래픽 슬라이드 + 2인 음
 - 음성 서비스 참고: `/home/ian/.murmur/repo/voice/services/` — STT `faster-whisper large-v3-turbo`(포트 8701), TTS Supertonic 3(8713, CPU, 목소리 F1~F5·M1~M5), Fish S2 Pro(8716, GPU, 비상업 라이선스). 비교 기록은 Murmur `SPEC.html` 9절.
 - 연결은 Tailscale(HTTPS). 서버를 공용 인터넷에 노출하지 않는다. 웹 앱 주소는 **https://ian.tail595f6a.ts.net/peripato/** 이다. Murmur Hub가 토큰 로그인으로 문을 지키고 `127.0.0.1`의 웹 서버로 넘긴다(Murmur V2-97). 화면의 주소는 상대 경로로 쓴다.
 - 배포: **PR 머지 → `murmur app deploy ian peripato`**. 실행 방법은 `murmur-app.toml`. 배포 코드는 `~/.murmur/users/ian/apps/peripato/`(손대지 않는다), 데이터는 `~/.murmur/users/ian/apps-data/peripato/` 한 벌이고 개발 폴더의 `data/`는 그리로 가는 링크다.
+- 추가 TTS 엔진(qwen3 8721, voxcpm2 8722, ming 8723)은 bear의 systemd user 서비스 `peripato-tts-<엔진>`으로 상시 실행한다(부팅 때 자동 시작, 개발 폴더 `server/tts/<엔진>/.venv`로 실행). 관리는 `systemctl --user restart|stop|status peripato-tts-<엔진>`, 로그는 `data/logs/tts-<엔진>.log`. 서비스가 도는 동안 `server/tts/run.sh start`는 쓰지 않는다(포트 충돌).
 - 개발 중인 서버를 폰에서 보려면 다른 포트로 띄우고(`--host 127.0.0.1 --port 8791`) `murmur app add ian peripato-dev --port 8791 --public share/`로 붙인다 → `/peripato-dev/`.
 
 세부 기술 옵션과 근거는 **[SPEC.html](SPEC.html)**, 조사 자료는 **[research/](research/)**, 화면·슬라이드 디자인 시안은 **[design/](design/)** (`design/index.html`부터 연다).
