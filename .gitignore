@@ -10,5 +10,5 @@ server/tts/*/.venv/
 /design/themes/commit/*.html
 /design/themes/sumi/*.html
 
-# lesson workspaces: sources (PDF, code), scripts, scenes, builds. Never committed (public repo); the web app gets a copy (lesson.py publish)
-/lecture_materials/
+# lecture workspaces (atelier/YYYY.MM.DD_<series>/: sources, episodes). Never committed (public repo); the web app gets a copy (lesson.py publish)
+/atelier/

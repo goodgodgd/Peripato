@@ -501,30 +501,19 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   </div>
 
   <h3>서버의 Claude Code 작업공간 <span class="no">studio/</span></h3>
-  <p class="desc">강의 하나 = 폴더 하나 = Claude Code 작업공간 하나. 작업공간은 개발 폴더의 <code>lecture_materials/YYYY.MM.DD_&lt;id&gt;/</code>(git 제외)에 두고, 원문 PDF·코드·노트까지 모두 남깁니다. 생성용 Claude는 이 폴더의 <code>CLAUDE.md</code>와 스킬을 읽고 일하며, 나중에 질문에 답할 때도 같은 폴더에서 원문과 대본을 찾아봅니다. 포장이 끝나면 웹 앱이 읽는 파일만 <code>data/lessons/&lt;id&gt;/</code>(배포 데이터)로 복사합니다 (<code>lesson.py publish</code>, 2026-12-08).</p>
+  <p class="desc">강의(시리즈) 하나 = 폴더 하나 = Claude Code 작업공간 하나. 작업공간은 개발 폴더의 <code>atelier/YYYY.MM.DD_&lt;시리즈 id&gt;/</code>(git 제외)에 두고, 원문 PDF·코드·노트까지 모두 남깁니다. 편은 그 안의 <code>episodes/NN/</code>입니다. 작성 규칙(<code>atelier/CLAUDE.md</code> → <code>studio/CLAUDE.md</code>)과 스킬(저장소 <code>.claude/skills/</code>)은 한 벌만 두고 복사하지 않습니다. 생성용 Claude는 강의 폴더에서 일하며, 나중에 질문에 답할 때도 같은 폴더에서 원문과 대본을 찾아봅니다. 포장이 끝나면 편마다 웹 앱이 읽는 파일만 <code>data/lessons/&lt;id&gt;/</code>(배포 데이터)로 복사합니다 (<code>lesson.py publish</code>, 2026-12-08).</p>
   <div class="grid2">
-<pre class="tree"><span class="h">lecture_materials/2026.11.06_diffusion-policy/</span>
-├── <span class="k">CLAUDE.md</span>          <span class="c"># studio 템플릿에서 복사: 강의 작성 규칙</span>
-├── <span class="k">.claude/</span>
-│   ├── skills/
-│   │   ├── <span class="s">youtube-research</span>/  <span class="c"># 공통: Claude 유튜브 조사 (필수)</span>
-│   │   ├── <span class="s">lecture-paper-review</span>/  <span class="c"># 유형: 논문 리뷰 (고정 형식, 코드 대조)</span>
-│   │   ├── <span class="s">lecture-lineage</span>/  <span class="c"># 유형: 논문 계보 (조사·선정·타임라인)</span>
-│   │   ├── <span class="s">lecture-theory</span>/  <span class="c"># 유형: 원천 이론 시리즈</span>
-│   │   ├── <span class="s">lecture-stack</span>/  <span class="c"># 유형: 기술 스택 (예제 실행 검증)</span>
-│   │   ├── <span class="s">concept-viz</span>/  <span class="c"># 공통: 개념 종류별 시각화 패턴·연출·구현 기법</span>
-│   │   ├── <span class="s">dialogue-script</span>/  <span class="c"># 공통: 2인 대본, 귀로만 들어도 완성</span>
-│   │   ├── <span class="s">arch-diagram</span>/  <span class="c"># 공통: 코드로 확인한 구조도</span>
-│   │   └── <span class="s">scene-author</span>/  <span class="c"># 공통: 장면 HTML 규약 · 스크린샷 검수</span>
-│   ├── agents/
-│   │   └── <span class="s">scene-writer</span>.md <span class="c"># 장면별 병렬 작성 서브에이전트</span>
-│   └── settings.json   <span class="c"># 허용 도구, 스키마 검증 훅</span>
-├── sources/           <span class="c"># 원문: pdf/ (기준) · paper/ (LaTeX) · code/ · docs/</span>
-├── notes.md · arch.json · glossary.json
-├── outline.json
-├── scenes/s01 … s14/  <span class="c"># script.json (2인) · scene.html · cues.json</span>
-├── audio/             <span class="c"># 대사 한 줄씩 wav … + lesson.m4a</span>
-└── <span class="h">lesson.json</span>        <span class="c"># 플레이어가 읽는 최종 매니페스트</span></pre>
+<pre class="tree"><span class="h">atelier/</span>
+├── <span class="k">CLAUDE.md</span>          <span class="c"># → studio/CLAUDE.md: 강의 작성 규칙 (한 벌)</span>
+└── <span class="h">2026.11.06_diffusion-policy/</span>
+    ├── sources/       <span class="c"># 편들이 함께 쓰는 원문: pdf/ (기준) · paper/ (LaTeX) · code/ · docs/</span>
+    ├── notes.md · series_plan.json
+    └── episodes/
+        └── 01/
+            ├── notes.md · arch.json · glossary.json
+            ├── outline.json
+            ├── scenes/s01 … s14/  <span class="c"># script.json (2인) · scene.html</span>
+            └── build/         <span class="c"># tts/ · audio.m4a · thumbs/ · <span class="h">lesson.json</span> (플레이어가 읽는 매니페스트)</span></pre>
     <div class="panel" style="padding:18px 20px">
       <h4 style="margin:0 0 8px">Claude Code의 기능을 이렇게 씁니다</h4>
       <table class="cmp" style="border:0">

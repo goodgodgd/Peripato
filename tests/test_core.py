@@ -480,14 +480,15 @@ class VoiceSettings(unittest.TestCase):
 
 
 class Publish(unittest.TestCase):
-    """A lesson is made in lecture_materials/YYYY.MM.DD_<id>/; the web app gets only what it plays."""
+    """An episode is made in atelier/YYYY.MM.DD_<series>/episodes/NN/; the web app gets only what it plays."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         t = pathlib.Path(self.tmp.name)
-        self.ws, self.root = t / 'lecture_materials' / '2026.12.08_vggt-long', t / 'data' / 'lessons'
+        self.ws, self.root = t / 'atelier' / '2026.12.08_slam-papers' / 'episodes' / '01', t / 'data' / 'lessons'
         self.ws.mkdir(parents=True)
-        write_lesson(self.ws, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        write_lesson(self.ws, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}},
+                     {'id': 'vggt-long', 'type': 'paper-review', 'title': 'VGGT-Long'})
         files = ['glossary.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
                  'sources/pdf/2507.16443.pdf', 'sources/index.json', 'build/lesson.json', 'build/audio.m4a',
                  'build/thumbs/s01.jpg', 'build/tts/ab.wav', 'build/deck.html', 'build/shots/s01_0.png',
@@ -519,8 +520,8 @@ class Publish(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [dest])
 
     def test_outline_id_wins_and_an_unpackaged_or_published_folder_is_refused(self):
-        self.assertEqual(lessontool.lesson_id(self.ws, {'id': 'other'}), 'other')
-        self.assertEqual(lessontool.lesson_id(pathlib.Path('rl-basics-03'), {}), 'rl-basics-03')
+        self.assertEqual(lessontool.lesson_id(self.ws, {}), 'slam-papers-01')
+        self.assertEqual(lessontool.lesson_id(pathlib.Path('2026.12.08_rl-basics'), {}), 'rl-basics')
         dest = lessontool.publish(self.ws, self.root)
         with self.assertRaises(SystemExit):
             lessontool.publish(dest, self.root)
@@ -528,12 +529,18 @@ class Publish(unittest.TestCase):
         with self.assertRaises(SystemExit):
             lessontool.publish(self.ws, self.root)
 
-    def test_init_writes_the_id_and_a_pdf_folder(self):
-        d = pathlib.Path(self.tmp.name) / 'lecture_materials' / '2026.12.09_ppo'
+    def test_init_makes_a_lecture_with_shared_sources_and_episodes_and_copies_no_rules(self):
+        lec = pathlib.Path(self.tmp.name) / 'atelier' / '2026.12.09_rl-basics'
         with contextlib.redirect_stdout(io.StringIO()):
-            lessontool.init(d, 'theory')
-        self.assertEqual(json.loads((d / 'outline.json').read_text(encoding='utf-8'))['id'], 'ppo')
-        self.assertTrue((d / 'sources' / 'pdf').is_dir())
+            ep = lessontool.init(lec, 'theory', title='강화학습 기초')
+            lessontool.init(lec, 'theory', title='강화학습 기초', episode='02')
+        o = json.loads((ep / 'outline.json').read_text(encoding='utf-8'))
+        self.assertEqual((o['id'], o['series']), ('rl-basics-01', {'id': 'rl-basics', 'title': '강화학습 기초', 'index': 1}))
+        self.assertEqual(json.loads((lec / 'episodes/02/outline.json').read_text(encoding='utf-8'))['id'], 'rl-basics-02')
+        self.assertTrue((lec / 'sources' / 'pdf').is_dir())
+        rules = lec.parent / 'CLAUDE.md'
+        self.assertEqual(rules.resolve(), ROOT / 'studio' / 'CLAUDE.md')
+        self.assertFalse(any(p.name in ('CLAUDE.md', '.claude') for p in lec.rglob('*')))
 
 
 if __name__ == '__main__':

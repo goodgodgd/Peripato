@@ -11,8 +11,8 @@ A cue inside a line ("cue_at") is placed by its character position in the spoken
 (the STT service gives no word timestamps yet; SPEC 5.4 forced alignment is the next step).
 
 Voices: data/settings.json (settings page), engines: server/tts/engines.json (peripato.voices).
-Usage: cd server && ../.venv/bin/python -m peripato.package ../lecture_materials/<YYYY.MM.DD_id> [--no-thumbs | --extras-only]
-Run on a workspace (lecture_materials/), it then publishes the lesson to data/lessons/<id>/ (lesson.py publish).
+Usage: cd server && ../.venv/bin/python -m peripato.package ../atelier/<YYYY.MM.DD_series>/episodes/NN [--no-thumbs | --extras-only]
+Run on an episode in the atelier, it then publishes it to data/lessons/<id>/ (lesson.py publish).
 The web app's re-voice (resynth) runs package() on that published copy, which holds everything package needs.
 
 Pages may carry "takeaway" (one line the player shows at the page end) and "quiz" (multiple choice the player asks

@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """Peripato lesson folder tools (no server needed).
 
-A lesson folder (the workspace: lecture_materials/YYYY.MM.DD_<id>/, git-ignored, never served):
-  outline.json                 id, theme, series, scene list (written by the authoring Claude)
-  glossary.json                {"SLAM": "슬램"} readings for TTS
-  scenes/sNN/script.json       two-speaker script (dialogue-script skill)
-  scenes/sNN/scene.html        ONE <section class="slide"> fragment (scene-author skill)
-  build/                       made by tools: deck.html (preview), shots/, audio, lesson.json
-  sources/                     everything the lesson was made from: pdf/<arxiv id>.pdf first, LaTeX, code, notes
+The workspace is atelier/ in the dev folder (git-ignored, never served). One lecture (series) = one folder:
+  atelier/CLAUDE.md -> studio/CLAUDE.md   the authoring rules, once for every lecture (skills: the repo's .claude/)
+  atelier/YYYY.MM.DD_<series id>/
+    sources/                   shared by its episodes: pdf/<arxiv id>.pdf first, docs/, code/, paper/ (LaTeX)
+    notes.md, series_plan.json, ...
+    episodes/NN/               one episode = one playable lesson; every command below takes this folder
+      outline.json             id, theme, series, scene list (written by the authoring Claude)
+      glossary.json            {"SLAM": "슬램"} readings for TTS
+      scenes/sNN/script.json   two-speaker script (dialogue-script skill)
+      scenes/sNN/scene.html    ONE <section class="slide"> fragment (scene-author skill)
+      build/                   made by tools: deck.html (preview), shots/, audio, lesson.json
 
 The web app reads only the published copy, data/lessons/<id>/ (publish): outline.json, glossary.json, scenes/,
-build/{lesson.json, audio.m4a, thumbs/, tts/}. Sources, notes and previews stay in the workspace.
+build/{lesson.json, audio.m4a, thumbs/, tts/}. Sources, notes and previews stay in the atelier.
 
 Usage:
-  lesson.py init  <dir> --type paper-review [--theme quarterly] [--title T]
-                                   <dir> is lecture_materials/YYYY.MM.DD_<id>; the id is written to outline.json
+  lesson.py init  <lecture dir> [--episode 01] --type paper-review [--theme quarterly] [--title T]
+                                   makes atelier/YYYY.MM.DD_<series id>/episodes/NN with id <series id>-NN
   lesson.py publish <dir>          copy what the web app needs to data/lessons/<id>/ (package does it for you)
   lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
   lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
@@ -25,7 +29,7 @@ import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 THEMES = ROOT / 'design' / 'themes'
-MATERIALS = ROOT / 'lecture_materials'
+ATELIER = ROOT / 'atelier'
 LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))   # same as server/peripato/app.py
 DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
 # what the web app reads from a lesson (app.py serves scenes/ and build/; resynth re-runs package on the copy)
@@ -84,9 +88,14 @@ def theme_of(outline):
 
 
 def lesson_id(d, outline):
-    """The id the player, progress and share links know the lesson by: outline "id", else the folder name
-    without its date (lecture_materials/2026.12.08_vggt-long -> vggt-long)."""
-    return outline.get('id') or DATE_PREFIX.sub('', pathlib.Path(d).name)
+    """The id the player, progress and share links know the episode by: outline "id", else
+    <series id>-NN from atelier/YYYY.MM.DD_<series id>/episodes/NN, else the folder name without its date."""
+    d = pathlib.Path(d)
+    if outline.get('id'):
+        return outline['id']
+    if d.parent.name == 'episodes':
+        return '%s-%s' % (DATE_PREFIX.sub('', d.parent.parent.name), d.name)
+    return DATE_PREFIX.sub('', d.name)
 
 
 def publish(d, root=None):
@@ -100,7 +109,7 @@ def publish(d, root=None):
     if not (d / 'build' / 'lesson.json').exists():
         sys.exit('%s: not packaged yet (build/lesson.json missing)' % d)
     if dest.resolve() == d:
-        sys.exit('%s is the published copy itself; publish from lecture_materials/' % d)
+        sys.exit('%s is the published copy itself; publish from atelier/' % d)
     root.mkdir(parents=True, exist_ok=True)
     new = pathlib.Path(tempfile.mkdtemp(prefix='.publish-%s-' % lid, dir=root.parent))   # outside root: not listed
     try:
@@ -122,7 +131,7 @@ def publish(d, root=None):
             shutil.rmtree(old, ignore_errors=True)
     finally:
         shutil.rmtree(new, ignore_errors=True)
-    print('published', d.name, '->', dest)
+    print('published', d.relative_to(ATELIER) if d.is_relative_to(ATELIER) else d, '->', dest)
     return dest
 
 
@@ -133,21 +142,28 @@ def _link(src, dst):
         shutil.copy2(src, dst)
 
 
-def init(d, typ, theme=None, title=None):
-    d = pathlib.Path(d)
+def init(lecture, typ, theme=None, title=None, episode='01'):
+    """A lecture folder (sources/pdf shared by its episodes) and one episode in it. The authoring rules are
+    atelier/CLAUDE.md, a link to studio/CLAUDE.md; skills come from the repo's .claude/ (sessions in the
+    atelier see them), so nothing is copied. Returns the episode folder."""
+    lecture = pathlib.Path(lecture)
     if typ not in TYPES:
         sys.exit('type must be one of ' + ', '.join(TYPES))
     theme = theme or DEFAULT_THEME[typ]
+    (lecture / 'sources' / 'pdf').mkdir(parents=True, exist_ok=True)
+    rules = lecture.parent / 'CLAUDE.md'
+    if not rules.exists() and not rules.is_symlink():
+        rules.symlink_to(os.path.relpath(ROOT / 'studio' / 'CLAUDE.md', lecture.parent))
+    d = lecture / 'episodes' / episode
     (d / 'scenes').mkdir(parents=True, exist_ok=True)
-    (d / 'sources' / 'pdf').mkdir(parents=True, exist_ok=True)
-    shutil.copy(ROOT / 'studio' / 'CLAUDE.md', d / 'CLAUDE.md')
-    if (ROOT / '.claude' / 'skills').exists():
-        shutil.copytree(ROOT / '.claude' / 'skills', d / '.claude' / 'skills', dirs_exist_ok=True)
     o = d / 'outline.json'
     if not o.exists():
-        o.write_text(json.dumps({'id': lesson_id(d, {}), 'type': typ, 'theme': theme, 'title': title or lesson_id(d, {}), 'scenes': []},
+        sid = DATE_PREFIX.sub('', lecture.name)
+        o.write_text(json.dumps({'id': lesson_id(d, {}), 'type': typ, 'theme': theme, 'title': title or sid,
+                                 'series': {'id': sid, 'title': title or sid, 'index': int(episode)}, 'scenes': []},
                                 ensure_ascii=False, indent=2), encoding='utf-8')
     print('initialised', d, '(type %s, theme %s)' % (typ, theme))
+    return d
 
 
 DECK_HEAD = '''<!doctype html><html lang="ko"><head><meta charset="utf-8">
@@ -373,7 +389,8 @@ if __name__ == '__main__':
         typ = a[a.index('--type') + 1] if '--type' in a else 'paper-review'
         th = a[a.index('--theme') + 1] if '--theme' in a else None
         ti = a[a.index('--title') + 1] if '--title' in a else None
-        init(d, typ, th, ti)
+        ep = a[a.index('--episode') + 1] if '--episode' in a else '01'
+        init(d, typ, th, ti, ep)
     elif cmd == 'publish':
         publish(d)
     elif cmd == 'deck':
