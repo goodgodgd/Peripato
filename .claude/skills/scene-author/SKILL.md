@@ -63,7 +63,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 
 ## 4. 검수 (반드시)
 
-도구는 `python3 /home/ian/work/Peripato/studio/tools/lesson.py <명령> <강의 폴더>`로 부른다.
+도구는 `python3 /home/ian/work/Peripato/studio/tools/lesson.py <명령> <편 폴더>`로 부른다 (편 폴더 = `atelier/<강의>/episodes/NN`).
 
 1. **자동 레이아웃 검사 (먼저)**: `check` (헤드리스 Chrome). 장면마다 마지막 상태에서 보이는 요소가 y 32–640·x 40–1240 안인지, 글자가 22px 이상·굵기 400 이상인지, 글자가 카드·그림 밖으로 나갔는지, 글자끼리 겹치는지, 라벨 줄·제목 줄이 넘치는지 잰다. **CLEAN**이 될 때까지 고친다.
 2. **대본과 맞는지**: `lint`. 큐 번호와 장면의 단계, 발음 사전, 파토 비율, 화면 의존 표현, `takeaway`·`quiz` 필드를 본다. **LINT CLEAN**이 될 때까지 고친다.

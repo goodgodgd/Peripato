@@ -9,3 +9,6 @@ server/tts/*/.venv/
 /design/themes/linen/*.html
 /design/themes/commit/*.html
 /design/themes/sumi/*.html
+
+# lecture workspaces (atelier/YYYY.MM.DD_<series>/: sources, episodes). Never committed (public repo); the web app gets a copy (lesson.py publish)
+/atelier/

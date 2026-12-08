@@ -13,7 +13,7 @@ description: 강화학습·SLAM·확률 추론처럼 원천적인 분야나 개�
 ### 1.1 1차 원천
 1. **뼈대 교재**: 표준 교재와 대표 강의 하나씩 (예: 강화학습 — Sutton & Barto 2판, OpenAI Spinning Up / SLAM — Thrun 《Probabilistic Robotics》, Cadena et al. 2016). 장·절 번호를 출처로.
 2. **개념 지도**: 개념 = 노드, "이걸 알아야 저걸 안다" = 간선 → `concept_map.json`. 위상 정렬로 편 순서.
-3. **원 논문**: 핵심 개념마다 처음 제안한 논문 (예: REINFORCE — Williams 1992). 표기는 교재에 맞추고 다르면 밝힌다.
+3. **원 논문**: 핵심 개념마다 처음 제안한 논문 (예: REINFORCE — Williams 1992). 표기는 교재에 맞추고 다르면 밝힌다. 원문 PDF를 `sources/pdf/`에 받아 그것으로 확인한다. 교재·강의 노트도 공개 PDF가 있으면 받는다.
 4. **실제 구현 위치**: 라이브러리 한두 개에서 그 개념이 어디 있는지 (최소 코드 장면용).
 
 ### 1.2 유튜브 조사 (필수, `youtube-research` 스킬)

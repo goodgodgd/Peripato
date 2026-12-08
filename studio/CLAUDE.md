@@ -1,6 +1,20 @@
 # Peripato 강의 작업공간 (생성용 Claude가 읽는다)
 
-이 폴더는 강의 하나의 작업공간이다. 서버가 `claude -p`를 이 폴더에서 실행한다. 요청은 짧다 (예: "논문 리뷰 2303.04137", "강화학습 기초 12편"). 빠진 내용은 아래 규칙과 스킬로 채운다.
+이 규칙은 `/home/ian/work/Peripato/atelier/`의 모든 강의에 하나로 적용된다 (`atelier/CLAUDE.md`가 이 파일을 가리킨다. 스킬은 저장소의 `.claude/skills/`를 그대로 쓰고, 강의 폴더에 복사하지 않는다). 서버가 `claude -p`를 강의 폴더에서 실행한다.
+
+**폴더 구조** — 강의(시리즈) 하나 = 폴더 하나, 한 편이어도 같다:
+
+```
+atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는 영문 소문자와 하이픈
+├── sources/                          편들이 함께 쓰는 원문: pdf/ docs/ code/ paper/(LaTeX) index.json youtube_research.json
+├── notes.md · series_plan.json · concept_map.json · research.json   (시리즈 전체에 걸친 것)
+└── episodes/NN/                      편 하나 = 재생되는 강의 하나 (01, 02 …)
+    ├── outline.json · glossary.json · notes.md · arch.json · review.md
+    ├── scenes/sNN/                   script.json · scene.html
+    └── build/                        도구가 만든다
+```
+
+새 강의는 `python3 /home/ian/work/Peripato/studio/tools/lesson.py init atelier/YYYY.MM.DD_<id> --type <유형> --title <제목>`, 다음 편은 같은 명령에 `--episode 02`. 아래 3장의 1번은 강의 폴더에, 2–8번은 편 폴더에 쓴다 (시리즈 전체의 노트·계획은 강의 폴더에). 요청은 짧다 (예: "논문 리뷰 2303.04137", "강화학습 기초 12편"). 빠진 내용은 아래 규칙과 스킬로 채운다.
 
 ## 1. 누구를 위한 강의인가
 
@@ -24,7 +38,8 @@
 
 ## 3. 공통 진행 순서 (파일로 남기며 진행한다)
 
-1. `sources/` — 원문·코드·교재를 받는다. 출처마다 `sources/index.json`에 URL·버전(커밋 해시)·받은 날짜.
+1. `sources/` — 원문·코드·교재를 받는다. 출처마다 `sources/index.json`에 URL·버전(커밋 해시)·받은 날짜·저장한 파일 경로.
+   **논문·보고서는 가급적 원문 PDF를 `sources/pdf/`에 받아 두고 그것을 바탕으로 작업한다** (arXiv는 `https://arxiv.org/pdf/{id}` → `sources/pdf/{id}.pdf`, 그 밖은 `sources/pdf/<저자연도_짧은제목>.pdf`). 강의에 인용한 논문은 모두 받는다. 사용자가 나중에 원문을 열어 본다. 받지 못한 것(유료 등)은 `index.json`에 이유를 적는다. 웹 문서는 PDF가 없으면 본문을 `sources/docs/`에 저장한다.
    **동시에** `youtube-research`로 유튜브 조사용 Claude 세션(`claude -p --model sonnet`)을 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
@@ -33,8 +48,9 @@
 6. `scenes/sNN/script.json` — 2인 대본 (`dialogue-script`). 꼭 기억할 내용이 있는 페이지에만 `takeaway`(한 줄 요약)를, 개념 2–4페이지마다 `quiz`(터치 객관식)를 더한다 (`recall-aids`). 모든 페이지에 넣지 않는다.
    **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이를 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/templates.html`에 더한다 (모든 강의 유형이 같이 쓰는 목록 하나).
-8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots .` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
+8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots episodes/NN` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성과 패키징은 포장 도구(`peripato.package`)가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
+포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`, id는 편의 `outline.json` `id`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 atelier에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 atelier에만 남는다.
 
 ## 4. 어디서나 지키는 것
 

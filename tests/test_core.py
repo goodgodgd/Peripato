@@ -1,5 +1,5 @@
 """Rules of a lesson that have no screen to look at: what the TTS is given, quiz checks, line and cue times,
-which lessons need new voices, what the server lets out of a lesson folder.
+which lessons need new voices, what the server lets out of a lesson folder, what a workspace publishes.
 
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
 Nothing here reads or writes data/: every test works in a temporary folder with a fake synthesiser.
@@ -477,6 +477,70 @@ class VoiceSettings(unittest.TestCase):
         V.delete_voice('supertonic', 'F1')
         self.assertEqual(json.loads(self.file.read_text())['hidden'], ['supertonic/F1'])
         self.assertNotIn('F1', [v['id'] for v in V.engine('supertonic')['voices']])
+
+
+class Publish(unittest.TestCase):
+    """An episode is made in atelier/YYYY.MM.DD_<series>/episodes/NN/; the web app gets only what it plays."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = pathlib.Path(self.tmp.name)
+        self.ws, self.root = t / 'atelier' / '2026.12.08_slam-papers' / 'episodes' / '01', t / 'data' / 'lessons'
+        self.ws.mkdir(parents=True)
+        write_lesson(self.ws, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}},
+                     {'id': 'vggt-long', 'type': 'paper-review', 'title': 'VGGT-Long'})
+        files = ['glossary.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
+                 'sources/pdf/2507.16443.pdf', 'sources/index.json', 'build/lesson.json', 'build/audio.m4a',
+                 'build/thumbs/s01.jpg', 'build/tts/ab.wav', 'build/deck.html', 'build/shots/s01_0.png',
+                 '.claude/skills/x/SKILL.md']
+        for f in files:
+            (self.ws / f).parent.mkdir(parents=True, exist_ok=True)
+            (self.ws / f).write_text(f)
+
+    def published(self, dest):
+        return sorted(str(p.relative_to(dest)) for p in dest.rglob('*') if p.is_file())
+
+    def test_only_what_the_player_needs_is_copied_under_the_id_without_the_date(self):
+        dest = lessontool.publish(self.ws, self.root)
+        self.assertEqual(dest, self.root / 'vggt-long')
+        self.assertEqual(self.published(dest), ['build/audio.m4a', 'build/lesson.json', 'build/thumbs/s01.jpg',
+                                                'build/tts/ab.wav', 'glossary.json', 'outline.json',
+                                                'scenes/s01/fig.png', 'scenes/s01/scene.html', 'scenes/s01/script.json'])
+        self.assertEqual((dest / 'build/tts/ab.wav').stat().st_ino, (self.ws / 'build/tts/ab.wav').stat().st_ino)
+        self.assertNotEqual((dest / 'scenes/s01/scene.html').stat().st_ino, (self.ws / 'scenes/s01/scene.html').stat().st_ino)
+        self.assertEqual([p.name for p in self.root.parent.iterdir()], ['lessons'])   # no staging folders left
+
+    def test_publishing_again_replaces_the_old_copy(self):
+        lessontool.publish(self.ws, self.root)
+        (self.root / 'vggt-long' / 'stray.txt').write_text('x')
+        (self.ws / 'scenes/s01/fig.png').unlink()
+        dest = lessontool.publish(self.ws, self.root)
+        self.assertNotIn('stray.txt', self.published(dest))
+        self.assertNotIn('scenes/s01/fig.png', self.published(dest))
+        self.assertEqual(list(self.root.iterdir()), [dest])
+
+    def test_outline_id_wins_and_an_unpackaged_or_published_folder_is_refused(self):
+        self.assertEqual(lessontool.lesson_id(self.ws, {}), 'slam-papers-01')
+        self.assertEqual(lessontool.lesson_id(pathlib.Path('2026.12.08_rl-basics'), {}), 'rl-basics')
+        dest = lessontool.publish(self.ws, self.root)
+        with self.assertRaises(SystemExit):
+            lessontool.publish(dest, self.root)
+        (self.ws / 'build/lesson.json').unlink()
+        with self.assertRaises(SystemExit):
+            lessontool.publish(self.ws, self.root)
+
+    def test_init_makes_a_lecture_with_shared_sources_and_episodes_and_copies_no_rules(self):
+        lec = pathlib.Path(self.tmp.name) / 'atelier' / '2026.12.09_rl-basics'
+        with contextlib.redirect_stdout(io.StringIO()):
+            ep = lessontool.init(lec, 'theory', title='강화학습 기초')
+            lessontool.init(lec, 'theory', title='강화학습 기초', episode='02')
+        o = json.loads((ep / 'outline.json').read_text(encoding='utf-8'))
+        self.assertEqual((o['id'], o['series']), ('rl-basics-01', {'id': 'rl-basics', 'title': '강화학습 기초', 'index': 1}))
+        self.assertEqual(json.loads((lec / 'episodes/02/outline.json').read_text(encoding='utf-8'))['id'], 'rl-basics-02')
+        self.assertTrue((lec / 'sources' / 'pdf').is_dir())
+        rules = lec.parent / 'CLAUDE.md'
+        self.assertEqual(rules.resolve(), ROOT / 'studio' / 'CLAUDE.md')
+        self.assertFalse(any(p.name in ('CLAUDE.md', '.claude') for p in lec.rglob('*')))
 
 
 if __name__ == '__main__':
