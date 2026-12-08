@@ -1,5 +1,5 @@
 """Rules of a lesson that have no screen to look at: what the TTS is given, quiz checks, line and cue times,
-which lessons need new voices, what the server lets out of a lesson folder.
+which lessons need new voices, what the server lets out of a lesson folder, what a workspace publishes.
 
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
 Nothing here reads or writes data/: every test works in a temporary folder with a fake synthesiser.
@@ -477,6 +477,63 @@ class VoiceSettings(unittest.TestCase):
         V.delete_voice('supertonic', 'F1')
         self.assertEqual(json.loads(self.file.read_text())['hidden'], ['supertonic/F1'])
         self.assertNotIn('F1', [v['id'] for v in V.engine('supertonic')['voices']])
+
+
+class Publish(unittest.TestCase):
+    """A lesson is made in lecture_materials/YYYY.MM.DD_<id>/; the web app gets only what it plays."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = pathlib.Path(self.tmp.name)
+        self.ws, self.root = t / 'lecture_materials' / '2026.12.08_vggt-long', t / 'data' / 'lessons'
+        self.ws.mkdir(parents=True)
+        write_lesson(self.ws, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        files = ['glossary.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
+                 'sources/pdf/2507.16443.pdf', 'sources/index.json', 'build/lesson.json', 'build/audio.m4a',
+                 'build/thumbs/s01.jpg', 'build/tts/ab.wav', 'build/deck.html', 'build/shots/s01_0.png',
+                 '.claude/skills/x/SKILL.md']
+        for f in files:
+            (self.ws / f).parent.mkdir(parents=True, exist_ok=True)
+            (self.ws / f).write_text(f)
+
+    def published(self, dest):
+        return sorted(str(p.relative_to(dest)) for p in dest.rglob('*') if p.is_file())
+
+    def test_only_what_the_player_needs_is_copied_under_the_id_without_the_date(self):
+        dest = lessontool.publish(self.ws, self.root)
+        self.assertEqual(dest, self.root / 'vggt-long')
+        self.assertEqual(self.published(dest), ['build/audio.m4a', 'build/lesson.json', 'build/thumbs/s01.jpg',
+                                                'build/tts/ab.wav', 'glossary.json', 'outline.json',
+                                                'scenes/s01/fig.png', 'scenes/s01/scene.html', 'scenes/s01/script.json'])
+        self.assertEqual((dest / 'build/tts/ab.wav').stat().st_ino, (self.ws / 'build/tts/ab.wav').stat().st_ino)
+        self.assertNotEqual((dest / 'scenes/s01/scene.html').stat().st_ino, (self.ws / 'scenes/s01/scene.html').stat().st_ino)
+        self.assertEqual([p.name for p in self.root.parent.iterdir()], ['lessons'])   # no staging folders left
+
+    def test_publishing_again_replaces_the_old_copy(self):
+        lessontool.publish(self.ws, self.root)
+        (self.root / 'vggt-long' / 'stray.txt').write_text('x')
+        (self.ws / 'scenes/s01/fig.png').unlink()
+        dest = lessontool.publish(self.ws, self.root)
+        self.assertNotIn('stray.txt', self.published(dest))
+        self.assertNotIn('scenes/s01/fig.png', self.published(dest))
+        self.assertEqual(list(self.root.iterdir()), [dest])
+
+    def test_outline_id_wins_and_an_unpackaged_or_published_folder_is_refused(self):
+        self.assertEqual(lessontool.lesson_id(self.ws, {'id': 'other'}), 'other')
+        self.assertEqual(lessontool.lesson_id(pathlib.Path('rl-basics-03'), {}), 'rl-basics-03')
+        dest = lessontool.publish(self.ws, self.root)
+        with self.assertRaises(SystemExit):
+            lessontool.publish(dest, self.root)
+        (self.ws / 'build/lesson.json').unlink()
+        with self.assertRaises(SystemExit):
+            lessontool.publish(self.ws, self.root)
+
+    def test_init_writes_the_id_and_a_pdf_folder(self):
+        d = pathlib.Path(self.tmp.name) / 'lecture_materials' / '2026.12.09_ppo'
+        with contextlib.redirect_stdout(io.StringIO()):
+            lessontool.init(d, 'theory')
+        self.assertEqual(json.loads((d / 'outline.json').read_text(encoding='utf-8'))['id'], 'ppo')
+        self.assertTrue((d / 'sources' / 'pdf').is_dir())
 
 
 if __name__ == '__main__':

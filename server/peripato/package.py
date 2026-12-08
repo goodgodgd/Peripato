@@ -11,7 +11,9 @@ A cue inside a line ("cue_at") is placed by its character position in the spoken
 (the STT service gives no word timestamps yet; SPEC 5.4 forced alignment is the next step).
 
 Voices: data/settings.json (settings page), engines: server/tts/engines.json (peripato.voices).
-Usage: cd server && .venv/bin/python -m peripato.package ../data/lessons/<id> [--no-thumbs | --extras-only]
+Usage: cd server && ../.venv/bin/python -m peripato.package ../lecture_materials/<YYYY.MM.DD_id> [--no-thumbs | --extras-only]
+Run on a workspace (lecture_materials/), it then publishes the lesson to data/lessons/<id>/ (lesson.py publish).
+The web app's re-voice (resynth) runs package() on that published copy, which holds everything package needs.
 
 Pages may carry "takeaway" (one line the player shows at the page end) and "quiz" (multiple choice the player asks
 after the page; see page_extras). --extras-only refreshes just those fields in an already packaged lesson.
@@ -211,11 +213,12 @@ def package(d, do_thumbs=True, workers=2, prune=True):
     if do_thumbs:
         thumbs(d, [s['id'] for s in out_scenes])
 
+    lid = lessontool.lesson_id(d, outline)
     lesson = {
-        'id': d.name, 'kind': outline.get('type', 'paper-review'), 'theme': lessontool.theme_of(outline),
-        'title': outline.get('title', d.name), 'short': outline.get('short', ''), 'desc': outline.get('desc', ''),
+        'id': lid, 'kind': outline.get('type', 'paper-review'), 'theme': lessontool.theme_of(outline),
+        'title': outline.get('title', lid), 'short': outline.get('short', ''), 'desc': outline.get('desc', ''),
         'goals': outline.get('goals', []), 'tags': outline.get('tags', []), 'paper': outline.get('paper'),
-        'series': outline.get('series') or {'id': d.name, 'title': outline.get('title', d.name), 'index': 1},
+        'series': outline.get('series') or {'id': lid, 'title': outline.get('title', lid), 'index': 1},
         'created': datetime.date.today().isoformat(),
         'speakers': {k: {'name': NAMES.get(k, k), **v} for k, v in voices.items()},
         'audio': 'build/audio.m4a', 'duration': round(t, 3),
@@ -247,3 +250,5 @@ if __name__ == '__main__':
             package(a.dir, not a.no_thumbs)
     except ScriptError as e:
         sys.exit(str(e))
+    if pathlib.Path(a.dir).resolve().parent != lessontool.LESSONS.resolve():   # a workspace, not the published copy
+        lessontool.publish(a.dir)

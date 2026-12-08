@@ -501,9 +501,9 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   </div>
 
   <h3>서버의 Claude Code 작업공간 <span class="no">studio/</span></h3>
-  <p class="desc">강의 하나 = 폴더 하나 = Claude Code 작업공간 하나. 생성용 Claude는 이 폴더의 <code>CLAUDE.md</code>와 스킬을 읽고 일하며, 나중에 질문에 답할 때도 같은 폴더에서 원문과 대본을 찾아봅니다.</p>
+  <p class="desc">강의 하나 = 폴더 하나 = Claude Code 작업공간 하나. 작업공간은 개발 폴더의 <code>lecture_materials/YYYY.MM.DD_&lt;id&gt;/</code>(git 제외)에 두고, 원문 PDF·코드·노트까지 모두 남깁니다. 생성용 Claude는 이 폴더의 <code>CLAUDE.md</code>와 스킬을 읽고 일하며, 나중에 질문에 답할 때도 같은 폴더에서 원문과 대본을 찾아봅니다. 포장이 끝나면 웹 앱이 읽는 파일만 <code>data/lessons/&lt;id&gt;/</code>(배포 데이터)로 복사합니다 (<code>lesson.py publish</code>, 2026-12-08).</p>
   <div class="grid2">
-<pre class="tree"><span class="h">data/lessons/2026-11-06-diffusion-policy/</span>
+<pre class="tree"><span class="h">lecture_materials/2026.11.06_diffusion-policy/</span>
 ├── <span class="k">CLAUDE.md</span>          <span class="c"># studio 템플릿에서 복사: 강의 작성 규칙</span>
 ├── <span class="k">.claude/</span>
 │   ├── skills/
@@ -519,7 +519,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
 │   ├── agents/
 │   │   └── <span class="s">scene-writer</span>.md <span class="c"># 장면별 병렬 작성 서브에이전트</span>
 │   └── settings.json   <span class="c"># 허용 도구, 스키마 검증 훅</span>
-├── sources/           <span class="c"># 원문 (PDF, LaTeX, 노트)</span>
+├── sources/           <span class="c"># 원문: pdf/ (기준) · paper/ (LaTeX) · code/ · docs/</span>
 ├── notes.md · arch.json · glossary.json
 ├── outline.json
 ├── scenes/s01 … s14/  <span class="c"># script.json (2인) · scene.html · cues.json</span>
@@ -746,7 +746,8 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <h3 id="opt-ingest"><span class="no">5.9</span>자료 수집 & 논문 처리</h3>
   <div class="q"><b>Q.</b> 논문을 어떻게 가져와서 정확하게 읽을 것인가? (특히 수식과 그림)</div>
   <div class="opts" data-area="ingest"></div>
-  <div class="reco dec"><b class="t">결정 (2026-11-28) — 추천안대로</b><b>arXiv 논문은 B(LaTeX 소스) 우선 + A로 보조, 그 외 PDF는 A를 기본으로 하고 분량이 크면 C로 전처리.</b> 논문 묶음은 D로 후보를 제안하고 사용자가 앱에서 고릅니다. 이 기능들을 MCP 도구로 만들어 Claude Code가 직접 호출하게 합니다. 여기에 <b>공식 GitHub 저장소 클론</b>을 더합니다: paperswithcode.co API·HF Papers → 논문 본문의 링크 → GitHub 검색 순으로 찾습니다 (Papers with Code 원 사이트는 2025-07 종료, research/04).</div>
+  <div class="reco dec"><b class="t">결정 변경 (2026-12-08)</b><b>원문 PDF를 먼저 받아 강의 폴더 <code>sources/pdf/</code>에 저장하고 그것을 기준으로 작업한다 (A). LaTeX 소스(B)는 수식을 정확히 옮기거나 원본 그림 파일이 필요할 때 쓰는 보조다.</b> 강의에 인용한 논문은 모두 PDF로 남겨, 사용자가 나중에 원문을 열어 볼 수 있게 한다.</div>
+  <div class="reco"><b class="t">이전 결정 (2026-11-28)</b><b>arXiv 논문은 B(LaTeX 소스) 우선 + A로 보조, 그 외 PDF는 A를 기본으로 하고 분량이 크면 C로 전처리.</b> 논문 묶음은 D로 후보를 제안하고 사용자가 앱에서 고릅니다. 이 기능들을 MCP 도구로 만들어 Claude Code가 직접 호출하게 합니다. 여기에 <b>공식 GitHub 저장소 클론</b>을 더합니다: paperswithcode.co API·HF Papers → 논문 본문의 링크 → GitHub 검색 순으로 찾습니다 (Papers with Code 원 사이트는 2025-07 종료, research/04).</div>
 
   <h3 style="margin-top:30px;font-size:17px">논문 묶음 강의는 이렇게 구성됩니다</h3>
   <div class="panel">
@@ -820,7 +821,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
   <h3 id="t-types"><span class="no">6.2</span>유형별 조사 · 순서 · 스타일</h3>
   <div class="typegrid">
     <div class="typecard" style="--c:#2563eb"><h4>논문 리뷰</h4><div class="ex">예: Diffusion Policy (RSS 2023) · 1편 15–20분</div>
-      <dl><dt>조사</dt><dd>arXiv LaTeX 소스 → 공식 GitHub 클론 (paperswithcode.co → 본문 링크 → GitHub 검색) → 참조 논문·참조 코드까지 추적 → <code>arch.json</code>에 논문과 코드가 다른 점 기록</dd>
+      <dl><dt>조사</dt><dd>원문 PDF(<code>sources/pdf/</code>, 기준) + arXiv LaTeX 소스(수식·그림 보조) → 공식 GitHub 클론 (paperswithcode.co → 본문 링크 → GitHub 검색) → 참조 논문·참조 코드까지 추적 → <code>arch.json</code>에 논문과 코드가 다른 점 기록</dd>
       <dt>유튜브 조사</dt><dd>논문명 + explained, 저자 발표 영상 → 장난감 반례, 헷갈리는 수식 항, 거시→미시 순서, 학습/추론 차이 보여 주는 법</dd>
       <dt>순서</dt><dd>6.3의 고정 11장면. 모델 구조는 거시→미시 2장면, 구현 방법(구조·손실·데이터·학습)에 전체의 약 절반</dd>
       <dt>스타일</dt><dd>"이 논문은 무엇을 바꿨나"를 먼저. 수치는 원문 표에서만. 모델 구조는 새로 그린 그림(6.4)</dd>
@@ -1006,7 +1007,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
     <div class="layer"><div class="ln" style="background:var(--claude)">생성 · 답변</div><div class="lc"><span class="chip main"><code style="background:none;padding:0">claude -p</code> (구독 계정)</span><span class="chip">강의 유형별 스킬</span><span class="chip">studio/ CLAUDE.md · Skills</span><span class="chip">장면 병렬 서브에이전트</span><span class="chip">MCP: 논문 검색 · 렌더 스크린샷</span><span class="chip">스키마 검증 Hook</span></div></div>
     <div class="layer"><div class="ln" style="background:#7c3aed">시각화</div><div class="lc"><span class="chip main">HTML 장면 (SVG · GSAP · D3 · KaTeX)</span><span class="chip">템플릿 라이브러리 + 자유 생성</span><span class="chip">헤드리스 브라우저 시각 검수</span><span class="chip later">Manim 클립</span><span class="chip">구조도: 코드로 확인한 arch.json → SVG</span></div></div>
     <div class="layer"><div class="ln" style="background:var(--tts)">음성</div><div class="lc"><span class="chip main">TTS 추상화 계층</span><span class="chip main">Fish S2 Pro / Supertonic 3 (청취 후 선택)</span><span class="chip">2인 목소리 · 아이용 목소리</span><span class="chip">발음 사전</span><span class="chip">강제 정렬 (faster-whisper → WhisperX)</span><span class="chip">faster-whisper (질문 인식)</span><span class="chip later">MOSS-TTSD 등 (3090 이전 시)</span></div></div>
-    <div class="layer"><div class="ln" style="background:var(--store)">자료</div><div class="lc"><span class="chip main">arXiv LaTeX 소스</span><span class="chip main">Claude PDF 읽기</span><span class="chip main">GitHub 코드 클론</span><span class="chip">OpenAlex · Semantic Scholar</span><span class="chip later">Docling · GROBID 전처리</span><span class="chip later">벡터 검색 (논문 수십 편 이상)</span></div></div>
+    <div class="layer"><div class="ln" style="background:var(--store)">자료</div><div class="lc"><span class="chip main">원문 PDF 저장·읽기</span><span class="chip main">arXiv LaTeX 소스 (보조)</span><span class="chip main">GitHub 코드 클론</span><span class="chip">OpenAlex · Semantic Scholar</span><span class="chip later">Docling · GROBID 전처리</span><span class="chip later">벡터 검색 (논문 수십 편 이상)</span></div></div>
   </div>
 </section>
 

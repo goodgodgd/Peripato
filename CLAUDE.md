@@ -59,8 +59,8 @@ Google NotebookLM과 비슷하지만, **모션 그래픽 슬라이드 + 2인 음
 | 음성-화면 동기화 | **사후 강제 정렬**: 대본을 알고 있으므로 생성된 음성에 대본을 맞춰 단어·문장 시각을 얻는다 |
 | 재생 형식 | **실시간 HTML 패키지** (lesson.json + 장면 HTML + 오디오). 장면은 `seek(t)`로 오디오 시간에 맞춘다 |
 | 클라이언트 | **웹 앱만**. 브라우저로 Tailscale 너머 서버에 접속한다. Android·Windows 앱은 만들지 않는다 |
-| 저장 · 알림 | **강의 폴더 + SQLite**. 강의 폴더 = Claude 작업공간 = 다운로드 패키지 |
-| 자료 수집 | arXiv LaTeX 소스 우선 + Claude PDF 읽기 보조, GitHub 저장소 클론, 논문 탐색 API로 후보 제안 |
+| 저장 · 알림 | **강의 폴더 + SQLite**. 강의 폴더 = Claude 작업공간 (`lecture_materials/`, 원문까지 전부). 웹 앱은 그중 재생에 필요한 파일만 복사한 `data/lessons/<id>/`를 읽는다 |
+| 자료 수집 | **원문 PDF를 받아 강의 폴더에 저장하고 그것을 기준으로 작업** (arXiv LaTeX 소스는 수식·그림 보조), GitHub 저장소 클론, 논문 탐색 API로 후보 제안 (2026-12-08) |
 | 질문 답변 | 기본은 맥락 패키지(현재 장면·시점·대본·원문) + 새 호출. "깊게 파기"는 생성 세션 `--resume`. 음성 질문은 서버 Whisper |
 
 - 서버: bear (RTX 2080 Ti 11GB × 2). 나중에 RTX 3090 서버로 옮길 수 있다.
@@ -113,8 +113,9 @@ Peripato/
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
 │   └── tools/         #   lesson.py (init·deck·check·shots·lint) 등 검사 도구
 ├── player/            # 웹 플레이어 (강의 보드 → 회차 보드 → 시청, 설정·목소리)
+├── lecture_materials/ # 강의 작업공간 (git 제외): YYYY.MM.DD_<id>/ 하나가 강의 하나. 원문 PDF(sources/pdf/)·코드·노트·대본·장면·빌드 전부
 ├── tests/             # 화면 없이 잴 수 있는 규칙의 테스트 (표준 라이브러리 unittest, 임시 폴더만 쓴다)
-└── data/              # 생성된 강의(data/lessons/<id>/), 목소리 샘플, 설정, 모델 (git 제외)
+└── data/              # 배포 데이터 (git 제외): 강의의 재생용 사본(data/lessons/<id>/, publish가 만든다), 목소리 샘플, 설정, 모델
 ```
 
 ## 7. 개발 진행 원칙 (Claude Code용)
@@ -126,6 +127,7 @@ Peripato/
 
 ### 강의를 만들 때: 구성과 대본까지만 만들고 보고한다
 
+- 강의 폴더는 `lecture_materials/YYYY.MM.DD_<id>/`에 만든다 (`studio/tools/lesson.py init`, 날짜는 시작한 날, id는 영문 소문자와 하이픈). 논문·자료는 **가급적 원문 PDF를 `sources/pdf/`에 받아 그것을 바탕으로** 작업한다. 포장(`peripato.package`)이 끝나면 재생에 필요한 파일만 `data/lessons/<id>/`로 복사된다(`lesson.py publish`). `data/lessons/`는 배포 사본이라 직접 고치지 않는다.
 - 강의(시리즈 포함)를 만들 때는 **구성과 대본 초안까지만** 만들고 멈춘다. 사용자에게 편수, 편마다 제목·다루는 질문·예상 길이, 전체 길이를 보고하고, 답을 받은 뒤에 장면(`scene.html`)과 음성 합성·포장을 시작한다.
 - 편수와 전체 길이는 사용자가 정한다. 다른 세션(COS 등)이 "편수와 구성은 네가 정한다"고 맡긴 일도 같다. 보고와 질문은 그 세션을 거쳐 사용자에게 보낸다.
 - 예상 길이는 대본 글자 수로 잰다. 지금 목소리로는 초당 약 7.7자다 (장면 사이 간격 포함, 2026-12-04에 두 편으로 잰 값).

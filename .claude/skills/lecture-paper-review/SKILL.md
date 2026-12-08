@@ -1,6 +1,6 @@
 ---
 name: lecture-paper-review
-description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato 리뷰 강의를 만들 때 쓴다. 자료조사(원문 LaTeX, 공식 GitHub 코드와 참조 코드, 선행·후속 연구, Claude 유튜브 조사)와 강의 구현(고정 11장면 형식, 코드로 새로 그린 구조도, 시각화 패턴, 2인 대본)을 정한다.
+description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato 리뷰 강의를 만들 때 쓴다. 자료조사(원문 PDF와 LaTeX, 공식 GitHub 코드와 참조 코드, 선행·후속 연구, Claude 유튜브 조사)와 강의 구현(고정 11장면 형식, 코드로 새로 그린 구조도, 시각화 패턴, 2인 대본)을 정한다.
 ---
 
 # 논문 리뷰 강의
@@ -11,7 +11,8 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 ## 1. 자료조사 방법
 
 ### 1.1 1차 원천 (사실·수치·코드의 유일한 근거)
-1. **원문**: arXiv면 LaTeX 소스 `https://arxiv.org/e-print/{id}` (요청 간격 3초 이상, User-Agent에 `Peripato`). tar.gz/gzip을 판별해 풀고 메인 `.tex`의 `\input`을 펼친다. 수식·표·그림 파일을 `sources/paper/`에. arXiv가 아니면 PDF를 직접 읽는다.
+1. **원문 PDF**: 먼저 원문 PDF를 받아 `sources/pdf/{id}.pdf`에 둔다 (arXiv `https://arxiv.org/pdf/{id}`, 요청 간격 3초 이상, User-Agent에 `Peripato`). arXiv가 아니면 학회·저자 페이지의 PDF. **이 PDF가 작업의 기준이다**: 내용·쪽 번호·표 번호·그림 번호는 PDF로 확인하고 출처에도 PDF 쪽을 적는다. 선행·후속 연구(5번)와 참조 논문(3번)도 강의에 인용하면 PDF를 받는다.
+   **LaTeX 소스는 보조**다: `https://arxiv.org/e-print/{id}`를 받아 tar.gz/gzip을 판별해 풀고 메인 `.tex`의 `\input`을 펼쳐 `sources/paper/`에. 수식을 정확히 옮기거나 그림 원본 파일이 필요할 때 쓰고, 내용이 PDF와 다르면 PDF(최신 판)를 따른다.
 2. **공식 코드**: ① `https://huggingface.co/api/papers/{arxiv_id}`, `https://paperswithcode.co/api/v1/papers/?arxiv_id={id}` → ② LaTeX 본문·각주·arXiv comment의 `github.com`·`*.github.io` 링크 → ③ GitHub 검색 `"{arxiv_id}" in:readme,description` (저자·소속이 맞을 때만 "공식", 아니면 "비공식 구현"). `sources/code/`에 얕게 클론, 커밋 해시 기록. 없으면 "공식 코드 없음"을 강의에서 말한다.
 3. **참조 추적**: "Following [X]"로 생략된 모듈은 참조 논문과 그 코드(timm·transformers의 같은 클래스 포함)까지 연다 → `arch-diagram` 스킬로 `arch.json`.
 4. **논문–코드 대조**: shape, 정규화·활성화·skip 순서, stop-gradient, 손실 가중치·reduction·마스킹, 옵티마이저·학습률·배치·정밀도·스텝 수, **학습 경로와 추론 경로의 차이**(teacher forcing, EMA, DDIM 등). 다르면 `arch.json`의 `discrepancies`.

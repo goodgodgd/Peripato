@@ -1,24 +1,35 @@
 #!/usr/bin/env python3
 """Peripato lesson folder tools (no server needed).
 
-A lesson folder:
-  outline.json                 theme, series, scene list (written by the authoring Claude)
+A lesson folder (the workspace: lecture_materials/YYYY.MM.DD_<id>/, git-ignored, never served):
+  outline.json                 id, theme, series, scene list (written by the authoring Claude)
   glossary.json                {"SLAM": "슬램"} readings for TTS
   scenes/sNN/script.json       two-speaker script (dialogue-script skill)
   scenes/sNN/scene.html        ONE <section class="slide"> fragment (scene-author skill)
   build/                       made by tools: deck.html (preview), shots/, audio, lesson.json
+  sources/                     everything the lesson was made from: pdf/<arxiv id>.pdf first, LaTeX, code, notes
+
+The web app reads only the published copy, data/lessons/<id>/ (publish): outline.json, glossary.json, scenes/,
+build/{lesson.json, audio.m4a, thumbs/, tts/}. Sources, notes and previews stay in the workspace.
 
 Usage:
   lesson.py init  <dir> --type paper-review [--theme quarterly] [--title T]
+                                   <dir> is lecture_materials/YYYY.MM.DD_<id>; the id is written to outline.json
+  lesson.py publish <dir>          copy what the web app needs to data/lessons/<id>/ (package does it for you)
   lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
   lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
   lesson.py shots <dir> [sNN ...]  screenshot each scene at every step -> build/shots/sNN_k.png
   lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words, takeaway/quiz fields
 """
-import json, pathlib, re, shutil, subprocess, sys, tempfile, html as H
+import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 THEMES = ROOT / 'design' / 'themes'
+MATERIALS = ROOT / 'lecture_materials'
+LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))   # same as server/peripato/app.py
+DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
+# what the web app reads from a lesson (app.py serves scenes/ and build/; resynth re-runs package on the copy)
+PUBLISH = ('outline.json', 'glossary.json', 'scenes', 'build/lesson.json', 'build/audio.m4a', 'build/thumbs')
 TYPES = ('paper-review', 'lineage', 'theory', 'stack')
 DEFAULT_THEME = {'paper-review': 'quarterly', 'lineage': 'linen', 'theory': 'sumi', 'stack': 'commit'}
 SHAPES = ('<path class="mh mo" d="M6 3 L17 10 L6 17"/>'
@@ -72,19 +83,69 @@ def theme_of(outline):
     return outline.get('theme') or DEFAULT_THEME.get(outline.get('type'), 'quarterly')
 
 
+def lesson_id(d, outline):
+    """The id the player, progress and share links know the lesson by: outline "id", else the folder name
+    without its date (lecture_materials/2026.12.08_vggt-long -> vggt-long)."""
+    return outline.get('id') or DATE_PREFIX.sub('', pathlib.Path(d).name)
+
+
+def publish(d, root=None):
+    """Copy what the web app needs from a workspace to <root>/<id>/ (default data/lessons), replacing the old copy
+    in one rename. build/tts/ (the voice cache, files never edited in place) is hard-linked so a re-voice on the
+    server starts from it without doubling the disk. Returns the published folder."""
+    d, outline = load(d)
+    root = pathlib.Path(root) if root else LESSONS
+    lid = lesson_id(d, outline)
+    dest = root / lid
+    if not (d / 'build' / 'lesson.json').exists():
+        sys.exit('%s: not packaged yet (build/lesson.json missing)' % d)
+    if dest.resolve() == d:
+        sys.exit('%s is the published copy itself; publish from lecture_materials/' % d)
+    root.mkdir(parents=True, exist_ok=True)
+    new = pathlib.Path(tempfile.mkdtemp(prefix='.publish-%s-' % lid, dir=root.parent))   # outside root: not listed
+    try:
+        for rel in PUBLISH:
+            src, dst = d / rel, new / rel
+            if src.is_dir():
+                shutil.copytree(src, dst)
+            elif src.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+        if (d / 'build' / 'tts').is_dir():
+            shutil.copytree(d / 'build' / 'tts', new / 'build' / 'tts', copy_function=_link)
+        old = None
+        if dest.exists():
+            old = pathlib.Path(tempfile.mkdtemp(prefix='.old-%s-' % lid, dir=root.parent))
+            dest.rename(old / lid)
+        new.rename(dest)
+        if old:
+            shutil.rmtree(old, ignore_errors=True)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+    print('published', d.name, '->', dest)
+    return dest
+
+
+def _link(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:   # another file system
+        shutil.copy2(src, dst)
+
+
 def init(d, typ, theme=None, title=None):
     d = pathlib.Path(d)
     if typ not in TYPES:
         sys.exit('type must be one of ' + ', '.join(TYPES))
     theme = theme or DEFAULT_THEME[typ]
     (d / 'scenes').mkdir(parents=True, exist_ok=True)
-    (d / 'sources').mkdir(exist_ok=True)
+    (d / 'sources' / 'pdf').mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / 'studio' / 'CLAUDE.md', d / 'CLAUDE.md')
     if (ROOT / '.claude' / 'skills').exists():
         shutil.copytree(ROOT / '.claude' / 'skills', d / '.claude' / 'skills', dirs_exist_ok=True)
     o = d / 'outline.json'
     if not o.exists():
-        o.write_text(json.dumps({'type': typ, 'theme': theme, 'title': title or d.name, 'scenes': []},
+        o.write_text(json.dumps({'id': lesson_id(d, {}), 'type': typ, 'theme': theme, 'title': title or lesson_id(d, {}), 'scenes': []},
                                 ensure_ascii=False, indent=2), encoding='utf-8')
     print('initialised', d, '(type %s, theme %s)' % (typ, theme))
 
@@ -313,6 +374,8 @@ if __name__ == '__main__':
         th = a[a.index('--theme') + 1] if '--theme' in a else None
         ti = a[a.index('--title') + 1] if '--title' in a else None
         init(d, typ, th, ti)
+    elif cmd == 'publish':
+        publish(d)
     elif cmd == 'deck':
         print(deck(d))
     elif cmd == 'check':

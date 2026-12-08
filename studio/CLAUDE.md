@@ -1,6 +1,6 @@
 # Peripato 강의 작업공간 (생성용 Claude가 읽는다)
 
-이 폴더는 강의 하나의 작업공간이다. 서버가 `claude -p`를 이 폴더에서 실행한다. 요청은 짧다 (예: "논문 리뷰 2303.04137", "강화학습 기초 12편"). 빠진 내용은 아래 규칙과 스킬로 채운다.
+이 폴더는 강의 하나의 작업공간이다 (`/home/ian/work/Peripato/lecture_materials/YYYY.MM.DD_<id>/`, 날짜는 만들기 시작한 날). 서버가 `claude -p`를 이 폴더에서 실행한다. 요청은 짧다 (예: "논문 리뷰 2303.04137", "강화학습 기초 12편"). 빠진 내용은 아래 규칙과 스킬로 채운다.
 
 ## 1. 누구를 위한 강의인가
 
@@ -24,7 +24,8 @@
 
 ## 3. 공통 진행 순서 (파일로 남기며 진행한다)
 
-1. `sources/` — 원문·코드·교재를 받는다. 출처마다 `sources/index.json`에 URL·버전(커밋 해시)·받은 날짜.
+1. `sources/` — 원문·코드·교재를 받는다. 출처마다 `sources/index.json`에 URL·버전(커밋 해시)·받은 날짜·저장한 파일 경로.
+   **논문·보고서는 가급적 원문 PDF를 `sources/pdf/`에 받아 두고 그것을 바탕으로 작업한다** (arXiv는 `https://arxiv.org/pdf/{id}` → `sources/pdf/{id}.pdf`, 그 밖은 `sources/pdf/<저자연도_짧은제목>.pdf`). 강의에 인용한 논문은 모두 받는다. 사용자가 나중에 원문을 열어 본다. 받지 못한 것(유료 등)은 `index.json`에 이유를 적는다. 웹 문서는 PDF가 없으면 본문을 `sources/docs/`에 저장한다.
    **동시에** `youtube-research`로 유튜브 조사용 Claude 세션(`claude -p --model sonnet`)을 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
@@ -35,6 +36,7 @@
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/templates.html`에 더한다 (모든 강의 유형이 같이 쓰는 목록 하나).
 8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots .` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성과 패키징은 포장 도구(`peripato.package`)가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
+포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 이 폴더에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 이 폴더에만 남는다.
 
 ## 4. 어디서나 지키는 것
 
