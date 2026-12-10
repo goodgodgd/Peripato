@@ -1,0 +1,40 @@
+# Peripato의 개발 감독(Murmur devkit) 설정: `murmur dev …`가 읽는다. 들인 날 2026-12-10.
+# 경로는 모든 기계에서 같은 글로 쓴다: `~`·`$HOME`은 읽을 때 그 기계의 진짜 홈으로 풀린다.
+profile = "web"
+base = "origin/main"
+
+[test]
+# 시험 명령은 하나다: tests/ 아래 test_*.py (표준 라이브러리 unittest, 임시 폴더만 쓴다).
+# 개발 환경 .venv(uv, 파이썬 3.12)가 있어야 한다. 새 워크트리에서는 먼저 `uv sync --frozen`(또는 `sh setup-dev.sh`).
+# 격리 안에서는 저장소 밖이 읽기 전용이라 `uv run`(캐시에 쓴다) 대신 .venv의 python을 바로 부른다.
+cmd = ".venv/bin/python -m unittest discover -s tests -p 'test_*.py'"
+python = ".venv/bin/python"
+unittest = ["discover", "-s", "tests", "-p", "test_*.py"]
+
+[lint]
+# 버그 규칙 작은 집합. 2026-12-10 기준 F,E9 위반 0. B(bugbear)는 15건이 남아 있어 아직 넣지 않았다(정리 PR 뒤 B 추가).
+# 플레이어 JS(player/app.js, design/assets/player.js)의 린트는 아직 없다(biome 2.2.4 기본 규칙으로 63건).
+cmd = "uvx ruff@0.17.6 check --select F,E9 ."
+
+[ui]
+# 화면: 웹 플레이어와 디자인(공통 플레이어 엔진·테마). 자동 화면 시나리오는 아직 없다("").
+# 테마 덱의 레이아웃 검사는 design/themes/check.sh(CLEAN이어야 함), 플레이어는 [recipe]대로 스크린샷으로 본다.
+paths = ["player/**", "design/**"]
+cmd = ""
+
+[risk]
+# 틀리면 비싼 곳: 공유 링크로 로그인 없이 무엇을 내보내는가(share.py, murmur-app.toml의 public),
+# 서버가 강의 폴더의 어느 파일까지 내주는가(app.py), 배포 데이터 data/lessons/를 바꿔 쓰는 publish(lesson.py),
+# 배포 사본 설치(server/setup.sh).
+paths = ["server/peripato/share.py", "server/peripato/app.py", "studio/tools/lesson.py",
+         "murmur-app.toml", "server/setup.sh"]
+
+[recipe]
+start = "개발 서버를 다른 포트로 띄운다: cd server && ../.venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 서비스 중인 배포 사본(murmur-app-ian-peripato, 포트 8790)과 배포 데이터는 건드리지 않는다."
+check = "PC 크기와 휴대폰(갤럭시 S23+) 가로·세로 크기로 강의 보드 → 회차 보드 → 시청 화면을 스크린샷으로 본다. 폰에서 보려면 murmur app add ian peripato-dev --port 8791 --public share/ → /peripato-dev/."
+scenes = "강의 장면은 studio/tools/lesson.py check <강의 폴더>가 CLEAN, 테마는 design/themes/check.sh가 CLEAN."
+stop = "띄운 개발 서버(포트 8791)를 끈다."
+
+[sandbox]
+# 격리 안에서 가릴 폴더: 계정 폴더(토큰, 배포 사본 apps/, 배포 데이터 apps-data/ — 개발 폴더의 data/가 가리키는 곳), 사용자 서비스, Orca
+hide = ["~/.murmur/users", "~/.config/systemd", "~/.config/orca"]
