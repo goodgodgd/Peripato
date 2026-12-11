@@ -274,6 +274,6 @@
 @keyframes mv-path{from{offset-distance:0%}to{offset-distance:100%}}
 @keyframes mv-grow{from{transform:scaleX(0)}}
 @keyframes mv-growy{from{transform:scaleY(0)}}
-@keyframes mv-spin{from{rotate:var(--from,-360deg)}to{rotate:0deg}}
+@keyframes mv-spin{from{transform:rotate(var(--from,-360deg))}to{transform:rotate(0deg)}}
 @keyframes mv-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 @keyframes mv-count{from{--mvn:var(--from,0)}}
