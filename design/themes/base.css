@@ -248,3 +248,32 @@
 .slide .shot .side{flex:1;min-width:0}
 .slide .shot .side .card{padding:14px 22px}
 .slide .shot .side .card p{font-size:28px}
+/* scene motion (concept-viz 4.7): continuous motion on the audio clock. The player pauses every CSS animation of the
+   current scene and sets its time to (audio time - start of the step in the nearest [data-play="k"], else the scene's start).
+   The element's own style is the finished picture; keyframes only describe how it gets there (fill both).
+   Timing per element: --dur (length), --d (delay), --rep (repeats, may be infinite), --ease. */
+@property --mvn{syntax:'<integer>';inherits:false;initial-value:0}
+.slide .mv-draw,.slide .mv-in,.slide .mv-out,.slide .mv-path,.slide .mv-grow,.slide .mv-growy,.slide .mv-spin,.slide .mv-pulse,.slide .mv-count{animation-duration:var(--dur,2s);animation-delay:var(--d,0s);animation-iteration-count:var(--rep,1);animation-timing-function:var(--ease,ease-in-out);animation-fill-mode:both}
+.slide svg .mv-in,.slide svg .mv-out,.slide svg .mv-grow,.slide svg .mv-growy,.slide svg .mv-spin{transform-box:fill-box;transform-origin:center}
+.slide .mv-draw{animation-name:mv-draw}
+.slide .mv-in{animation-name:mv-in}
+.slide .mv-out{animation-name:mv-out;opacity:0}
+.slide .mv-path{animation-name:mv-path;offset-distance:100%;offset-rotate:0deg}
+.slide .mv-path.turn{offset-rotate:auto}
+.slide .mv-grow{animation-name:mv-grow;transform-origin:left center}
+.slide svg .mv-grow{transform-origin:left center}
+.slide .mv-growy{animation-name:mv-growy;transform-origin:center bottom}
+.slide svg .mv-growy{transform-origin:center bottom}
+.slide .mv-spin{animation-name:mv-spin;animation-timing-function:var(--ease,linear)}
+.slide .mv-pulse{animation-name:mv-pulse}
+.slide .mv-count{--mvn:var(--to,0);counter-reset:mvn var(--mvn);animation-name:mv-count}
+.slide .mv-count::after{content:counter(mvn)}
+@keyframes mv-draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes mv-in{from{opacity:0;transform:scale(.4)}}
+@keyframes mv-out{from{opacity:1}to{opacity:0}}
+@keyframes mv-path{from{offset-distance:0%}to{offset-distance:100%}}
+@keyframes mv-grow{from{transform:scaleX(0)}}
+@keyframes mv-growy{from{transform:scaleY(0)}}
+@keyframes mv-spin{from{transform:rotate(var(--from,-360deg))}to{transform:rotate(0deg)}}
+@keyframes mv-pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes mv-count{from{--mvn:var(--from,0)}}

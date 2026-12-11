@@ -22,7 +22,8 @@ Usage:
   lesson.py publish <dir>          copy what the web app needs to data/lessons/<id>/ (package does it for you)
   lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
   lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
-  lesson.py shots <dir> [sNN ...]  screenshot each scene at every step -> build/shots/sNN_k.png
+  lesson.py shots <dir> [sNN ...] [--at 0.5,2]  screenshot each scene at every step -> build/shots/sNN_k.png
+                                   (--at: also sNN_k_t<s>.png, s seconds into the motion that starts at step k)
   lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words, takeaway/quiz fields
 """
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
@@ -177,7 +178,8 @@ DECK_HEAD = '''<!doctype html><html lang="ko"><head><meta charset="utf-8">
 DECK_TAIL = '''</main>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script>if(window.katex)document.querySelectorAll('.tex[data-tex]').forEach(function(e){{try{{katex.render(e.dataset.tex,e,{{displayMode:!e.classList.contains('inline'),throwOnError:false,trust:true,strict:false}})}}catch(_){{}}}});</script>
-{step}<script src="{t}/shell/deck.js"></script></body></html>
+{step}<script src="{t}/shell/deck.js"></script>
+{motion}</body></html>
 '''
 # ?step=k shows every scene as it looks at step k (data-in > k hidden). Without it: final state.
 STEP_JS = '''<script>(function(){var m=/[?&]step=(\\d+)/.exec(location.search);if(!m)return;var k=+m[1];
@@ -186,6 +188,15 @@ document.querySelectorAll('[data-out]').forEach(function(e){if(+e.dataset.out<=k
 document.querySelectorAll('[data-dim]').forEach(function(e){if(+e.dataset.dim<=k)e.style.opacity='.35'});
 document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split(',').map(Number).indexOf(k)>=0)e.classList.add('hl')});
 })();</script>
+'''
+# scene motion (concept-viz 4.7) frozen for previews: an animation whose [data-play] step is after ?step=k sits at its start,
+# the others at their end (the finished picture); with &at=s the ones that start at step k sit s seconds in.
+# Runs every frame because the deck creates a slide's animations only when it shows that slide.
+# The deck shell's own pp-* animations (.a1, .dr on the active slide) are left to run: the player has none of them.
+MOTION_JS = '''<script>(function(){var q=location.search,m=/[?&]step=(\\d+)/.exec(q),k=m?+m[1]:1e9,at=/[?&]at=([\\d.]+)/.exec(q);
+function f(){document.getAnimations().forEach(function(a){if(!a.animationName||/^pp-/.test(a.animationName))return;var e=a.effect&&a.effect.target,p=e&&e.closest('[data-play]'),s=p?+p.dataset.play:0,
+c=a.effect.getComputedTiming(),end=isFinite(c.endTime)?c.endTime:(c.delay||0)+c.duration-1;a.pause();a.currentTime=s>k?0:(at&&s===k?+at[1]*1000:end)});
+requestAnimationFrame(f)}f()})();</script>
 '''
 
 
@@ -200,7 +211,7 @@ def deck(d):
         out += with_assets(with_markers(frag, sd.name), '../scenes/%s/' % sd.name) + '\n'
     (d / 'build').mkdir(exist_ok=True)
     p = d / 'build' / 'deck.html'
-    p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), step=STEP_JS), encoding='utf-8')
+    p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), step=STEP_JS, motion=MOTION_JS), encoding='utf-8')
     return p
 
 
@@ -234,7 +245,7 @@ def check(d):
 
 def steps_of(frag):
     ks = set()
-    for a in ('data-in', 'data-out', 'data-dim'):
+    for a in ('data-in', 'data-out', 'data-dim', 'data-play'):
         ks |= {int(x) for x in re.findall(a + r'="(\d+)"', frag)}
     for x in re.findall(r'data-hl="([\d,]+)"', frag):
         ks |= {int(y) for y in x.split(',')}
@@ -244,7 +255,15 @@ def steps_of(frag):
     return sorted(ks | {0})
 
 
-def shots(d, only=()):
+def motion_steps(frag):
+    """Steps at which some motion starts (concept-viz 4.7): each data-play step, and 0 if the scene animates without one."""
+    ks = {int(x) for x in re.findall(r'data-play="(\d+)"', frag)}
+    if re.search(r'@keyframes|class="[^"]*\bmv-', frag) and not ks:
+        ks.add(0)
+    return sorted(ks)
+
+
+def shots(d, only=(), at=()):
     d = pathlib.Path(d).resolve()
     p = deck(d)
     out = d / 'build' / 'shots'
@@ -258,6 +277,13 @@ def shots(d, only=()):
             chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
                    p.as_uri() + '?thumb&step=%d#%d' % (k, n))
             made.append(f)
+            # mid-motion frames: `shots <ep> --at 0.5,2` (seconds after the step starts)
+            if k in motion_steps((sd / 'scene.html').read_text(encoding='utf-8')):
+                for s in at:
+                    f = out / ('%s_%d_t%s.png' % (sd.name, k, s))
+                    chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
+                           p.as_uri() + '?thumb&step=%d&at=%s#%d' % (k, s, n))
+                    made.append(f)
     print('\n'.join(map(str, made)))
 
 
@@ -362,6 +388,12 @@ def lint(d):
                 answers.append(q['answer'])
                 if max(len(c) for c in q['choices']) > 60:
                     probs.append('%s: a quiz choice is over 60 chars (choices are tapped on a phone)' % sd.name)
+        # scene-only keyframes share one document with every other scene: name them after the scene (concept-viz 4.7)
+        for kf in re.findall(r'@keyframes\s+([\w-]+)', frag):
+            if not kf.startswith(sd.name + '-'):
+                probs.append('%s: @keyframes %s must start with %r' % (sd.name, kf, sd.name + '-'))
+        if re.search(r'<script\b', frag, re.I):
+            probs.append('%s: scene.html has a <script> (the player does not run it)' % sd.name)
         miss = sorted(k for k in have - used - {0})
         if miss:
             probs.append('%s: steps %s in scene.html but no line cues them' % (sd.name, miss))
@@ -385,6 +417,8 @@ if __name__ == '__main__':
     if len(a) < 2:
         sys.exit(__doc__)
     cmd, d = a[0], a[1]
+    if d.startswith('-'):
+        sys.exit(__doc__)
     if cmd == 'init':
         typ = a[a.index('--type') + 1] if '--type' in a else 'paper-review'
         th = a[a.index('--theme') + 1] if '--theme' in a else None
@@ -398,7 +432,14 @@ if __name__ == '__main__':
     elif cmd == 'check':
         sys.exit(0 if check(d) else 1)
     elif cmd == 'shots':
-        shots(d, a[2:])
+        rest, at = a[2:], ()
+        if '--at' in rest:
+            i = rest.index('--at')
+            if i + 1 >= len(rest):
+                sys.exit('shots: --at needs seconds, e.g. --at 0.5,2')
+            at = tuple(x for x in rest[i + 1].split(',') if x)
+            rest = rest[:i] + rest[i + 2:]
+        shots(d, rest, at)
     elif cmd == 'lint':
         lint(d)
     else:
