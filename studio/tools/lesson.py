@@ -435,6 +435,8 @@ if __name__ == '__main__':
         rest, at = a[2:], ()
         if '--at' in rest:
             i = rest.index('--at')
+            if i + 1 >= len(rest):
+                sys.exit('shots: --at needs seconds, e.g. --at 0.5,2')
             at = tuple(x for x in rest[i + 1].split(',') if x)
             rest = rest[:i] + rest[i + 2:]
         shots(d, rest, at)

@@ -256,10 +256,10 @@
 </div>
 
 @@ 움직이는 그림 | 샘플 · DDPM 샘플링 개념도 · 걸음 수만 원문
-@when 개념이 시간에 따라 일어나는 과정(쌓임, 이동, 수렴, 접힘, 휨과 폄)일 때. 위에 움직이는 그림 하나(SVG, `data-play="k"`로 단계 k부터 오디오 시계로 움직임), 아래에 식이나 핵심 카드 둘. 움직임은 `mv-*` 부품과 장면 `<style>`의 `@keyframes <장면id>-…`로 쓰고 평소 스타일이 끝난 그림이다 (concept-viz 4.7).
+@when 개념이 시간에 따라 일어나는 과정(쌓임, 이동, 수렴, 접힘, 휨과 폄)일 때. 위에 움직이는 그림 하나(SVG), 아래에 식이나 핵심 카드 둘. 함께 박자를 맞출 움직임(그림의 점과 카드의 카운터)은 모두 같은 `data-play="k"` 요소 안에 둔다(단계 k부터 오디오 시계로 움직임). 움직임은 `mv-*` 부품과 장면 `<style>`의 `@keyframes <장면id>-…`로 쓰고 평소 스타일이 끝난 그림이다 (concept-viz 4.7).
 <h2>샘플링: 잡음에서 데이터로 걸어간다</h2>
-<div class="body col">
-<svg width="1200" height="296" viewBox="0 0 1200 296" data-play="1">
+<div class="body col" data-play="1">
+<svg width="1200" height="296" viewBox="0 0 1200 296">
 <g class="f1"><circle class="barN" cx="90" cy="120" r="6"/><circle class="barN" cx="130" cy="180" r="6"/><circle class="barN" cx="70" cy="170" r="6"/><circle class="barN" cx="150" cy="110" r="6"/><circle class="barN" cx="110" cy="150" r="6"/><circle class="barN" cx="60" cy="130" r="6"/><circle class="barN" cx="140" cy="200" r="6"/><circle class="barN" cx="95" cy="95" r="6"/><text class="ts mid" x="105" y="250">잡음 x_T</text>
 <path class="area hl" d="M1010 80 C1080 60 1150 120 1120 180 C1090 230 1020 210 1000 160 C985 120 990 90 1010 80 Z"/><text class="ts mid" x="1065" y="250">데이터 x_0</text></g>
 <g class="f2"><path class="cP mv-draw" pathLength="1" d="M150 150 C400 30 700 270 1040 140" style="--dur:6s;--ease:linear"/>
