@@ -192,8 +192,9 @@ document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split
 # scene motion (concept-viz 4.7) frozen for previews: an animation whose [data-play] step is after ?step=k sits at its start,
 # the others at their end (the finished picture); with &at=s the ones that start at step k sit s seconds in.
 # Runs every frame because the deck creates a slide's animations only when it shows that slide.
+# The deck shell's own pp-* animations (.a1, .dr on the active slide) are left to run: the player has none of them.
 MOTION_JS = '''<script>(function(){var q=location.search,m=/[?&]step=(\\d+)/.exec(q),k=m?+m[1]:1e9,at=/[?&]at=([\\d.]+)/.exec(q);
-function f(){document.getAnimations().forEach(function(a){if(!a.animationName)return;var e=a.effect&&a.effect.target,p=e&&e.closest('[data-play]'),s=p?+p.dataset.play:0,
+function f(){document.getAnimations().forEach(function(a){if(!a.animationName||/^pp-/.test(a.animationName))return;var e=a.effect&&a.effect.target,p=e&&e.closest('[data-play]'),s=p?+p.dataset.play:0,
 c=a.effect.getComputedTiming(),end=isFinite(c.endTime)?c.endTime:(c.delay||0)+c.duration-1;a.pause();a.currentTime=s>k?0:(at&&s===k?+at[1]*1000:end)});
 requestAnimationFrame(f)}f()})();</script>
 '''
