@@ -270,6 +270,18 @@ class Lint(unittest.TestCase):
                     's01 line 0: cue_at word %r is not in the spoken line (glossary readings applied); '
                     'its cue would fall at the line start' % word])
 
+    def test_scene_motion_rules(self):
+        script = {'lines': [{'who': 'peri', 'text': '하나.', 'cue': 1}]}
+        ok = ('<section class="slide"><style>@keyframes s01-go{from{opacity:0}}</style>'
+              '<svg data-play="1"><circle class="mv-in"/></svg></section>')
+        self.assertEqual(self.lint(script, scene=ok), ['LINT CLEAN'])
+        bad = '<section class="slide"><style>@keyframes go{from{opacity:0}}</style><script>x()</script><p data-in="1">a</p></section>'
+        self.assertEqual(self.lint(script, scene=bad), ["s01: @keyframes go must start with 's01-'",
+                                                        's01: scene.html has a <script> (the player does not run it)'])
+        # a motion step no line reaches is a step nobody cues
+        self.assertIn('s01: steps [2] in scene.html but no line cues them',
+                      self.lint(script, scene='<section class="slide"><p data-in="1">a</p><g data-play="2"></g></section>'))
+
     def test_cue_position_is_one_rule(self):
         self.assertEqual(lessontool.cue_pos('피피오는 케이엘을 씁니다', 'KL', {'KL': '케이엘'}), 5 / 13)
         self.assertEqual(lessontool.cue_pos('가나다', '가', {}), 0.0)
@@ -282,6 +294,14 @@ class SceneSteps(unittest.TestCase):
         frag = ('<section class="slide"><p data-in="2">a</p><p data-out="4" data-dim="3">b</p><i data-hl="1,5">c</i>'
                 r'<div class="tex" data-tex="\htmlData{in=6}{x} + \htmlData{hl=7,8}{y}"></div></section>')
         self.assertEqual(lessontool.steps_of(frag), [0, 1, 2, 3, 4, 5, 6, 7, 8])
+        self.assertEqual(lessontool.steps_of('<g data-play="9"></g>'), [0, 9])
+
+    def test_steps_where_motion_starts(self):
+        # shots --at frames these steps: each data-play step, or the scene start when it animates without one
+        self.assertEqual(lessontool.motion_steps('<g data-play="2"><i class="mv-in"></i></g><g data-play="4"></g>'), [2, 4])
+        self.assertEqual(lessontool.motion_steps('<circle class="dot mv-path"/>'), [0])
+        self.assertEqual(lessontool.motion_steps('<style>@keyframes s01-a{}</style>'), [0])
+        self.assertEqual(lessontool.motion_steps('<p data-in="1">still</p>'), [])
 
     def test_arrow_markers_get_the_scene_prefix(self):
         out = lessontool.with_markers('<svg viewBox="0 0 1 1"><path marker-end="url(#m)"/></svg><svg><path/></svg>', 's03')

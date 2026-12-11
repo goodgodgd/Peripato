@@ -457,7 +457,7 @@ async function watchView(lid, qs){
   audio.playbackRate = clampSpeed(store.get('speed', 1));
   audio.preservesPitch = true;
 
-  const state = {si:-1, step:-1, li:-1};
+  const state = {si:-1, step:-1, li:-1, mv:[]};
   let pendingT = null;            // wanted position before the audio's metadata has loaded
   const now = () => pendingT ?? (audio.currentTime || 0);
   const ccOn = () => store.get('cc', true);
@@ -493,7 +493,20 @@ async function watchView(lid, qs){
     $$('[data-hl]', sl).forEach(e => e.classList.toggle('hl', e._hl0 || e.dataset.hl.split(',').map(Number).includes(step)));
     if(quick){ void stage.offsetWidth; requestAnimationFrame(() => stage.classList.remove('quick')); }
   }
-  function chunks(text){             // subtitles show ~2 lines at a time; long lines are split at clause ends
+  /* scene motion (concept-viz 4.7): a scene's CSS animations run on the audio clock, not the wall clock. Each starts
+     when the step of its nearest [data-play="k"] begins (none: the scene's start), so pause, seek and speed follow the audio. */
+  function playStart(sc, k){ if(!(k > 0)) return sc.t0; for(const c of sc.cues){ if(c.step >= k) return c.t; } return Infinity; }
+  function motions(sl, sc){
+    if(!sl.getAnimations) return [];
+    return sl.getAnimations({subtree:true}).filter(a => a.animationName).map(a => {
+      const p = a.effect && a.effect.target && a.effect.target.closest('[data-play]');
+      a.pause(); return [a, playStart(sc, p && sl.contains(p) ? +p.dataset.play : 0)];
+    });
+  }
+  function runMotion(list, t){
+    for(const [a, t0] of list){ const ms = Math.max(0, t - t0) * 1000; if(a.currentTime !== ms) a.currentTime = ms; }
+  }
+  function chunks(text){            // subtitles show ~2 lines at a time; long lines are split at clause ends
     const max = 46; if(text.length <= max) return [text];
     const parts = text.match(/[^.?!,]+[.?!,]?\s*/g) || [text], out = []; let cur = '';
     parts.forEach(p => { if((cur + p).length > max && cur){ out.push(cur.trim()); cur = p; } else cur += p; });
@@ -562,6 +575,8 @@ async function watchView(lid, qs){
     if(tkOn && $('#tkt').textContent !== sc.takeaway) $('#tkt').textContent = sc.takeaway;
     const step = stepAt(sc, t);
     if(step !== state.step){ applyStep(slides[si], step, jump || state.step === -1); state.step = step; }
+    if(jump) state.mv = motions(slides[si], sc);
+    runMotion(state.mv, t);
     const li = lineAt(sc, t);
     if(li < 0 || t > sc.lines[li].t1 + 0.6){ if(state.li !== -2){ setCC(''); state.li = -2; } }
     else {

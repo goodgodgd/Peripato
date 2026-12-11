@@ -7,7 +7,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 
 ## 0. 파일 형식 (웹 플레이어 `player/`가 읽는 형식)
 
-- `scenes/sNN/scene.html`은 **`<section class="slide">` 조각 하나**다. `<html>`·`<head>`·`<script>`를 넣지 않는다. 테마 CSS(`design/themes/base.css` + `<테마>/theme.css`)와 KaTeX는 플레이어가 붙인다.
+- `scenes/sNN/scene.html`은 **`<section class="slide">` 조각 하나**다. `<html>`·`<head>`·`<script>`를 넣지 않는다. 장면만의 움직임이 있으면 맨 앞에 `<style>` 하나(`@keyframes <장면id>-이름`, 색은 토큰만, `concept-viz` 4.7). 테마 CSS(`design/themes/base.css` + `<테마>/theme.css`)와 KaTeX는 플레이어가 붙인다.
 - 안의 구조는 템플릿 그대로: `<div class="top"><span class="kick"><i class="kn">03</i><b class="kt">논문 리뷰</b><em class="kp">템플릿 이름</em></span><span class="srcnote">출처</span></div>` + `<h2>` + `<div class="body …">`.
 - 템플릿의 `.a1`–`.a5`·`.f1`–`.f5`는 지우고 `data-in="k"`로 바꾼다 (대본의 `cue`와 같은 숫자). `.dr` 선은 `class="fl dr" pathLength="1" data-in="k"`로 두면 그려지며 나타난다. 단계 0에 보일 것은 `data-in`을 달지 않는다.
 - 화살표 표식은 템플릿처럼 `url(#m)` `url(#c)` `url(#a)` `url(#t)`로 쓴다. `<defs>`는 도구·플레이어가 장면마다 넣는다.
@@ -36,6 +36,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
   - `data-hl="k,m"`: 단계가 k 또는 m일 때 강조
   - SVG 선: `<path class="fl dr" pathLength="1" data-in="k">` → 그려지며 나타남 (부모 `<g data-in>` 안에 있어도 된다)
   - 수식: `<div class="tex" data-tex="\nabla_\theta J(\theta)">`
+  - `data-play="k"`: 이 요소 안의 CSS 애니메이션(`mv-*` 부품, 장면 `<style>`의 `@keyframes <장면id>-…`)이 단계 k가 시작된 순간부터 **오디오 시계로** 움직인다. 평소 스타일이 마지막 그림이다 (`concept-viz` 4.7)
 - 등장 효과는 CSS `translate`·`scale`로 처리된다. 요소의 `transform`(가운데 정렬, SVG transform 속성)은 그대로 써도 된다.
 - 한 장면에 단계는 3–8개. 대사 한두 줄마다 화면이 한 번 바뀌는 정도.
 - 플레이어가 오디오 시각에서 지금 단계를 구해 요소에 클래스를 붙이고 뗀다. 장면 안의 `<script>`는 실행되지 않는다. 그래서 장면은 어느 단계로 바로 뛰어도 같은 그림이어야 한다. 상태 바꾸기(`.swap`), 격자(`.mx`), 수식 항 강조(`\htmlData{in=k}`) 같은 기법은 `concept-viz` 4절.
@@ -68,6 +69,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 1. **자동 레이아웃 검사 (먼저)**: `check` (헤드리스 Chrome). 장면마다 마지막 상태에서 보이는 요소가 y 32–640·x 40–1240 안인지, 글자가 22px 이상·굵기 400 이상인지, 글자가 카드·그림 밖으로 나갔는지, 글자끼리 겹치는지, 라벨 줄·제목 줄이 넘치는지 잰다. **CLEAN**이 될 때까지 고친다.
 2. **대본과 맞는지**: `lint`. 큐 번호와 장면의 단계, 발음 사전, 파토 비율, 화면 의존 표현, `takeaway`·`quiz` 필드를 본다. **LINT CLEAN**이 될 때까지 고친다.
 3. **단계마다 스크린샷**: `shots [sNN …]` → `build/shots/sNN_k.png`.
-4. 스크린샷을 직접 보고 확인: 겹침, 잘림, 빈 공간, 글자 크기, 아래 80px(y > 640) 침범, 출처 유무. `check`는 마지막 상태만 재므로 중간 단계는 여기서 본다.
-5. 대사와 화면이 맞는지: 그 단계의 대사가 말하는 것이 화면에 있는가.
-6. 문제는 고치고 다시 찍는다. 결과를 `review.md`에 장면별 한 줄로.
+4. 움직임이 있는 장면은 `shots <편> sNN --at 1,3,6`으로 움직임 중간도 찍는다 (`sNN_k_t<초>.png`).
+5. 스크린샷을 직접 보고 확인: 겹침, 잘림, 빈 공간, 글자 크기, 아래 80px(y > 640) 침범, 출처 유무. `check`는 마지막 상태만 재므로 중간 단계는 여기서 본다.
+6. 대사와 화면이 맞는지: 그 단계의 대사가 말하는 것이 화면에 있는가.
+7. 문제는 고치고 다시 찍는다. 결과를 `review.md`에 장면별 한 줄로.
