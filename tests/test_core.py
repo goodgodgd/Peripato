@@ -450,6 +450,21 @@ class Share(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.get(k, path), 404)
 
+    def test_home_screen_icon_is_served_on_both_paths(self):
+        """A phone's "add to home screen" reads the manifest next to the page; every icon it names must load, also under a share link."""
+        page = (A.PLAYER / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('href="manifest.webmanifest"', page)
+        man = json.loads((A.PLAYER / 'manifest.webmanifest').read_text(encoding='utf-8'))
+        self.assertEqual(man['start_url'], './')
+        srcs = [i['src'] for i in man['icons']]
+        self.assertIn('512x512', [i['sizes'] for i in man['icons']])
+        k = A.share_create({'series': 'rl'})['key']
+        for src in ['manifest.webmanifest'] + srcs:
+            with self.subTest(src=src):
+                self.assertFalse(src.startswith('/'))                    # the Hub puts /peripato in front
+                self.assertTrue((A.PLAYER / src).is_file())
+                self.assertEqual(pathlib.Path(self.get(k, src).path).name, src)
+
     def test_unknown_or_malformed_keys_open_nothing(self):
         A.share_create({'series': 'rl'})
         for key in ('', 'short', 'x' * 20, '../../etc', 'a' * 65):

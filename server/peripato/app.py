@@ -12,7 +12,7 @@ Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1
 Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
 only share/ passes the login (GET/HEAD, SPEC 7.1). Never bind a public interface.
 """
-import hashlib, json, os, pathlib
+import hashlib, json, mimetypes, os, pathlib
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
@@ -21,6 +21,8 @@ from . import share as SH
 from . import voices as V
 from . import resynth as RS
 from fastapi.staticfiles import StaticFiles
+
+mimetypes.add_type('application/manifest+json', '.webmanifest')   # home-screen shortcut: name and icon
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))
@@ -126,7 +128,7 @@ def share_get(key: str, path: str):
     s = shared_series(key)
     if path in ('', 'index.html'):
         return index()
-    if path in ('app.js', 'app.css'):
+    if path in ('app.js', 'app.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'):
         return FileResponse(PLAYER / path, headers={'Cache-Control': 'no-cache'})
     if path == 'api/library':
         return {'series': [s], 'shared': True}
