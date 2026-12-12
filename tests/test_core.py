@@ -563,5 +563,57 @@ class Publish(unittest.TestCase):
         self.assertFalse(any(p.name in ('CLAUDE.md', '.claude') for p in lec.rglob('*')))
 
 
+# Two drawn lines (.dr, the theme's pp-draw): one plain, one inside a motion group that starts at step 1.
+DRAWN = ('<section class="slide"><style>@keyframes s01-go{from{opacity:0}}</style>'
+         '<svg width="1280" height="720" viewBox="0 0 1280 720" style="position:absolute;left:0;top:0">'
+         '<path class="dr" pathLength="1" d="M100 300 H1180" style="stroke:#ff0000;stroke-width:24;fill:none"/>'
+         '<g data-play="1"><path class="dr" pathLength="1" d="M100 500 H1180" style="stroke:#ff0000;stroke-width:24;fill:none"/>'
+         '<circle cx="900" cy="640" r="20" style="animation:s01-go 2s both"/></g>'
+         '<path class="fl" d="M100 650 H600" marker-end="url(#m)" style="stroke:#ff0000;stroke-width:2"/></svg></section>')
+# Its arrowhead (marker, lesson.with_markers): tip at x=601, base at x=588, y 644-655; the 2px line itself is y 649-650.
+HEAD = [(590, 646), (590, 653)]
+
+
+@unittest.skipUnless(shutil.which('google-chrome'), 'needs google-chrome (shots, thumbnails)')
+class PreviewPictures(unittest.TestCase):
+    """shots and package thumbnails show the finished picture: a drawn line is drawn to its end (not cut, not missing)
+    and an arrow has its head."""
+
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d)
+        write_lesson(self.d, {'s01': {'lines': [{'who': 'peri', 'text': '하나.', 'cue': 1}]}})
+        (self.d / 'scenes' / 's01' / 'scene.html').write_text(DRAWN, encoding='utf-8')
+
+    def assert_lines_drawn(self, png, scale=1.0):
+        from PIL import Image
+        im = Image.open(png).convert('RGB')
+        for y in (300, 500):
+            for x in (150, 640, 1130):     # start, middle and end of each line
+                r, g, b = im.getpixel((int(x * scale), int(y * scale)))
+                with self.subTest(png=png.name, x=x, y=y):
+                    self.assertTrue(r > 180 and g < 90 and b < 90, 'no red line at (%d,%d): %s' % (x, y, (r, g, b)))
+
+    def assert_arrowhead(self, png, scale=1.0):
+        from PIL import Image
+        im = Image.open(png).convert('RGB')
+        bg = im.getpixel((int(590 * scale), int(630 * scale)))
+        for x, y in HEAD:
+            px = im.getpixel((int(x * scale), int(y * scale)))
+            with self.subTest(png=png.name, x=x, y=y):
+                self.assertGreater(sum(abs(p - q) for p, q in zip(px, bg)), 90, 'no arrowhead at (%d,%d): %s' % (x, y, px))
+
+    def test_shots_draw_the_lines(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            lessontool.shots(self.d)
+        self.assert_lines_drawn(self.d / 'build' / 'shots' / 's01_1.png')
+        self.assert_arrowhead(self.d / 'build' / 'shots' / 's01_1.png')
+
+    def test_thumbnail_draws_the_lines(self):
+        P.thumbs(self.d, ['s01'])
+        self.assert_lines_drawn(self.d / 'build' / 'thumbs' / 's01.jpg', scale=0.5)
+        self.assert_arrowhead(self.d / 'build' / 'thumbs' / 's01.jpg', scale=0.5)
+
+
 if __name__ == '__main__':
     unittest.main()

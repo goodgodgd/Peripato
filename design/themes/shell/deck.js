@@ -11,9 +11,21 @@
   var cnt=document.createElement('div');cnt.id='pp-count';
   function hot(c,t,d){var b=document.createElement('button');b.className='pp-hot '+c;b.setAttribute('aria-label',t);b.innerHTML='<span>'+(c=='l'?'‹':'›')+'</span>';b.onclick=function(e){e.stopPropagation();go(cur+d)};return b}
   var bl=hot('l','이전',-1), br=hot('r','다음',1);
+  // A rail thumbnail is a copy of its slide: give the copy's ids a suffix (and its url(#id) / href="#id" with them),
+  // or url(#s02-m) on the slide would find the copy's marker first, which is not drawn while the rail is hidden (?thumb).
+  function own(c,sfx){
+    var all=[c].concat([].slice.call(c.querySelectorAll('*'))),ids={};
+    all.forEach(function(e){if(e.id){ids[e.id]=1;e.id+=sfx}});
+    all.forEach(function(e){[].forEach.call(e.attributes,function(a){
+      var v=a.value,w=v.replace(/url\(#([^)\s"']+)\)/g,function(m,id){return ids[id]?'url(#'+id+sfx+')':m});
+      if(/(^|:)href$/.test(a.name)&&v[0]=='#'&&ids[v.slice(1)])w=v+sfx;
+      if(w!==v)a.value=w;
+    })});
+    return c;
+  }
   var thumbs=slides.map(function(s,i){
     var t=document.createElement('a');t.className='pp-thumb';t.href='#'+(i+1);
-    var sc=document.createElement('div');sc.className='pp-scale';sc.appendChild(s.cloneNode(true));
+    var sc=document.createElement('div');sc.className='pp-scale';sc.appendChild(own(s.cloneNode(true),'-r'+i));
     var n=document.createElement('i');n.textContent=i+1;
     t.appendChild(sc);t.appendChild(n);
     t.onclick=function(e){e.preventDefault();go(i);wrap.classList.remove('rail-open')};
