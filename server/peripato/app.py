@@ -23,6 +23,8 @@ from . import resynth as RS
 from fastapi.staticfiles import StaticFiles
 
 mimetypes.add_type('application/manifest+json', '.webmanifest')   # home-screen shortcut: name and icon
+# The shortcut's manifest and icons. pwa/ is public at the Hub (murmur-app.toml): a phone fetches the manifest without the login cookie.
+PWA = {'pwa/' + n for n in ('manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png')}
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))
@@ -128,7 +130,7 @@ def share_get(key: str, path: str):
     s = shared_series(key)
     if path in ('', 'index.html'):
         return index()
-    if path in ('app.js', 'app.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'):
+    if path in ('app.js', 'app.css') or path in PWA:
         return FileResponse(PLAYER / path, headers={'Cache-Control': 'no-cache'})
     if path == 'api/library':
         return {'series': [s], 'shared': True}
