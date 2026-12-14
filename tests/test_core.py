@@ -632,3 +632,74 @@ class PreviewPictures(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MingCutRetry(unittest.TestCase):
+    """Ming's decode loop can end without its stop head (out of room): the line then stops mid-sentence.
+    The engine must notice and speak such a piece again in halves, and leave finished pieces alone."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util, types
+        sys.path.insert(0, str(ROOT / 'server' / 'tts' / 'common'))
+        fake = types.SimpleNamespace(manual_seed=lambda s: None, inference_mode=contextlib.nullcontext)
+        with mock.patch.dict(sys.modules, {'torch': fake}):
+            spec = importlib.util.spec_from_file_location('ming_server', ROOT / 'server' / 'tts' / 'ming' / 'server.py')
+            cls.M = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(cls.M)
+        cls.fake_torch = fake
+        import ttsbase
+        cls.T = ttsbase
+
+    def engine(self, room):
+        """A fake model that can finish a fragment of at most `room` characters; longer ones end without a stop."""
+        said = []
+
+        class Model:
+            def sample(self, text):
+                for _ in text[:room]:
+                    yield None, False
+                if len(text) <= room:
+                    yield None, True
+
+        class Wav(np.ndarray):
+            def float(self): return self
+            def cpu(self): return self
+            def numpy(self): return np.asarray(self)
+
+        class Tts:
+            model = Model()
+            def synthesize(self, text, **kw):
+                said.append(text)
+                n = sum(1 for _ in self.model.sample(text))
+                return np.ones(n, dtype=np.float32).view(Wav)
+
+        e = self.M.MingEngine()
+        e._m = Tts()
+        e._watch_stops()
+        return e, said
+
+    def speak(self, e, text):
+        with mock.patch.dict(sys.modules, {'torch': self.fake_torch}):
+            return e.synthesize(text, {'id': 'vd-peri-calm'}, None, None, None)
+
+    def test_a_finished_piece_is_spoken_once(self):
+        e, said = self.engine(room=100)
+        self.speak(e, '짧은 문장입니다. 둘째 문장입니다.')
+        self.assertEqual(said, ['짧은 문장입니다. 둘째 문장입니다.'])
+
+    def test_a_cut_piece_is_spoken_again_in_halves_at_a_sentence_end(self):
+        e, said = self.engine(room=20)
+        text = '다만 RTX 3080 Ti에서 한 프레임 추적에 1초. 매핑에 1.44초가 걸렸습니다.'
+        out = self.speak(e, text)
+        self.assertEqual(said, [text, '다만 RTX 3080 Ti에서 한 프레임 추적에 1초.', '다만 RTX 3080 Ti에서', '한 프레임 추적에 1초.',
+                                '매핑에 1.44초가 걸렸습니다.'])
+        # every character of the line is in the audio: no piece was left cut
+        # (the fake gives one sample per character plus one for the step that stops)
+        self.assertEqual(int(out.sum()), sum(len(p) + 1 for p in said[2:]))
+
+    def test_halve_prefers_sentence_then_comma_then_space(self):
+        self.assertEqual(self.T.halve('하나입니다. 둘, 셋입니다.'), ['하나입니다.', '둘, 셋입니다.'])
+        self.assertEqual(self.T.halve('하나와 둘, 셋과 넷'), ['하나와 둘,', '셋과 넷'])
+        self.assertEqual(self.T.halve('하나 둘 셋 넷'), ['하나 둘', '셋 넷'])
+        self.assertEqual(self.T.halve('하나'), ['하나'])
