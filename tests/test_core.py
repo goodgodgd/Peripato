@@ -630,10 +630,6 @@ class PreviewPictures(unittest.TestCase):
         self.assert_arrowhead(self.d / 'build' / 'thumbs' / 's01.jpg', scale=0.5)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class MingCutRetry(unittest.TestCase):
     """Ming's decode loop can end without its stop head (out of room): the line then stops mid-sentence.
     The engine must notice and speak such a piece again in halves, and leave finished pieces alone."""
@@ -651,8 +647,9 @@ class MingCutRetry(unittest.TestCase):
         import ttsbase
         cls.T = ttsbase
 
-    def engine(self, room):
-        """A fake model that can finish a fragment of at most `room` characters; longer ones end without a stop."""
+    def engine(self, room, split=lambda text: [text]):
+        """A fake model that can finish a fragment of at most `room` characters; longer ones end without a stop.
+        Like upstream, one synthesize() samples once per fragment that `split` cuts the text into."""
         said = []
 
         class Model:
@@ -671,7 +668,7 @@ class MingCutRetry(unittest.TestCase):
             model = Model()
             def synthesize(self, text, **kw):
                 said.append(text)
-                n = sum(1 for _ in self.model.sample(text))
+                n = sum(1 for f in split(text) for _ in self.model.sample(f))
                 return np.ones(n, dtype=np.float32).view(Wav)
 
         e = self.M.MingEngine()
@@ -685,7 +682,8 @@ class MingCutRetry(unittest.TestCase):
 
     def test_a_finished_piece_is_spoken_once(self):
         e, said = self.engine(room=100)
-        self.speak(e, '짧은 문장입니다. 둘째 문장입니다.')
+        with self.assertNoLogs('peripato.tts.ming', 'WARNING'):
+            self.speak(e, '짧은 문장입니다. 둘째 문장입니다.')
         self.assertEqual(said, ['짧은 문장입니다. 둘째 문장입니다.'])
 
     def test_a_cut_piece_is_spoken_again_in_halves_at_a_sentence_end(self):
@@ -703,3 +701,41 @@ class MingCutRetry(unittest.TestCase):
         self.assertEqual(self.T.halve('하나와 둘, 셋과 넷'), ['하나와 둘,', '셋과 넷'])
         self.assertEqual(self.T.halve('하나 둘 셋 넷'), ['하나 둘', '셋 넷'])
         self.assertEqual(self.T.halve('하나'), ['하나'])
+        self.assertEqual(self.T.halve('a b'), ['a', 'b'])
+
+    def test_one_cut_fragment_among_several_is_noticed(self):
+        e, said = self.engine(room=10, split=lambda t: t.split('|'))
+        self.speak(e, '긴 조각은 끝을 맺지 못합니다|끝')
+        self.assertGreater(len(said), 1)
+
+    def test_gives_up_after_three_halvings_and_says_so(self):
+        e, said = self.engine(room=0)
+        with self.assertLogs('peripato.tts.ming', 'WARNING') as logs:
+            out = self.speak(e, ' '.join(['가나'] * 16))
+        self.assertEqual(len(said), 1 + 2 + 4 + 8)
+        self.assertEqual(sum('still cut' in m for m in logs.output), 8)
+        self.assertGreater(len(out), 0)
+
+    def test_a_cut_piece_with_nowhere_to_cut_keeps_its_audio(self):
+        e, said = self.engine(room=2)
+        with self.assertLogs('peripato.tts.ming', 'WARNING') as logs:
+            out = self.speak(e, '띄어쓰기없는긴낱말')
+        self.assertEqual(said, ['띄어쓰기없는긴낱말'])
+        self.assertIn('cannot be split', logs.output[0])
+        self.assertEqual(len(out), 2)
+
+    def test_every_attempt_uses_the_asked_seed_else_the_voice_seed_else_zero(self):
+        e, _ = self.engine(room=5)
+        voice = {'id': 'vd-peri-calm'}
+        for asked, voice_seed, expected in ((7, 3, 7), (None, 3, 3), (None, None, 0)):
+            seeds = []
+            full = {'instructions': 'x'} if voice_seed is None else {'instructions': 'x', 'seed': voice_seed}
+            self.fake_torch.manual_seed = seeds.append
+            with mock.patch.object(e, '_full', return_value=full), \
+                    mock.patch.dict(sys.modules, {'torch': self.fake_torch}):
+                e.synthesize('하나 둘 셋 넷', voice, None, None, asked)
+            self.assertEqual(seeds, [expected] * 3)
+
+
+if __name__ == '__main__':
+    unittest.main()
