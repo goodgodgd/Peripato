@@ -24,6 +24,7 @@ Run: server/tts/run.sh start ming   (port 8723)
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -32,13 +33,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "common"))
 
 import voicebank  # noqa: E402
-from ttsbase import Engine, join_pieces, make_app, split_text  # noqa: E402
+from ttsbase import Engine, halve, join_pieces, make_app, split_text  # noqa: E402
 
+log = logging.getLogger("peripato.tts.ming")
 MODELS = Path(os.environ.get("PERIPATO_MODELS_DIR", HERE.parents[2] / "data" / "models"))
 SRC = Path(os.environ.get("PERIPATO_MING_SRC", MODELS / "src" / "Ming-3.0-tts"))
 MODEL_DIR = MODELS / "Ming-3.0-tts-0.5b"
 DTYPE = os.environ.get("PERIPATO_MING_DTYPE", "bfloat16")
 MAX_LENGTH = int(os.environ.get("PERIPATO_MING_MAXLEN", "80"))  # upstream splits text into fragments of about this size
+RETRY_DEPTH = 3   # a piece the model could not finish is halved and spoken again, at most this many times over
 
 VOICES = [
     {"id": "vd-peri-calm", "label": "디자인 · 차분한 30대 여성 강의자", "gender": "female", "style": "차분하고 또렷한 설명조",
@@ -130,6 +133,24 @@ class MingEngine(Engine):
             m.model.llm_dytpe = getattr(torch, DTYPE)
         self.sample_rate = int(m.sample_rate)
         self._m = m
+        self._watch_stops()
+
+    def _watch_stops(self):
+        """Record, for every fragment upstream generates, whether its stop head ended it. Upstream's decode loop
+        also ends silently when it runs out of room (MAX_CACHE_LEN 512 positions shared by the voice's reference
+        clip and transcript, the text and the generated audio): the audio then stops mid-sentence, about 13-14 s
+        into a long line with a bank voice. Such a fragment has no stop."""
+        model, orig = self._m.model, self._m.model.sample
+        self._stops: list[bool] = []
+
+        def sample(*a, **k):
+            self._stops.append(False)
+            for latent, stop in orig(*a, **k):
+                if stop:
+                    self._stops[-1] = True
+                yield latent, stop
+
+        model.sample = sample
 
     def unload(self):
         self._m = None
@@ -147,12 +168,25 @@ class MingEngine(Engine):
         else:
             kw = dict(task="VOICE_DESIGN", controls={"style": instructions or full["instructions"]},
                       use_zero_spk_emb=True)
-        chunks = []
-        for piece in split_text(text):
-            torch.manual_seed(seed if seed is not None else full.get("seed", 0))
+        s = seed if seed is not None else full.get("seed", 0)
+
+        def speak(piece, depth):
+            torch.manual_seed(s)
+            self._stops = []
             with torch.inference_mode():
                 wav = self._m.synthesize(text=piece, language_id="ko", max_length=MAX_LENGTH, **kw)
-            chunks.append(wav.reshape(-1).float().cpu().numpy())
+            if all(self._stops) or depth >= RETRY_DEPTH:
+                if not all(self._stops):
+                    log.warning("ming: still cut after %d halvings: %r", depth, piece)
+                return [wav.reshape(-1).float().cpu().numpy()]
+            parts = halve(piece)
+            if len(parts) < 2:
+                log.warning("ming: cut and cannot be split: %r", piece)
+                return [wav.reshape(-1).float().cpu().numpy()]
+            log.info("ming: generation ran out of room, speaking in two pieces: %r", piece)
+            return [c for p in parts for c in speak(p, depth + 1)]
+
+        chunks = [c for piece in split_text(text) for c in speak(piece, 0)]
         return join_pieces(chunks, self.sample_rate)
 
 

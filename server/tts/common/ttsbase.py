@@ -248,6 +248,24 @@ def split_text(text: str, max_chars: int = 160) -> list[str]:
     return pieces
 
 
+_CLAUSE_END = re.compile(r"(?<=[,;:，、])\s+")
+
+
+def halve(text: str) -> list[str]:
+    """Two pieces of about equal length, cut at the boundary nearest the middle: a sentence end, else a clause
+    end (comma), else a space. One piece back when there is nowhere to cut. Used to retry a piece that a model
+    could not finish in one generation."""
+    mid = len(text) / 2
+    for pat in (_SENT_END, _CLAUSE_END, re.compile(r"\s+")):
+        cuts = [m for m in pat.finditer(text) if 0 < m.start() < len(text)]
+        if cuts:
+            m = min(cuts, key=lambda m: abs(m.start() - mid))
+            a, b = text[:m.start()].strip(), text[m.end():].strip()
+            if a and b:
+                return [a, b]
+    return [text]
+
+
 def join_pieces(chunks: list[np.ndarray], sr: int, gap: float = 0.2) -> np.ndarray:
     out: list[np.ndarray] = []
     for i, c in enumerate(chunks):

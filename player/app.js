@@ -606,12 +606,9 @@ async function watchView(lid, qs){
     r.classList.toggle('fwd', fwd); r.classList.toggle('rew', !fwd);
     r.classList.add('on'); clearTimeout(r._h); r._h = setTimeout(() => r.classList.remove('on'), 650);
   }
-  function rewindInPage(){                       // double tap left: back 10 s, but never past the start of this page
-    const sc = scenes[sceneAt(now())];
-    seek(Math.max(sc.t0 + 0.01, now() - REWIND));
-    ripple(false);
-  }
-  function forward(){ seek(now() + REWIND); ripple(true); }   // double tap right: 10 s ahead
+  // double tap: 10 s back (left half) or ahead (right half) on the one audio track, across page boundaries
+  function rewind(){ seek(now() - REWIND); ripple(false); }
+  function forward(){ seek(now() + REWIND); ripple(true); }
   function toast(msg){ const e = $('#toast'); e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 1600); }
   let idleH;
   function poke(){ watch.classList.remove('idle'); clearTimeout(idleH); idleH = setTimeout(() => { if(!audio.paused && !$('.menu') && !$('.ov')) watch.classList.add('idle'); }, 2800); }
@@ -622,14 +619,14 @@ async function watchView(lid, qs){
   audio.onseeked = () => render(true);
   audio.onloadedmetadata = () => render(true);
 
-  // tap: single = show/hide controls, double = 10 s back (left half, within the page) or 10 s ahead (right half)
+  // tap: single = show/hide controls, double = 10 s back (left half) or 10 s ahead (right half), across pages
   let lastTap = 0, tapH;
   $('#stagebox').addEventListener('click', e => {
     const now = performance.now();
     if(now - lastTap < DOUBLE_MS){
       clearTimeout(tapH); lastTap = 0;
       const b = e.currentTarget.getBoundingClientRect();
-      if(e.clientX - b.left > b.width / 2) forward(); else rewindInPage();
+      if(e.clientX - b.left > b.width / 2) forward(); else rewind();
       poke(); return;
     }
     lastTap = now;
@@ -772,7 +769,7 @@ async function watchView(lid, qs){
     if(k === ' ' || k === 'k'){ toggle(); }
     else if(k === 'ArrowRight' || k === 'PageDown') page(state.si + 1);
     else if(k === 'ArrowLeft' || k === 'PageUp') page(state.si - 1);
-    else if(k === 'j') rewindInPage();
+    else if(k === 'j') rewind();
     else if(k === 'l') forward();
     else if(k === 'c'){ setCCOn(!ccOn()); toast(ccOn() ? '자막 켬' : '자막 끔'); }
     else if(k === 'g' || k === 'o') overview();
@@ -789,7 +786,7 @@ async function watchView(lid, qs){
     const ms = navigator.mediaSession, h = (a, f) => { try{ ms.setActionHandler(a, f); }catch(_){} };
     h('play', play); h('pause', () => audio.pause());
     h('previoustrack', () => page(state.si - 1)); h('nexttrack', () => page(state.si + 1));
-    h('seekbackward', () => rewindInPage()); h('seekforward', () => seek(now() + REWIND));
+    h('seekbackward', () => seek(now() - REWIND)); h('seekforward', () => seek(now() + REWIND));
   }
   const onVis = () => { if(!document.hidden){ render(true); wake(); } else W && W.save(); };
   document.addEventListener('visibilitychange', onVis);
