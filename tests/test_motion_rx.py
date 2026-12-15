@@ -141,7 +141,8 @@ class MotionRules(unittest.TestCase):
         cases = [('2026.12.12_old', True, False),    # packaged before the rules: warnings
                  ('2026.12.12_old', False, True),    # a new episode of an old series
                  ('2026.12.17_new', True, True),     # started on the day the rules begin
-                 ('no-date', False, True)]
+                 ('no-date', False, True),           # a new folder without a date
+                 ('no-date', True, False)]           # an older layout or a published copy: old work
         for lecture, packaged, strict in cases:
             with self.subTest(lecture=lecture, packaged=packaged):
                 self.assertEqual(L.motion_strict(self.episode({}, lecture, packaged)), strict)
@@ -156,9 +157,6 @@ class MotionRules(unittest.TestCase):
         (d / 'outline.json').write_text('{"type": "theory"}')
         self.assertEqual(self.lint(d), ['LINT CLEAN'])
 
-
-if __name__ == '__main__':
-    unittest.main()
 
 
 class DeckHighlight(unittest.TestCase):
@@ -192,3 +190,7 @@ class DeckHighlight(unittest.TestCase):
     def test_body_without_data_hl_is_unchanged(self):
         body = '<div class="card">a</div><svg><rect class="bx"/></svg>'
         self.assertEqual(self.last_hl(body), body)
+
+
+if __name__ == '__main__':
+    unittest.main()

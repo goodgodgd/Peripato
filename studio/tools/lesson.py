@@ -317,7 +317,8 @@ MOTION_RULES_FROM = '2026.12.17'   # lectures started from this day are held to 
 def motion_strict(d):
     """New work fails the motion rules; an episode that was packaged before they existed only gets warnings.
     New = the lecture folder (atelier/YYYY.MM.DD_<id>/episodes/NN) starts on or after MOTION_RULES_FROM, or the
-    episode has not been packaged yet (a new episode of an old series, a folder without a date)."""
+    episode has not been packaged yet (a new episode of an old series, a new folder without a date). A packaged
+    folder without a date (the older layout, a published copy under data/lessons/) is old work: warnings only."""
     d = pathlib.Path(d)
     lecture = d.parent.parent.name if d.parent.name == 'episodes' else d.name
     m = re.match(r'^(\d{4}\.\d{2}\.\d{2})_', lecture)
