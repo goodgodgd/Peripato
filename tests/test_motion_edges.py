@@ -610,5 +610,24 @@ class CompareEdgesAfterMerge(unittest.TestCase):
         self.assertFalse(M.first_unseen([], 'x1'))
 
 
+class WindowFrameCount(unittest.TestCase):
+    """The window check looks at exactly 3 frames at each end (found by mutation after PR #41)."""
+
+    def ramp(self, start, n=60, span=15):
+        return [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - start) / span, 0), 1)) for i in range(n)]
+
+    def test_motion_starting_on_the_third_frame_after_still_ones_is_accepted(self):
+        # frames 0-2 still, the 4th (index 3) already 0.067 along: a 4-frame look would call this a cut
+        self.assertIsNotNone(M.compare(self.ramp(10), self.ramp(2), 'cx'))
+
+    def test_motion_that_settles_three_frames_before_the_end_is_accepted(self):
+        # the last 3 frames are still, the 4th from last is 0.067 short of the end: a 4-frame look would reject
+        self.assertIsNotNone(M.compare(self.ramp(10), self.ramp(22, n=40), 'cx'))
+
+    def test_motion_still_going_in_the_third_frame_from_the_end_is_a_cut(self):
+        with self.assertRaises(ValueError):
+            M.compare(self.ramp(10), self.ramp(22, n=39), 'cx')
+
+
 if __name__ == '__main__':
     unittest.main()
