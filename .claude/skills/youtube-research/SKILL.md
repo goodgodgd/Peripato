@@ -99,4 +99,4 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
 - `synthesis`를 `notes.md`의 "유튜브 참고" 절에 옮기고, 아웃라인을 짤 때 **도입 장면의 훅·장난감 반례**, **비유**, **오해 바로잡기 대사**, **시각화 패턴 선택**에 반영한다.
 - 받아들이지 않은 제안은 이유를 한 줄 적는다 (예: "유튜브 영상의 수치는 원문 표와 달라 쓰지 않음").
 - 강의 화면·대사에 유튜브 영상의 문장·그림을 그대로 쓰지 않는다. 출처 탭에는 "설명 구성 참고: 채널명, 영상 제목"을 남긴다.
-- 조사 근거: `/home/ian/work/Peripato/research/07_youtube_explainers.md` (유형별 우수 사례, 시각화 문법 14개), `08_review_and_youtube_step.md` (설계), `09_youtube_step_dryrun.md` (Diffusion Policy로 시험 실행, 결과 예시 `data/_dryrun/diffusion-policy/sources/youtube_research.json`).
+- 조사 근거: `/home/ian/work/Peripato/research/14_youtube_research_step.md` (이 단계의 설계와 시험 실행, 결과 예시 `data/_dryrun/diffusion-policy/sources/youtube_research.json`), `12_lecture_structure.md` (유형별 우수 사례에서 뽑은 구성·대본), `13_visualization_motion.md` (시각화 패턴과 움직임).
