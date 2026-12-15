@@ -97,6 +97,22 @@ class MotionRules(unittest.TestCase):
         self.assertTrue(L.has_motion('<div data-play="1"><p>a<br>b</p><span><b class="mv-count"></b></span></div>'))
         self.assertFalse(L.has_motion('<div data-play="1"><p>a</p></div><b class="mv-count"></b>'))
         self.assertFalse(L.has_motion('<g data-play="1"><path d="M0 0"/></g><path class="mv-draw" d="M0 0"/>'))
+        # a stray end tag of a void element (</img>) does not close the element around it
+        self.assertTrue(L.has_motion('<div data-play="1"><span><img src="a"></img></span><b class="mv-fade">x</b></div>'))
+
+    def test_what_motion_problems_returns(self):
+        cases = [({'pattern': 'F1', 'motion': 'data-move'}, MOVING, [], True),
+                 ({'pattern': 'F1', 'motion': 'data-move'}, STILL, ['data-move but scene.html has no motion'], False),
+                 ({'pattern': 'F1', 'motion': [1]}, MOVING, ['motion must be a prescription id or a list'], False),
+                 ({'pattern': 'N2', 'motion': [1]}, MOVING, ['motion must be a prescription id or a list'], None),
+                 ({'pattern': 'N2', 'motion': 'process'}, MOVING, [], None)]
+        for sc, frag, wants, moves in cases:
+            with self.subTest(sc=sc, frag=frag[:40]):
+                probs, got = L.motion_problems('s01', sc, frag)
+                self.assertEqual(len(probs), len(wants))
+                for p, w in zip(probs, wants):
+                    self.assertIn(w, p)
+                self.assertIs(got, moves)
 
     def test_names_that_are_not_prescriptions(self):
         d = self.episode({'s01': ({'pattern': 'C1', 'motion': ['zoom-in-out', 'wiggle']}, MOVING),
@@ -143,3 +159,36 @@ class MotionRules(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DeckHighlight(unittest.TestCase):
+    """A theme deck shows each template finished: the elements highlighted at the template's last data-hl step
+    carry .hl there, the others keep only data-hl (design/themes/build.py last_hl)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / 'design' / 'themes'))
+        import build
+        cls.last_hl = staticmethod(build.last_hl)
+
+    def test_only_the_last_step_gets_hl(self):
+        body = ('<tr data-hl="2"><td>a</td></tr><tr class="x" data-hl="3,5"><td>b</td></tr>'
+                '<rect data-hl="4" x="1"/><rect class="bx" data-hl="5"/><p data-hl="1,5" class="say">c</p>')
+        self.assertEqual(self.last_hl(body),
+                         '<tr data-hl="2"><td>a</td></tr><tr class="hl x" data-hl="3,5"><td>b</td></tr>'
+                         '<rect data-hl="4" x="1"/><rect class="hl bx" data-hl="5"/>'
+                         '<p data-hl="1,5" class="hl say">c</p>')
+
+    def test_tag_without_class_gets_one(self):
+        self.assertEqual(self.last_hl('<tr data-hl="2"><td>a</td></tr>'), '<tr data-hl="2" class="hl"><td>a</td></tr>')
+        self.assertEqual(self.last_hl('<rect x="1" data-hl="2"/>'), '<rect x="1" data-hl="2" class="hl"/>')
+
+    def test_steps_compare_as_numbers_and_only_class_attr_changes(self):
+        body = '<i data-hl="12" title=" class=\'q\'"></i><b data-hl="9" class="k">x</b><i class="a" data-hl="1,12"></i>'
+        self.assertEqual(self.last_hl(body),
+                         '<i data-hl="12" title=" class=\'q\'" class="hl"></i><b data-hl="9" class="k">x</b>'
+                         '<i class="hl a" data-hl="1,12"></i>')
+
+    def test_body_without_data_hl_is_unchanged(self):
+        body = '<div class="card">a</div><svg><rect class="bx"/></svg>'
+        self.assertEqual(self.last_hl(body), body)
