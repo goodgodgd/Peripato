@@ -184,6 +184,7 @@ description: Peripato 장면에서 개념을 어떤 그림으로 보여 줄지 �
   5. 끝난 그림만 봐도 결론이 보여야 한다(정지 화면·썸네일·되감기 직후).
 - **확인**: `lesson.py shots <편> sNN --at 1,3,6` → `sNN_k_t<초>.png`가 단계 k 시작 뒤 그 초의 모습이다. 미리보기 덱은 `?step=k&at=초`. 실제 플레이어는 `#/w/<강의>?t=<초>&shot`.
 - 예시: `atelier/2026.12.02_slam-decade/episodes/03/scenes/s05` (NeRF 광선 누적: 탐침 이동·점 쌓임·남은 빛 곡선·픽셀 색 섞임이 한 시계로).
+- **예시 영상의 움직임을 따라 만들 때**: [references/motion-reference.md](references/motion-reference.md) — 받기·색인(Claude Eyes) → Gemini 재현용 표 → `studio/tools/motion.py`로 시각·길이·곡선 측정 → 재현 사양 JSON → 장면 → 원본과 같은 시계로 대조(rmse < 0.06, 50% 시차 < 0.1초).
 
 ### 4.6 SVG
 - 선 그리기: `<path class="fl dr" pathLength="1" data-in="k" marker-end="url(#m)">`.

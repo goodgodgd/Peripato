@@ -53,6 +53,7 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
      ffmpeg -i <파일> -vf "select='gt(scene,0.3)',scale=640:-1" -vsync vfr sources/yt_tmp/<id>_%03d.jpg
      프레임은 Read 도구로 직접 본다. 이렇게 확인한 패턴은 verified_via: yt-dlp-frames. 영상 파일은 끝나면 지운다.
 3. 영상마다 추출: 구성 순서(타임스탬프), 첫 1분의 도입 방식(훅·장난감 반례), 비유, 청취자가 헷갈리는 지점과 푸는 방법, 시각화 기법(무엇을 어떻게 움직이나)과 Peripato에서 HTML/SVG 단계 애니메이션으로 새로 만들 힌트(concept-viz 스킬의 패턴 번호가 맞으면 함께 적는다), 가져올 것 / 피할 것.
+   - 어떤 움직임을 **그대로 따라 만들어야** 하면(시각·길이·곡선까지) 이 조사로 끝내지 말고 `concept-viz/references/motion-reference.md` 절차로 그 구간을 잰다.
 4. 저작권: 자막 문장·채널 말투·그림을 옮기지 않는다. 구조·아이디어만 요약한다. 영상에서 본 수치·주장은 적더라도 "원문 확인 필요"로 표시한다.
 5. 확인한 것(자막·챕터·프레임으로 확인)과 추정(화면 연출 추측)을 verified_via로 나눈다.
 6. 끝나면 sources/yt_tmp/를 지운다. JSON의 요약 키 이름은 반드시 `synthesis`. 응답에는 저장 경로·걸린 시간·핵심 3줄만.
