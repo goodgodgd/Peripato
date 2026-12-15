@@ -310,7 +310,7 @@ RX_LATER = {'zoom-in-out': '확대 → 변경 → 축소 (2단계: 플레이어 
 # Pattern numbers (concept-viz 2절). Concept scenes (structure, flow, matrix, probability, change, comparison,
 # analogy, equation) must move; K (code) and N (cover, checkpoint, recap, funnel, settings list) need not.
 CONCEPT_FAMILIES = 'SFMPTCAE'
-PATTERN_NO = re.compile(r'^\s*([SFMPTCAEKN])(\d+)\b')
+PATTERN_NO = re.compile(r'^\s*([SFMPTCAEKN])(\d+)(?!\d)')   # not \b: '번호 이름' may come unspaced ('F1흐름선')
 MOTION_RULES_FROM = '2026.12.17'   # lectures started from this day are held to the motion rules from the start
 
 

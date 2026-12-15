@@ -111,7 +111,9 @@ class MotionRules(unittest.TestCase):
                  ({'pattern': 'F1', 'motion': 'data-move'}, STILL, ['data-move but scene.html has no motion'], False),
                  ({'pattern': 'F1', 'motion': [1]}, MOVING, ['motion must be a prescription id or a list'], False),
                  ({'pattern': 'N2', 'motion': [1]}, MOVING, ['motion must be a prescription id or a list'], None),
-                 ({'pattern': 'N2', 'motion': 'process'}, MOVING, [], None)]
+                 ({'pattern': 'N2', 'motion': 'process'}, MOVING, [], None),
+                 ({'pattern': 'F1흐름선', 'motion': 'data-move'}, MOVING, [], True),
+                 ({'pattern': 'F흐름선', 'motion': 'data-move'}, MOVING, ['is not a concept-viz number'], None)]
         for sc, frag, wants, moves in cases:
             with self.subTest(sc=sc, frag=frag[:40]):
                 probs, got = L.motion_problems('s01', sc, frag)
