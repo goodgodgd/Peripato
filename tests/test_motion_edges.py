@@ -534,5 +534,56 @@ class ClipStartingAtZero(unittest.TestCase):
             self.assertEqual(out.getvalue(), '')
 
 
+class CompareEdgesAfterMerge(unittest.TestCase):
+    """Boundaries of the window check and the reasons the compare command gives (found by mutation after PR #39)."""
+
+    def write(self, d, name, rows):
+        with open(pathlib.Path(d) / name, 'w', newline='') as fh:
+            wr = csv.DictWriter(fh, ['t', 'area', 'x0', 'y0', 'x1', 'y1', 'cx', 'cy', 'lum'])
+            wr.writeheader()
+            wr.writerows(rows)
+        return str(pathlib.Path(d) / name)
+
+    def fail(self, *argv):
+        with contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                M.main(['compare', *argv])
+        self.assertNotIn(cm.exception.code, (0, None))
+        return str(cm.exception.code)
+
+    def test_motion_starting_on_the_fourth_frame_and_ending_before_the_last_three_is_accepted(self):
+        o = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 3) / 15, 0), 1)) for i in range(40)]
+        r = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 4) / 15, 0), 1)) for i in range(40)]
+        self.assertIsNotNone(M.compare(o, r, 'cx'))
+        late = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 15) / 20, 0), 1)) for i in range(40)]
+        end_still = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 10) / 26, 0), 1)) for i in range(40)]
+        self.assertIsNotNone(M.compare(end_still, late, 'cx'))
+
+    def test_the_message_names_the_side_that_does_not_move(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = self.write(d, 'a.csv', growing_bar(10))
+            still = self.write(d, 's.csv', [row(i / 30, x0=0.1, x1=0.3, area=0.01) for i in range(30)])
+            only_repro = self.fail(a, still, '--metric', 'x1')
+            self.assertIn('in repro', only_repro)
+            self.assertNotIn('orig', only_repro)
+            only_orig = self.fail(still, a, '--metric', 'x1')
+            self.assertIn('in orig', only_orig)
+            self.assertNotIn('repro', only_orig.replace('--roi', ''))
+            both = self.fail(still, still, '--metric', 'x1')
+            self.assertIn('orig and repro', both)
+
+    def test_path_and_window_variants_exit_non_zero_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = self.write(d, 'a.csv', ramp())
+            still = self.write(d, 's.csv', [row(i / 30, cx=0.5, cy=0.5, area=0.01) for i in range(30)])
+            self.assertIn('path', self.fail(a, still, '--path'))
+            self.assertIn('in repro', self.fail(a, still, '--metric', 'cx', '--win', '0,0.9'))
+            empty_window = self.fail(a, a, '--metric', 'cx', '--win', '50,60')
+            self.assertIn('orig and repro', empty_window)
+
+    def test_an_empty_clip_is_not_unseen(self):
+        self.assertFalse(M.first_unseen([], 'x1'))
+
+
 if __name__ == '__main__':
     unittest.main()
