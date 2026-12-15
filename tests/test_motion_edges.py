@@ -252,7 +252,8 @@ class CompareEdges(unittest.TestCase):
         self.assertEqual(M.compare(o + junk, r + junk, 'cx', win=(0.0, 2.0)), clean)
         with self.assertRaises(ValueError):
             M.compare(o + junk, r + junk, 'cx', win=(0.0, 6.0))
-        self.assertEqual(M.compare(o, r + [row(2.0, cx=0.8)], 'cx', win=(0.0, 2.0))['lag50'], clean['lag50'])
+        with self.assertRaises(ValueError):
+            M.compare(o, r + [row(2.0, cx=9.0)], 'cx', win=(0.0, 2.0))
 
     def test_window_excludes_the_reproduction_outside_it(self):
         o = ramp()
@@ -309,8 +310,8 @@ class CompareEdges(unittest.TestCase):
         self.assertEqual(total, 0)
 
     def test_path_compare_span_ratio_is_the_distance_ratio(self):
-        a = [row(i / 10, cx=0.1 + 0.08 * i, cy=0.5) for i in range(11)]
-        b = [row(i / 10, cx=0.1 + 0.16 * i, cy=0.5) for i in range(11)]
+        a = [row(i / 10, cx=0.1 + 0.08 * min(max(i - 3, 0), 5), cy=0.5) for i in range(12)]
+        b = [row(i / 10, cx=0.1 + 0.16 * min(max(i - 3, 0), 5), cy=0.5) for i in range(12)]
         self.assertEqual(M.compare(a, b, path=True)['span_ratio'], 2.0)
 
 
@@ -474,6 +475,14 @@ class CutWindow(unittest.TestCase):
             M.compare(o, slow, 'cx', win=(0.0, 1.1))
         with self.assertRaises(ValueError):
             M.compare(o, slow, 'cx', win=(0.5, 2.0))
+
+
+class CutPath(unittest.TestCase):
+    def test_path_window_that_cuts_the_motion_is_an_error(self):
+        a = [row(i / 10, cx=0.1 + 0.05 * max(i - 3, 0), cy=0.5) for i in range(30)]
+        with self.assertRaises(ValueError) as cm:
+            M.compare(a, a, path=True, win=(0.0, 1.0))
+        self.assertIn('path', str(cm.exception))
 
 
 if __name__ == '__main__':
