@@ -94,9 +94,9 @@
 ```
 
 ### fix-in-place
-틀린 문장·설정이 같은 상자 안에서 0.45초 교차 페이드로 고쳐진다. 테두리 색은 상자를 둘 겹쳐 바꾼다(`.swap`).
+틀린 문장·설정이 같은 상자 안에서 0.45초 교차 페이드로 고쳐진다. 테두리 색은 상자를 둘 겹쳐 바꾼다(`.swap`). `.swap`의 카드는 겹쳐 놓이므로(`position:absolute`) `.swap`에 높이를 준다. 없으면 높이 0 상자 밖으로 글자가 나가 check가 OUTCARD로 막는다.
 ```html
-<div class="swap" data-play="2">
+<div class="swap" data-play="2" style="height:160px">
 <div class="card bad mv-out" style="--d:.25s;--dur:.45s"><pre>lr = 1e-1</pre></div>
 <div class="card good mv-fade" style="--d:.25s;--dur:.45s"><pre>lr = 1e-4</pre></div>
 </div>
@@ -190,7 +190,7 @@
 ### metaphor-swap
 추상 도형이 비유 그림으로 바뀌었다가 다음 단계에 돌아온다. 같은 자리 `.swap`에 둘을 겹치고 교차 페이드.
 ```html
-<div class="swap" data-play="2">
+<div class="swap" data-play="2" style="height:160px">
 <div class="card mv-out" style="--d:.25s;--dur:.37s"><p>key · value 표</p></div><div class="card hl mv-fade" style="--d:.25s;--dur:.37s"><p>도서관 색인 카드</p></div>
 </div>
 ```

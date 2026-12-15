@@ -150,7 +150,7 @@ description: Peripato 장면에서 개념을 어떤 그림으로 보여 주고 �
   <div class="bars" data-in="2">…비율…</div>
 </div>
 ```
-`.swap`의 자식은 같은 칸에 겹친다. 플레이어에서는 한쪽이 사라지며 다른 쪽이 나타난다(교차). `check`는 같은 단계에 함께 보이지 않는 요소끼리의 겹침을 문제로 치지 않는다 (`design/themes/check.js`의 `life()`).
+`.swap`의 자식은 같은 칸에 겹친다. 플레이어에서는 한쪽이 사라지며 다른 쪽이 나타난다(교차). `check`는 같은 단계에 함께 보이지 않는 요소끼리의 겹침을 문제로 치지 않는다 (`design/themes/check.js`의 `life()`). 자식이 `position:absolute`로 겹치므로 `.swap`에는 높이(`style="height:…px"`)를 준다.
 
 ### 4.3 기호 색 (`.sQ .sK .sV`, SVG `.fQ .fK .fV`, 상자 테두리 `.bQ .bK .bV`)
 `--ac`·`--ac2`·`--k3`에 묶여 네 테마 모두에서 서로 구별된다. 기호가 넷 이상이면 `--good`·`--bad`를 의미가 맞을 때만 더 쓰고, 그래도 모자라면 장면을 나눈다. 이름은 Q·K·V지만 어느 세 기호에도 쓴다 (예: 예측·측정·추정).
