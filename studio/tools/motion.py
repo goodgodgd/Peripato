@@ -246,6 +246,10 @@ def compare(orig, repro, metric='x1', win=None, path=False):
         if path:
             return path_progress(rows)
         t, p = progress(rows, metric)
+        if p is not None and len(p) >= 6 and max(np.ptp(p[:3]), np.ptp(p[-3:])) > 0.1:
+            raise ValueError('the window cuts the motion: the first or last 3 frames are still moving, so 0%% and '
+                             '100%% are wrong and the curves would agree by construction; widen --win so that '
+                             'still frames come before and after the motion (metric %s)' % metric)
         vals = [float(r[metric]) for r in rows if r[metric] != '']
         return t, p, (max(vals) - min(vals)) if vals else 0
 

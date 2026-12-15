@@ -246,9 +246,8 @@ class CompareEdges(unittest.TestCase):
     def test_window_cuts_both_sides_and_is_inclusive(self):
         o = ramp()
         r = ramp(t0=0.5)
-        res = M.compare(o, r, 'cx', win=(0.5, 1.2))
+        res = M.compare(o, r, 'cx', win=(0.0, 2.0))
         self.assertIsNotNone(res)
-        self.assertNotEqual(res, M.compare(o, r, 'cx', win=(0.9, 1.2)))
 
     def test_window_excludes_the_reproduction_outside_it(self):
         o = ramp()
@@ -456,6 +455,16 @@ class MoreEdges(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
                 M.main([])
+
+
+class CutWindow(unittest.TestCase):
+    def test_window_ending_mid_motion_is_an_error_not_a_pass(self):
+        o = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 10) / 15, 0), 1)) for i in range(40)]
+        slow = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 10) / 30, 0), 1)) for i in range(60)]
+        self.assertGreater(M.compare(o, slow, 'cx')['rmse'], 0.05)
+        with self.assertRaises(ValueError) as cm:
+            M.compare(o, slow, 'cx', win=(0.0, 0.7))
+        self.assertIn('cuts the motion', str(cm.exception))
 
 
 if __name__ == '__main__':
