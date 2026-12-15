@@ -485,5 +485,54 @@ class CutPath(unittest.TestCase):
         self.assertIn('path', str(cm.exception))
 
 
+def growing_bar(first_move, n=60, blank_first=False):
+    """A bar growing right from x0 = 0.1, one row per 1/30 s from t = 0; the bar is invisible in the first frame."""
+    rows = []
+    for i in range(n):
+        if blank_first and i == 0:
+            rows.append(row(0.0))
+            continue
+        w = 0.5 * min(max((i - first_move) / 15, 0), 1)
+        rows.append(row(round(i / 30, 4), x0=0.1, x1=round(0.1 + w, 4), area=0.01))
+    return rows
+
+
+class ClipStartingAtZero(unittest.TestCase):
+    """A reproduction's shots start at the step's own 0 s: the element is unseen there and moves right after."""
+
+    def test_motion_starting_in_the_first_frames_is_accepted_when_the_element_is_unseen_there(self):
+        res = M.compare(growing_bar(10), growing_bar(1, blank_first=True), 'x1')
+        self.assertIsNotNone(res)
+        self.assertLess(res['lag50'], 0)
+
+    def test_area_metric_treats_area_zero_in_the_first_frame_as_unseen(self):
+        def fade_in(first_move, blank_first):
+            return [row(round(i / 30, 4), area=0.0 if blank_first and i == 0 else 0.05 * min(max((i - first_move + 1) / 15, 0), 1) + 0.001 * (i > 0))
+                    for i in range(60)]
+        res = M.compare(fade_in(10, False), fade_in(1, True), 'area')
+        self.assertIsNotNone(res)
+
+    def test_a_visible_first_frame_that_is_already_moving_is_still_a_cut(self):
+        with self.assertRaises(ValueError):
+            M.compare(growing_bar(10), growing_bar(-5), 'x1')
+
+    def test_compare_command_exits_nonzero_with_the_reason_when_nothing_moves(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d)
+            still = [row(i / 30, x0=0.1, x1=0.3, area=0.01) for i in range(30)]
+            for name, rows in (('a.csv', growing_bar(10)), ('still.csv', still)):
+                with open(p / name, 'w', newline='') as fh:
+                    wr = csv.DictWriter(fh, ['t', 'area', 'x0', 'y0', 'x1', 'y1', 'cx', 'cy', 'lum'])
+                    wr.writeheader()
+                    wr.writerows(rows)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                with self.assertRaises(SystemExit) as cm:
+                    M.main(['compare', str(p / 'a.csv'), str(p / 'still.csv'), '--metric', 'x1'])
+            self.assertNotIn(cm.exception.code, (0, None))
+            self.assertIn('repro', str(cm.exception.code))
+            self.assertEqual(out.getvalue(), '')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -20,7 +20,8 @@ description: 어떤 주제의 논문들을 직접 조사·선정해 발전 순�
 7. **원문 PDF**: 선정한 논문은 모두 원문 PDF를 `sources/pdf/{arxiv id}.pdf`(arXiv가 아니면 `<저자연도_짧은제목>.pdf`)에 받고, 강의에 쓰는 주장·수치는 그 PDF에서 확인한다. 후보만 된 논문은 받지 않는다.
 8. **연도 기준 통일**: arXiv 초판 기준. 학회 연도는 출처 탭에 병기.
 
-### 1.2 유튜브 조사 (필수, `youtube-research` 스킬)
+### 1.2 유튜브 조사 (새 지식이 필요할 때만, `youtube-research` 스킬)
+- 사용자가 직접 만든 시스템을 설명하는 강의면 생략하고 그 사실을 `sources/index.json`에 남긴다(스킬 1절).
 - 검색어: 주제 + evolution explained, "A vs B" explained, 주제 overview.
 - 받아 올 것: 계보를 꿰는 공통 축, 두 방법을 나란히 대조하는 방식, 복선을 거는 말투, 중간 요약 방식.
 

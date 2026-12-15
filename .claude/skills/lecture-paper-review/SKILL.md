@@ -18,7 +18,8 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 4. **논문–코드 대조**: shape, 정규화·활성화·skip 순서, stop-gradient, 손실 가중치·reduction·마스킹, 옵티마이저·학습률·배치·정밀도·스텝 수, **학습 경로와 추론 경로의 차이**(teacher forcing, EMA, DDIM 등). 다르면 `arch.json`의 `discrepancies`.
 5. **맥락**: 직전 선행 연구 1–3편, 주요 후속 연구 2–4편 (Semantic Scholar/OpenAlex).
 
-### 1.2 유튜브 조사 (필수, `youtube-research` 스킬)
+### 1.2 유튜브 조사 (새 지식이 필요할 때만, `youtube-research` 스킬)
+- 사용자가 직접 만든 시스템을 설명하는 강의면 생략하고 그 사실을 `sources/index.json`에 남긴다(스킬 1절).
 - 1.1과 병렬로 유튜브 조사 세션(`claude -p`)을 띄운다. 검색어: 논문명 + explained, 약칭 + architecture, 저자 발표 영상.
 - 특히 받아 올 것: **20초 장난감 반례**(T5: 기존 방법이 왜 실패하나를 2D 점 몇 개로), 청취자가 가장 헷갈리는 수식 항, 구조를 거시 → 미시(S1)로 푸는 순서, 학습/추론 차이를 보여 주는 방법.
 
