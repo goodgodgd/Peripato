@@ -32,7 +32,7 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 | "강화학습 기초", "SLAM 입문" 같은 분야 | 원천 이론 (시리즈) | `lecture-theory` |
 | 도구·프레임워크 ("PyTorch", "ROS 2", "Hydra") | 기술 스택 | `lecture-stack` |
 
-모든 유형에서 함께 쓰는 스킬: **`youtube-research`(Claude 헤드리스 세션으로 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·시각화 문법·검수), `concept-viz`(개념 종류별 시각 패턴·연출 원칙·구현 기법), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
+모든 유형에서 함께 쓰는 스킬: **`youtube-research`(Claude 헤드리스 세션으로 유튜브 조사, 필수)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·움직임 점검·검수), `concept-viz`(그림 패턴 번호·움직임 처방·연출 원칙·구현 기법), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
 각 유형 스킬은 **1. 자료조사 방법**과 **2. 강의 구현 방법**으로 되어 있다. 그 순서대로 따른다.
 유형이 애매하면 가장 가까운 것을 고르고 `outline.json`의 `type_reason`에 이유를 적는다. 사용자에게 묻지 않는다.
 
@@ -44,7 +44,7 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
 4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.
-5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·시각화 패턴·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
+5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·`pattern`(concept-viz 번호)·`motion`(움직임 처방 id, 개념 장면은 필수)·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
 6. `scenes/sNN/script.json` — 2인 대본 (`dialogue-script`). 꼭 기억할 내용이 있는 페이지에만 `takeaway`(한 줄 요약)를, 개념 2–4페이지마다 `quiz`(터치 객관식)를 더한다 (`recall-aids`). 모든 페이지에 넣지 않는다.
    **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이를 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/templates.html`에 더한다 (모든 강의 유형이 같이 쓰는 목록 하나).

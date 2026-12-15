@@ -204,6 +204,7 @@
 .slide.active .a3{animation:pp-rise .5s both .55s}
 .slide.active .a4{animation:pp-rise .5s both .8s}
 .slide.active .a5{animation:pp-rise .5s both 1.05s}
+.slide.active .a6{animation:pp-rise .5s both 1.3s}
 .slide.active .f1{animation:pp-fade .5s both .05s}
 .slide.active .f2{animation:pp-fade .5s both .3s}
 .slide.active .f3{animation:pp-fade .5s both .55s}
@@ -277,3 +278,31 @@
 @keyframes mv-spin{from{transform:rotate(var(--from,-360deg))}to{transform:rotate(0deg)}}
 @keyframes mv-pulse{0%,100%{opacity:1}50%{opacity:.25}}
 @keyframes mv-count{from{--mvn:var(--from,0)}}
+/* added 2026-12-16 (concept-viz 6절 motion prescriptions): more parts on the same audio clock, same timing variables.
+   Defaults follow research/13 3.2: fade ~.37s, short moves .2-.6s, flash .2 in + .2 hold + .4 back, sweep ~.7s.
+   mv-fade appears without the scale of mv-in; mv-dim ends at 20% (the wrong alternative of "instead-of");
+   mv-shift arrives from (--dx,--dy); mv-flash briefly takes --fc (default the error colour) and returns;
+   mv-sweep runs a highlighter band left to right; mv-ghost sits at 30% before turning solid;
+   mv-lit lights an item for a moment (a reading cursor when staggered by --d) and lets it go. */
+.slide .mv-fade,.slide .mv-dim,.slide .mv-shift,.slide .mv-flash,.slide .mv-sweep,.slide .mv-ghost,.slide .mv-lit{animation-duration:var(--dur,.4s);animation-delay:var(--d,0s);animation-iteration-count:var(--rep,1);animation-timing-function:var(--ease,ease-in-out);animation-fill-mode:both}
+.slide svg .mv-shift{transform-box:fill-box}
+.slide .mv-fade{animation-name:mv-fade}
+.slide .mv-dim{animation-name:mv-dim;opacity:.2}
+.slide .mv-shift{animation-name:mv-shift;animation-duration:var(--dur,.6s)}
+.slide .mv-flash{animation-name:mv-flash;animation-duration:var(--dur,.8s)}
+.slide .mv-sweep{animation-name:mv-sweep;animation-duration:var(--dur,.7s);background-image:linear-gradient(var(--ac-soft),var(--ac-soft));background-repeat:no-repeat;background-size:100% 100%}
+.slide .mv-ghost{animation-name:mv-ghost;animation-duration:var(--dur,2s)}
+.slide .mv-lit{animation-name:mv-lit;animation-duration:var(--dur,.5s)}
+@keyframes mv-fade{from{opacity:0}}
+@keyframes mv-dim{from{opacity:1}to{opacity:.2}}
+@keyframes mv-shift{from{transform:translate(var(--dx,0px),var(--dy,0px))}}
+@keyframes mv-flash{25%,50%{color:var(--fc,var(--bad));fill:var(--fc,var(--bad))}}
+@keyframes mv-sweep{from{background-size:0% 100%}}
+@keyframes mv-ghost{0%{opacity:0}15%,65%{opacity:.3}100%{opacity:1}}
+@keyframes mv-lit{15%,70%{background-color:var(--ac-soft);box-shadow:inset 0 0 0 3px var(--ac);fill:var(--ac-soft);stroke:var(--ac)}}
+/* added 2026-12-16 (template 코드와 설명): a highlighter band with an accent underline, for code lines.
+   On the dark themes --ac-soft alone is close to the card colour; the underline keeps the marked line readable.
+   Both layers sweep with mv-sweep (background-size). */
+.slide .mv-sweep.ul{background-image:linear-gradient(to top,var(--ac) 3px,transparent 3px),linear-gradient(var(--ac-soft),var(--ac-soft))}
+/* added 2026-12-16 (template 막대 비교): a bar row lit by mv-lit gets 12px room inside its box, same content box */
+.slide .br.mv-lit{margin:0 -12px;padding:0 12px}

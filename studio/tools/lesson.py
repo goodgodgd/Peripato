@@ -289,6 +289,125 @@ def shots(d, only=(), at=()):
     print('\n'.join(map(str, made)))
 
 
+# Motion prescriptions (concept-viz 6절, research/13 2절): the outline's scene "motion" names one or more of these ids.
+# The skill's table explains each one (when / how / example); tests check that both list the same ids.
+RX = {
+    'focus-shift': '강조 이동', 'flash-value': '놀라운 값 잠깐 빨갛게', 'highlighter': '형광펜 쓸기',
+    'growing-pipeline': '자라는 파이프라인', 'data-move': '데이터 이동', 'rail-travel': '레일 그리고 → 이동 → 지우기',
+    'pass-through': '지나가며 켜기', 'fan-out': '하나가 여럿으로',
+    'instead-of': '원래라면 → 실제로는', 'fix-in-place': '제자리 고치기', 'step-aside': '자리 비켜 비교',
+    'one-side-grows': '한쪽만 자라는 대비',
+    'scan-cursor': '훑는 읽기 커서', 'repeat-count': '반복과 횟수 배지', 'param-motion': '매개변수가 움직임을 바꿈',
+    'unroll-loop': '고리 펼치기', 'linked-gauges': '함께 움직이는 계기', 'bars-plateau': '막대 차례로 세우고 정체선',
+    'ghost-to-solid': '유령 → 실체', 'metaphor-swap': '비유 ↔ 추상', 'metaphor-pills': '비유 대응 알약',
+    'code-to-figure': '코드 줄 ↔ 그림 잇기', 'clause-reading': '질의를 절마다 읽기',
+    'filling-output': '차오르는 출력과 성공 표시', 'running-ledger': '말하는 대로 쌓이는 장부',
+    'card-fold': '출처 카드 접어 올리기', 'process': '과정 재생',
+}
+RX_LATER = {'zoom-in-out': '확대 → 변경 → 축소 (2단계: 플레이어 카메라)',
+            'evidence-zoom': '증거 확대와 판정 알약 (2단계: 플레이어 카메라)',
+            'line-to-ring': '일렬 → 원 재배치 (3단계: 같은 요소의 두 자리)'}
+# Pattern numbers (concept-viz 2절). Concept scenes (structure, flow, matrix, probability, change, comparison,
+# analogy, equation) must move; K (code) and N (cover, checkpoint, recap, funnel, settings list) need not.
+CONCEPT_FAMILIES = 'SFMPTCAE'
+PATTERN_NO = re.compile(r'^\s*([SFMPTCAEKN])(\d+)(?!\d)')   # not \b: '번호 이름' may come unspaced ('F1흐름선')
+MOTION_RULES_FROM = '2026.12.17'   # lectures started from this day are held to the motion rules from the start
+
+
+def motion_strict(d):
+    """New work fails the motion rules; an episode that was packaged before they existed only gets warnings.
+    New = the lecture folder (atelier/YYYY.MM.DD_<id>/episodes/NN) starts on or after MOTION_RULES_FROM, or the
+    episode has not been packaged yet (a new episode of an old series, a new folder without a date). A packaged
+    folder without a date (the older layout, a published copy under data/lessons/) is old work: warnings only."""
+    d = pathlib.Path(d)
+    lecture = d.parent.parent.name if d.parent.name == 'episodes' else d.name
+    m = re.match(r'^(\d{4}\.\d{2}\.\d{2})_', lecture)
+    if m and m.group(1) >= MOTION_RULES_FROM:
+        return True
+    return not (d / 'build' / 'lesson.json').exists()
+
+
+def mv_parts():
+    """The mv-* class names the themes define (design/themes/base.css): a class outside this list moves nothing."""
+    return set(re.findall(r'\.(mv-[a-z]+)\b', (THEMES / 'base.css').read_text(encoding='utf-8')))
+
+
+def has_motion(frag):
+    """Real motion on the audio clock: an mv-* part the themes define inside (or on) a [data-play] element, or a
+    [data-play] element in a scene that defines its own @keyframes (concept-viz 4.7)."""
+    from html.parser import HTMLParser
+    VOID = ('area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr')
+    parts = mv_parts()
+
+    class P(HTMLParser):
+        found = False
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            play = 'data-play' in a or bool(self.stack and self.stack[-1][1])
+            if tag not in VOID:
+                self.stack.append((tag, play))
+            if play and parts & set((a.get('class') or '').split()):
+                self.found = True
+
+        def handle_endtag(self, tag):
+            # close up to the element of that name, so an unclosed <li>/<p> inside closes with its parent
+            if tag not in (t for t, _ in self.stack):     # a void element or a stray end tag
+                return
+            while self.stack.pop()[0] != tag:
+                pass
+
+    p = P()
+    p.stack = []
+    p.feed(frag)
+    return p.found or ('data-play="' in frag and '@keyframes' in frag)
+
+
+def hl_moves(frag):
+    """focus-shift: the highlight lands on things at two or more different steps."""
+    ks = set()
+    for x in re.findall(r'data-hl="([\d,]+)"', frag) + re.findall(r'\\htmlData\{hl=([\d,]+)\}', frag):
+        ks |= {int(y) for y in x.split(',')}
+    return len(ks) >= 2
+
+
+def motion_problems(sid, sc, frag):
+    """What is wrong with one outline scene's pattern and motion against its scene.html. Returns (problems, moves):
+    moves is None for a scene that is not a concept scene, else whether it really moves."""
+    probs = []
+    pat = str(sc.get('pattern') or '')
+    m = PATTERN_NO.match(pat)
+    if not m:
+        return ['%s: pattern %r is not a concept-viz number (S1-E3, K1, N1-N5; concept-viz 2절)' % (sid, pat[:40])], None
+    concept = m.group(1) in CONCEPT_FAMILIES
+    mo = sc.get('motion')
+    if isinstance(mo, dict):     # the first moving lectures (2026-12-11) described motion as {what, teaches}
+        return ['%s: motion is a description object; name prescription ids instead, e.g. "process" (concept-viz 6절)'
+                % sid], (has_motion(frag) if concept else None)
+    if isinstance(mo, str):
+        mo = [mo]
+    if mo is not None and not (isinstance(mo, list) and all(isinstance(x, str) for x in mo)):
+        return ['%s: motion must be a prescription id or a list of them, e.g. "data-move" (concept-viz 6절)' % sid], \
+            (False if concept else None)
+    # "static: <reason>" says on purpose that a scene does not move (research/13 7.1); a concept scene still must
+    mo = [x.strip() for x in mo or [] if x.strip() and not re.match(r'(static|정지)\b', x.strip())]
+    for x in mo:
+        if x in RX_LATER:
+            probs.append('%s: motion %r is %s; pick one that works now' % (sid, x, RX_LATER[x]))
+        elif x not in RX:
+            probs.append('%s: motion %r is not a prescription (concept-viz 6절)' % (sid, x))
+    moving = [x for x in mo if x in RX and x != 'focus-shift']
+    if moving and not has_motion(frag):
+        probs.append('%s: motion %s but scene.html has no motion (an mv-* part or @keyframes inside a [data-play] element)'
+                     % (sid, ', '.join(moving)))
+    if 'focus-shift' in mo and not hl_moves(frag):
+        probs.append('%s: motion focus-shift but data-hl lands on fewer than two steps' % sid)
+    if concept and not moving:
+        probs.append('%s: %s is a concept scene; give it a motion prescription other than focus-shift (concept-viz 6절)'
+                     % (sid, m.group(0).strip()))
+    return probs, (bool(moving) and has_motion(frag)) if concept else None
+
+
 SCREEN_WORDS = ['보듯', '보시면', '여기 보', '왼쪽', '오른쪽', '위쪽', '아래에', '화면에', '빨간', '파란', '그림은', '표는']
 
 
@@ -402,6 +521,18 @@ def lint(d):
         extra = sorted(used - have)
         if extra:
             probs.append('%s: cues %s have nothing in scene.html' % (sd.name, extra))
+    warns = []
+    if outline.get('scenes'):
+        strict = motion_strict(d)
+        n_con = n_mov = 0
+        for sc in outline['scenes']:
+            sid = str(sc.get('id', '?'))
+            hp = d / 'scenes' / sid / 'scene.html'
+            mp, moves = motion_problems(sid, sc, hp.read_text(encoding='utf-8') if hp.exists() else '')
+            (probs if strict else warns).extend(mp)
+            if moves is not None:
+                n_con += 1
+                n_mov += moves
     tot = sum(chars.values()) or 1
     ratio = chars['pato'] / tot
     print('pato ratio %.0f%% (target 20-25%%)' % (ratio * 100))
@@ -411,7 +542,12 @@ def lint(d):
         probs.append('takeaway on almost every page: keep it for pages with something that must be remembered')
     if len(answers) >= 3 and len(set(answers)) == 1:
         probs.append('every quiz has the same answer position (%d): vary it' % (answers[0] + 1))
+    if outline.get('scenes'):
+        print('motion on %d/%d concept scenes%s (concept-viz 6절)'
+              % (n_mov, n_con, '' if strict else '; packaged before %s: motion rules are warnings' % MOTION_RULES_FROM))
     print('\n'.join(probs) if probs else 'LINT CLEAN')
+    for w in warns:
+        print('warn ' + w)
 
 
 if __name__ == '__main__':
