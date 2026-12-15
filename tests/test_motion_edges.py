@@ -512,6 +512,31 @@ class ClipStartingAtZero(unittest.TestCase):
         res = M.compare(fade_in(10, False), fade_in(1, True), 'area')
         self.assertIsNotNone(res)
 
+    def test_an_unseen_first_frame_does_not_excuse_an_element_that_appears_half_way(self):
+        for blank in (1, 4):
+            half_way = [row(round(i / 30, 4)) for i in range(blank)] + [
+                row(round(i / 30, 4), x0=0.1, x1=round(0.1 + 0.5 * min(0.5 + (i - blank) / 30, 1), 4), area=0.01)
+                for i in range(blank, 60)]
+            with self.assertRaises(ValueError, msg='%d unseen frames' % blank):
+                M.compare(growing_bar(10), half_way, 'x1')
+
+    def test_a_path_has_no_unseen_start_to_excuse_a_cut(self):
+        def dot(first_move, blank_first):
+            rows = []
+            for i in range(60):
+                x = 0.2 + 0.4 * min(max((i - first_move) / 15, 0), 1)
+                rows.append(row(0.0) if blank_first and i == 0 else row(round(i / 30, 4), cx=round(x, 4), cy=0.5))
+            return rows
+        self.assertIsNotNone(M.compare(dot(10, False), dot(10, False), path=True))
+        with self.assertRaises(ValueError):
+            M.compare(dot(10, False), dot(1, True), path=True)
+
+    def test_a_centroid_has_no_born_value_so_an_unseen_first_frame_excuses_nothing(self):
+        o = [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 10) / 15, 0), 1)) for i in range(60)]
+        moving = [row(0.0)] + [row(round(i / 30, 4), cx=0.2 + 0.6 * min(max((i - 1) / 15, 0), 1)) for i in range(1, 60)]
+        with self.assertRaises(ValueError):
+            M.compare(o, moving, 'cx')
+
     def test_a_visible_first_frame_that_is_already_moving_is_still_a_cut(self):
         with self.assertRaises(ValueError):
             M.compare(growing_bar(10), growing_bar(-5), 'x1')
