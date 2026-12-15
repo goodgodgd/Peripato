@@ -3,7 +3,7 @@
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
 Every test works in a temporary folder; nothing reads atelier/ or data/.
 """
-import contextlib, io, json, pathlib, re, sys, tempfile, unittest
+import contextlib, io, json, pathlib, re, shutil, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
@@ -200,6 +200,37 @@ class DeckHighlight(unittest.TestCase):
     def test_body_without_data_hl_is_unchanged(self):
         body = '<div class="card">a</div><svg><rect class="bx"/></svg>'
         self.assertEqual(self.last_hl(body), body)
+
+
+@unittest.skipUnless(shutil.which('google-chrome'), 'needs google-chrome (lesson.py check)')
+class CheckSeesMotion(unittest.TestCase):
+    """lesson.py check (themes/check.js) reads a cross-fade in .swap as one card at a time: an mv-out part is off
+    screen from its [data-play] step, an mv-fade part on screen from it (concept-viz 6절 fix-in-place)."""
+
+    def check(self, old_cls, new_cls, play=' data-play="2"'):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / '2026.12.17_swap' / 'episodes' / '01'
+        (d / 'scenes' / 's01').mkdir(parents=True)
+        (d / 'scenes' / 's01' / 'scene.html').write_text(
+            '<section class="slide"><h2>제목</h2><div class="body"><div class="swap"%s style="height:200px">'
+            '<div class="card bad %s"><pre>lr = 1e-1</pre></div><div class="card good %s"><pre>lr = 1e-4</pre></div>'
+            '</div></div></section>' % (play, old_cls, new_cls), encoding='utf-8')
+        (d / 'scenes' / 's01' / 'script.json').write_text(json.dumps(
+            {'lines': [{'who': 'peri', 'text': '가.'}, {'who': 'peri', 'text': '나.', 'cue': 2}]}), encoding='utf-8')
+        (d / 'outline.json').write_text(json.dumps({'type': 'theory', 'scenes': [{'id': 's01'}]}), encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            ok = L.check(d)
+        return ok, buf.getvalue()
+
+    def test_cross_fade_is_clean_and_plain_overlap_is_not(self):
+        self.assertEqual(self.check('mv-out', 'mv-fade'), (True, 'CLEAN\n'))
+        ok, out = self.check('', '')
+        self.assertFalse(ok)
+        self.assertIn('OVERLAP s01', out)
+        ok, out = self.check('mv-out', '')       # the new card is there from the start: overlaps the old one
+        self.assertFalse(ok)
+        self.assertIn('OVERLAP s01', out)
 
 
 if __name__ == '__main__':

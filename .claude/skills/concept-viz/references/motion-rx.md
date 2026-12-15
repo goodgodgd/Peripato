@@ -8,7 +8,7 @@
 - **박자**: 첫 움직임은 `--d:.25s` (문장 시작 뒤 0.2–0.3초). 같은 단계의 뒤따르는 움직임은 앞의 `--d + --dur`에서 시작한다.
 - **길이**: 페이드 .37s, 국소 변형 .47s, 이동 .6s(데이터 이동은 .6–3s), 과정 4–12s.
 - **곡선**: 기본(대칭 ease-in-out)을 그대로 둔다. 등장만 `--ease:cubic-bezier(.33,1,.68,1)`(out-cubic)를 쓸 수 있다. 한 강의 안에서 섞지 않는다.
-- 처음부터 보이는 부품(`mv-path`의 점, `mv-shift`, `mv-count`, `mv-lit`의 대상)이 그 단계 전에는 없어야 하면 `data-in="k"`도 단다. `mv-in`·`mv-fade`·`mv-draw`·`mv-grow`·`mv-ghost`는 시작 전 모습이 비어 있어 `data-in`이 필요 없다.
+- 처음부터 보이는 부품(`mv-path`의 점, `mv-shift`, `mv-count`, `mv-lit`의 대상)이 그 단계 전에는 없어야 하면 `data-in="k"`도 단다. `mv-in`·`mv-fade`·`mv-draw`·`mv-grow`·`mv-ghost`는 시작 전 모습이 비어 있어 `data-in`이 필요 없다. `lesson.py check`(겹침 검사)도 그렇게 본다: `mv-in`·`mv-fade`·`mv-grow`는 그 `data-play` 단계부터, `mv-out`은 그 단계 전까지만 화면에 있다. 그래서 `.swap` 안의 교차 페이드는 겹침이 아니다.
 - 평소 스타일 = 끝난 그림. 끝난 그림만 봐도 결론이 보여야 한다(썸네일, 되감기 직후, `check`).
 
 ## 시선 이끌기

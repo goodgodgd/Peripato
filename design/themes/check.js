@@ -1,6 +1,11 @@
 window.addEventListener('load',function(){setTimeout(function(){
-// visible step range [in, out) from data-in / data-out on the element and its ancestors
-function life(e){var i=0,o=1e9;for(var x=e;x&&x.getAttribute;x=x.parentNode){var n=x.getAttribute('data-in'),f=x.getAttribute('data-out');if(n!=null)i=Math.max(i,+n);if(f!=null)o=Math.min(o,+f)}return[i,o]}
+// visible step range [in, out) from data-in / data-out on the element and its ancestors. Motion parts count too
+// (concept-viz 6절): one that starts empty (mv-in, mv-fade, mv-grow) is on screen from the step of its nearest
+// [data-play], one that ends transparent (mv-out) is off screen from it (no [data-play]: the scene start, step 0)
+function life(e){var i=0,o=1e9,mi=false,mo=false;for(var x=e;x&&x.getAttribute;x=x.parentNode){var n=x.getAttribute('data-in'),f=x.getAttribute('data-out'),p=x.getAttribute('data-play'),c=x.classList;
+if(n!=null)i=Math.max(i,+n);if(f!=null)o=Math.min(o,+f);
+if(c&&(c.contains('mv-in')||c.contains('mv-fade')||c.contains('mv-grow')||c.contains('mv-growy')))mi=true;if(c&&c.contains('mv-out'))mo=true;
+if(p!=null){if(mi)i=Math.max(i,+p);if(mo)o=Math.min(o,+p);mi=mo=false}}if(mo)o=0;return[i,o]}
 var out=[],stage=document.getElementById('pp-stage');stage.style.transform='none';
 var slides=[].slice.call(stage.querySelectorAll(':scope>.slide'));
 slides.forEach(function(s,si){
