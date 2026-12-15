@@ -260,9 +260,13 @@ def compare(orig, repro, metric='x1', win=None, path=False):
         else:
             t, p = progress(rows, metric)
             vals = None
-        key = 'cx' if path else metric
-        unseen_start = first_unseen(rows, key)
-        if p is not None and max(0 if unseen_start else np.ptp(p[:3]), np.ptp(p[-3:])) > 0.04:
+        # unseen in the first frame = born there, but only if it shows up near its start value: an element that
+        # appears already half-way (a cut, or hidden by something else) is still a cut. A path starts at its
+        # first visible frame and a centroid has no born value, so neither has an unseen start.
+        unseen_start = not path and metric not in ('cx', 'cy') and first_unseen(rows, metric)
+        appears_late = bool(unseen_start and p is not None and float(
+            p[next(i for i, r in enumerate(rows) if not first_unseen([r], metric))]) > 0.25)
+        if p is not None and (appears_late or max(0 if unseen_start else np.ptp(p[:3]), np.ptp(p[-3:])) > 0.04):
             raise ValueError('the window (or clip) cuts the motion: the first or last 3 frames are still moving, so '
                              '0%% and 100%% are wrong and the curves would agree by construction; widen --win so '
                              'that still frames come before and after the motion (metric %s)'
