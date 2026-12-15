@@ -107,9 +107,17 @@ def measure(rgb, roi, color=None, tol=40, bright=None):
                 y1=fy(ys.max() + 1), cx=fx(xs.mean()), cy=fy(ys.mean()), lum=lum)
 
 
+def first_unseen(rows, metric):
+    """True when the element is not visible in the first frame (area 0, or an empty coordinate)."""
+    if not rows:
+        return False
+    return rows[0][metric] == '' or (metric == 'area' and float(rows[0]['area']) == 0)
+
+
 def progress(rows, metric):
     """Times and 0..1 progress of `metric` from its start to its end value, each the median of the first / last
-    3 frames so that one noisy end frame does not move the scale (give a window with still frames on both sides).
+    3 frames so that one noisy end frame does not move the scale (give a window with still frames on both sides;
+    a clip whose first frame has the element unseen, such as a reproduction's shots from 0 s, starts at its born value).
     A frame where the element is not visible counts as zero size: area 0; an edge sits where the box was born:
     on the opposite edge of the first visible box when that edge stays put (a bar growing right from x0 has
     x1 = x0 before it shows), on its centre when both edges move (scale from the centre); a centroid takes its
@@ -130,9 +138,12 @@ def progress(rows, metric):
                 else float(seen[opposite[metric]]))
     else:
         fill = v[~np.isnan(v)][0]
+    unseen_start = first_unseen(rows, metric)
     v[np.isnan(v)] = fill
     k = min(3, len(v))
-    v0, v1 = float(np.median(v[:k])), float(np.median(v[-k:]))
+    # an element unseen in the first frame starts exactly at its born value, even if it moves from frame 2 on
+    v0 = fill if unseen_start else float(np.median(v[:k]))
+    v1 = float(np.median(v[-k:]))
     if abs(v1 - v0) < 1e-9:
         return t, None
     return t, (v - v0) / (v1 - v0)
@@ -249,7 +260,9 @@ def compare(orig, repro, metric='x1', win=None, path=False):
         else:
             t, p = progress(rows, metric)
             vals = None
-        if p is not None and max(np.ptp(p[:3]), np.ptp(p[-3:])) > 0.04:
+        key = 'cx' if path else metric
+        unseen_start = first_unseen(rows, key)
+        if p is not None and max(0 if unseen_start else np.ptp(p[:3]), np.ptp(p[-3:])) > 0.04:
             raise ValueError('the window (or clip) cuts the motion: the first or last 3 frames are still moving, so '
                              '0%% and 100%% are wrong and the curves would agree by construction; widen --win so '
                              'that still frames come before and after the motion (metric %s)'
@@ -280,12 +293,30 @@ def compare(orig, repro, metric='x1', win=None, path=False):
                 span_ratio=round(float(sr / so), 2) if so else None)
 
 
+def _moves(rows, metric, win, path):
+    if win:
+        rows = [r for r in rows if win[0] <= r['t'] <= win[1]]
+    try:
+        p = path_progress(rows)[1] if path else progress(rows, metric)[1]
+    except (ValueError, StopIteration, IndexError):
+        return False
+    return p is not None
+
+
 def cmd_compare(a):
     win = tuple(float(v) for v in a.win.split(',')) if a.win else None
+    orig, repro = read_rows(a.orig), read_rows(a.repro)
     try:
-        print(compare(read_rows(a.orig), read_rows(a.repro), a.metric, win, a.path))
+        res = compare(orig, repro, a.metric, win, a.path)
     except ValueError as e:
         sys.exit('compare: %s' % e)
+    if res is None:
+        what = 'path' if a.path else a.metric
+        sys.exit('compare: no motion to compare in %s of metric %s (it never changes, or is never visible in the '
+                 'window): check --metric, --roi/--color of the track, and --win' % (
+                     ' and '.join(n for n, rows in (('orig', orig), ('repro', repro)) if not _moves(rows, a.metric, win, a.path))
+                     or 'orig or repro', what))
+    print(res)
 
 
 # ---------------------------------------------------------------- shots

@@ -1,6 +1,6 @@
 ---
 name: youtube-research
-description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴다. 별도 Claude 세션(claude -p, sonnet)을 백그라운드로 띄워 유튜브에서 같은 주제를 잘 설명·시각화한 영상을 조사하고, 설명 순서·비유·오개념·시각화 패턴을 sources/youtube_research.json으로 받는다. 1차 원천 조사와 병렬로 돌린다.
+description: Peripato 강의의 자료조사 단계에서, 같은 주제를 이미 잘 설명한 영상이 있어 새 지식이 필요할 때 쓴다(사용자가 직접 만든 시스템을 설명하는 강의는 생략). 별도 Claude 세션(claude -p, sonnet)을 백그라운드로 띄워 유튜브에서 같은 주제를 잘 설명·시각화한 영상을 조사하고, 설명 순서·비유·오개념·시각화 패턴을 sources/youtube_research.json으로 받는다. 1차 원천 조사와 병렬로 돌린다.
 ---
 
 # 유튜브 조사 (Claude 헤드리스 세션)
@@ -9,7 +9,8 @@ description: 모든 Peripato 강의의 자료조사 단계에서 반드시 쓴�
 
 ## 1. 언제·어떻게 부르나
 
-- **모든 강의 유형에서 필수.** 1차 원천 조사를 시작하면서 백그라운드로 함께 띄운다.
+- **새 지식이 필요한 강의에서만 한다** (사용자 결정, 2026-12-04). 논문·이론·외부 도구처럼 설명 순서·비유·오해를 남에게서 배울 것이 있으면 1차 원천 조사를 시작하면서 백그라운드로 함께 띄운다.
+- **생략하는 경우**: 사용자가 직접 만든 시스템(Murmur, Peripato 등)을 설명하는 강의처럼 저장소·문서만 보면 되는 강의. 생략하면 `sources/index.json`에 `youtube_session: null`과 `youtube_skipped: "이유"`를 남기고, `youtube_research.json`은 만들지 않으며, `outline.json`의 `warnings`에는 아무것도 넣지 않는다(실패가 아니다). 애매하면 사용자에게 묻는다.
 - 실행 방식은 **별도 Claude 헤드리스 세션**(`claude -p`)이다. 처음에는 antigravity(Gemini)에 맡겼지만, Gemini가 유튜브를 Claude보다 꼭 잘 보는 것은 아니어서 Claude로 바꿨다 (사용자 지시, 2026-12-04).
 - 명령 (bash 도구의 백그라운드 실행으로 띄우고, 끝나면 알림을 받는다):
   ```bash

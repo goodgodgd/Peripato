@@ -76,29 +76,30 @@
 
 ---
 
-## Peripato에 바로 반영할 결정 후보
+## 지금 결정과 다음 일
 
-### A. Phase 0 착수 전 즉시 반영 (아키텍처·정책 핵심)
-1. **구독 계정 vs API 키 경계 명문화**:
-   - 본인(오너)의 강의 생성·Q&A는 구독 `claude -p`로 실행하되, **학생·연구실(tailnet 공유 사용자)에게는 생성된 정적 강의·재생목록 열람만 기본 허용**하고, 향후 타인용 Q&A를 열 경우 `ANTHROPIC_API_KEY` 백엔드로 라우팅하도록 인터페이스 분리.
-2. **TTS 2-Track + Phase 0 블라인드 청취 테스트**:
-   - Murmur의 `Supertonic 3(8713)`과 `Fish Audio S2 Pro(8716)`를 모두 OpenAI 호환 엔드포인트로 연결해 두고, [01_tts.md](01_tts.md)의 표준 대본 3종(논문 개념·2인 맞장구·아이용)을 생성해 직접 청취 후 주력 엔진 확정.
-3. **문장 분할 TTS + 발음 치환 텍스트 기반 정렬 파이프라인**:
-   - 문장 경계는 WAV 길이 합산(오차 0ms)으로 확정하고, 문장 내부 큐가 있는 문장만 **발음 치환 텍스트**로 Phase 0(`faster-whisper` 8701) → 고도화(`whisperx.align()` `kresnik`) 정렬 적용.
-4. **Tailscale Serve 보안 + 권한 이중 계층 + 하이브리드 `device_id`**:
-   - FastAPI 서버 `127.0.0.1` 전용 바인딩, 태그된 클라이언트 차단, SQLite에 `playlists`, `playlist_shares(user_login, role)`, `watch_progress(user_login, device_id, lecture_id, position_sec)` 테이블 설계.
-5. **모바일 백그라운드 재동기화 & 차량 블루투스 매핑 규약**:
-   - `window.scene.seek(audio.currentTime)`를 `visibilitychange` 이벤트에 강제 연결, Media Session API 액션 핸들러 구현(차량별 `nexttrack` = 챕터 이동 vs 10초 이동 토글 옵션 포함), 다운로드 시 `navigator.storage.persist()` 호출.
+각 항목의 근거는 괄호의 문서다. 12–14는 문서 맨 앞 "지금 유효한 결정"이 기준이고, 스킬이 문서보다 우선한다.
 
-### B. `studio/CLAUDE.md` 및 스킬에 바로 반영할 콘텐츠 규칙
-6. **`claude -p` 실행 규약**:
-   - `--bare` 금지, 강의/장면별 격리 디렉터리 실행, 개요(`--json-schema`) → 장면별 체크포인트 분할 생성, Q&A 기본 `--no-session-persistence` / "깊게 파기" `--resume <id> --fork-session`.
-7. **논문·코드 분석 IR 및 시각화 규칙**:
-   - `paperswithcode.co` + HF Daily Papers → arXiv `.tex` → GitHub 폴백으로 코드 확보 → **Architecture IR(JSON)** 생성(논문-코드 불일치 명시) → **인라인 SVG + GSAP(`paused: true`) + KaTeX**로 `seek(t)` 구현.
-8. **대본 작성 가드레일 (성인 2인 / 아이용 분리)**:
-   - 성인: 시각 의존 표현 금지, 보조 화자 20~25% 이내·주제 직결 개입만 허용, 3~5분 단위 요약.
-   - 아이(만 4·6세): 컷 전환 최소 20~34초 이상, 질문 후 4~5초 멈춤(pause-and-wait), 방글이·칙칙이·찌릿이 캐릭터 + 형제 동시 시청 2단 구조(공통 4~5분 + 첫째 심화 2.5~3분).
+### 서버·인프라 (01–06)
+1. **구독 계정 vs API 키 경계**: 본인의 강의 생성·Q&A는 구독 `claude -p`, 학생·연구실에는 만들어진 강의 열람만 연다. 타인용 Q&A를 열면 `ANTHROPIC_API_KEY` 백엔드로 나눈다. ([03](03_claude_headless.md))
+2. **TTS**: Supertonic 3(8713)와 Fish S2 Pro(8716)를 OpenAI 호환 엔드포인트로 두고 직접 들어 보고 고른다. ([01](01_tts.md))
+3. **문장 단위 TTS + 발음 치환 텍스트 정렬**: 문장 경계는 WAV 길이 합, 문장 안 큐는 치환 텍스트로 정렬한다(`faster-whisper` 8701 → `whisperx.align()`). ([02](02_forced_alignment.md))
+4. **Tailscale Serve + 권한 이중 계층 + `device_id`**: 서버는 `127.0.0.1`만, 공유 권한은 SQLite, 진도는 기기 UUID. ([06](06_web_app.md))
+5. **모바일 재동기화**: `visibilitychange`에서 `seek(audio.currentTime)`, Media Session, `navigator.storage.persist()`. ([06](06_web_app.md))
+6. **`claude -p` 실행 규약**: `--bare` 금지, 강의별 격리 폴더, 개요(`--json-schema`) → 장면별 체크포인트. ([03](03_claude_headless.md))
+7. **논문·코드 구조도**: 논문 그림·공식 코드·참조 코드를 대조한 Architecture IR(JSON) → 인라인 SVG. ([04](04_paper_code_pipeline.md), 스킬 `arch-diagram`)
 
-### C. 추후 고도화 / RTX 3090 이전 시 검토 후보
-9. **RTX 3090(24GB) 이전 시 TTS 업그레이드**: 장편 2인 대화 네이티브 모델인 **MOSS-TTSD v1.0(Apache 2.0)** 또는 **Higgs Audio v3** 벤치마크.
-10. **정렬 정밀도 업그레이드**: Phase 0 `faster-whisper`에서 `whisperx.align()` (`kresnik/wav2vec2-large-xlsr-korean`) 단독 모듈로 교체.
+### 강의 구성·대본 (12, 14)
+8. 한 편은 깨지는 작은 예 → 지도 → 작은 숫자 → 수식·코드 → 한계. 유형마다 대표 기법. ([12](12_lecture_structure.md) 1–2절)
+9. 파토는 20–25%, 오해 대신 말하기·비유·흐름 넘기기만. 귀로만 들어도 이해되는 문장 규칙. ([12](12_lecture_structure.md) 3–4절)
+10. 유튜브 조사는 **새 지식이 필요한 강의에서만** 한다. 직접 만든 시스템 강의는 생략. 가져오는 것은 순서·비유·오해·시각화 아이디어뿐. ([14](14_youtube_research_step.md))
+11. 아이 강의 유형은 뺐다. 05의 아이용 규칙은 참고 기록이다.
+
+### 장면의 그림과 움직임 (13)
+12. 엔진은 그대로(HTML 장면 + 오디오 시계), 움직임 처방·박자를 더한다. ([13](13_visualization_motion.md) 2–3절)
+13. 모션 처방은 3단계로 간다: 1단계 스킬·템플릿·검사(PR #38로 들어감), 2단계 플레이어 작은 확장, 3단계 검사와 연속성. ([13](13_visualization_motion.md) 7절)
+14. 예시 영상 재현은 `studio/tools/motion.py`와 `motion-reference.md` 절차로 한다. ([13](13_visualization_motion.md) 5절)
+
+### 나중에 (RTX 3090 이전 때)
+15. TTS 업그레이드: MOSS-TTSD v1.0, Higgs Audio v3 비교. ([01](01_tts.md))
+16. 정렬 정밀도 업그레이드: `whisperx.align()` 단독 모듈. ([02](02_forced_alignment.md))
