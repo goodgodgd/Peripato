@@ -385,5 +385,78 @@ class Commands(unittest.TestCase):
             self.assertIn('compare:', str(cm.exception))
 
 
+class MoreEdges(unittest.TestCase):
+    def run_main(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            M.main(list(argv))
+        return out.getvalue()
+
+    def numbered(self, d, n=12):
+        for i in range(1, n + 1):
+            a = blank()
+            a[40:50, 20:20 + 5 * i] = RED
+            Image.fromarray(a).save(pathlib.Path(d) / ('f_%05d.png' % i))
+
+    def test_region_top_edge_excludes_what_is_above_it(self):
+        a = blank()
+        a[10:20, 10:20] = RED
+        a[60:70, 10:20] = RED
+        r = M.measure(a, (0, 0.5, 1, 0.5), RED, 30)
+        self.assertEqual((r['y0'], r['y1']), (0.6, 0.7))
+
+    def test_default_tolerance_is_40_and_given_tolerance_wins(self):
+        a = blank()
+        a[10:20, 10:20] = (RED[0] + 40, RED[1], RED[2])
+        self.assertGreater(M.measure(a, (0, 0, 1, 1), RED)['area'], 0)
+        a[10:20, 10:20] = (RED[0] + 41, RED[1], RED[2])
+        self.assertEqual(M.measure(a, (0, 0, 1, 1), RED)['area'], 0.0)
+
+    def test_track_colour_hex_is_base_16_and_tol_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = blank()
+            a[40:50, 20:60] = (RED[0] + 40, RED[1], RED[2])
+            Image.fromarray(a).save(pathlib.Path(d) / 'f_00001.png')
+            hit = self.run_main('track', d, '--color', '#d66257').splitlines()[1]
+            self.assertEqual(hit.split(',')[1], '0.02')
+            miss = self.run_main('track', d, '--color', '#d66257', '--tol', '10').splitlines()[1]
+            self.assertEqual(miss.split(',')[1], '0.0')
+            near = self.run_main('track', d, '--color', '#fe6257', '--tol', '30').splitlines()[1]
+            self.assertEqual(near.split(',')[1], '0.02')
+
+    def test_track_frame_times_use_fps_30_unless_given(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.numbered(d, 31)
+            default = self.run_main('track', d, '--color', '#d66257', '--start', '1').splitlines()
+            self.assertEqual(default[-1].split(',')[0], '2.0')
+            fast = self.run_main('track', d, '--color', '#d66257', '--fps', '15').splitlines()
+            self.assertEqual(fast[-1].split(',')[0], '2.0')
+
+    def test_track_fit_prints_three_by_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(1, 31):
+                w = int(round(100 * float(M.ease('linear', (i - 10) / 10))))
+                a = blank()
+                if w:
+                    a[40:50, 20:20 + w] = RED
+                Image.fromarray(a).save(pathlib.Path(d) / ('f_%05d.png' % i))
+            out = self.run_main('track', d, '--color', '#d66257', '--fit', 'x1')
+            self.assertEqual(out.count("'easing'"), 3)
+
+    def test_path_progress_starts_at_zero_and_handles_late_motion(self):
+        rows = [row(0, cx=0.0, cy=0.0), row(1, cx=0.5, cy=0.0), row(2, cx=0.5, cy=1.0)]
+        self.assertEqual(float(M.path_progress(rows)[1][0]), 0.0)
+        late = [row(0, cx=0.1, cy=0.1), row(1, cx=0.1, cy=0.1), row(2, cx=0.6, cy=0.1)]
+        t, p, total = M.path_progress(late)
+        self.assertEqual([round(float(v), 6) for v in p], [0.0, 0.0, 1.0])
+        tiny = [row(0, cx=0.1, cy=0.1), row(1, cx=0.101, cy=0.1)]
+        self.assertIsNotNone(M.path_progress(tiny)[1])
+
+    def test_a_missing_subcommand_is_an_error(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                M.main([])
+
+
 if __name__ == '__main__':
     unittest.main()
