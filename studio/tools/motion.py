@@ -244,8 +244,18 @@ def compare(orig, repro, metric='x1', win=None, path=False):
 
     def curve(rows):
         if path:
-            return path_progress(rows)
-        t, p = progress(rows, metric)
+            t, p, total = path_progress(rows)
+            vals = total
+        else:
+            t, p = progress(rows, metric)
+            vals = None
+        if p is not None and max(np.ptp(p[:3]), np.ptp(p[-3:])) > 0.04:
+            raise ValueError('the window (or clip) cuts the motion: the first or last 3 frames are still moving, so '
+                             '0%% and 100%% are wrong and the curves would agree by construction; widen --win so '
+                             'that still frames come before and after the motion (metric %s)'
+                             % ('path' if path else metric))
+        if path:
+            return t, p, vals
         vals = [float(r[metric]) for r in rows if r[metric] != '']
         return t, p, (max(vals) - min(vals)) if vals else 0
 
