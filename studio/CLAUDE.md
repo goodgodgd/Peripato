@@ -66,5 +66,5 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 
 - 테마와 템플릿: `/home/ian/work/Peripato/design/themes/` (`index.html`, `TEMPLATES.md`, `README.md`)
 - 화면·슬라이드 시안: `/home/ian/work/Peripato/design/` (유형별 시청 화면 5종, 장면 예시)
-- 조사 근거: `/home/ian/work/Peripato/research/` (TTS, 강제 정렬, headless, 논문·코드 파이프라인, 강의 형식, 웹 앱, 07 유튜브 우수 사례·시각화 문법, 08 스킬 검토·유튜브 단계 설계, 09 유튜브 단계 시험 실행)
+- 조사 근거: `/home/ian/work/Peripato/research/` (TTS, 강제 정렬, headless, 논문·코드 파이프라인, 강의 형식, 웹 앱, 12 강의 구성·2인 대본, 13 장면의 그림과 움직임, 14 유튜브 조사 단계)
 - 전체 사양: `/home/ian/work/Peripato/SPEC.html` 6장 (강의 유형별 설계)

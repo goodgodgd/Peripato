@@ -2,7 +2,7 @@
 
 예시 영상(유튜브 해설 영상 등)에서 마음에 드는 움직임을 골라 **Peripato 장면(scene.html, `data-play`, 오디오 시계 `seek`)으로 다시 만드는 절차**다. 분석이 목표가 아니라 **재현**이 목표다. 그래서 끝은 "원본과 재현을 같은 시계에서 대조해 통과"다.
 
-근거: `research/11_video_analysis_tools.md` 7절 (IZYLqsy2A3o 움직임 3개, jBJPbYfbhuA 움직임 1묶음을 이 절차로 재현·대조, 2026-12-15). 결과 예시: `data/research/video-analysis/<영상id>/repro/`.
+근거: `research/13_visualization_motion.md` 5절 (IZYLqsy2A3o 움직임 3개, jBJPbYfbhuA 움직임 1묶음을 이 절차로 재현·대조, 2026-12-15). 결과 예시: `data/research/video-analysis/<영상id>/repro/`.
 
 ```
 예시 영상 → ① 받기·색인 → ② 고를 움직임 찾기 → ③ Gemini에 재현용 표 묻기 → ④ motion.py로 재기

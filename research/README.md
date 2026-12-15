@@ -17,6 +17,12 @@
 | [04_paper_code_pipeline.md](04_paper_code_pipeline.md) | 논문→코드 추적, 모델 구조도, 계보 조사, 리뷰 형식 |
 | [05_lecture_formats.md](05_lecture_formats.md) | 2인 교육 오디오 대본 설계 & 만 4·6세 교육 영상 설계 |
 | [06_web_app.md](06_web_app.md) | Tailnet 웹 앱, 신원/기기 식별, 모바일 백그라운드 오디오·PWA, 유튜브형 UI |
+| [12_lecture_structure.md](12_lecture_structure.md) | 강의 구성 순서, 유형별 대표 기법, 감초 파토의 역할, 귀로만 들어도 이해되는 대본 (2026-12-16 정리) |
+| [13_visualization_motion.md](13_visualization_motion.md) | 개념 그림 패턴, 움직임 처방과 수치, 도구 비교, 예시 영상 재현 절차, 앞으로 할 세 단계 (2026-12-16 정리) |
+| [14_youtube_research_step.md](14_youtube_research_step.md) | 강의 자료조사의 유튜브 조사 단계: 누가·언제·무엇을, 운영 규칙, 저작권 (2026-12-16 정리) |
+
+- 07–11(2026-11-28 ~ 12-15의 날짜별 조사 기록)은 12–14로 주제별로 다시 쓰고 지웠다. 옛 내용은 git 기록에 있다.
+- 12–14는 문서마다 맨 앞에 "지금 유효한 결정", 맨 끝에 "바뀐 결정"이 있다.
 
 ---
 
@@ -51,6 +57,22 @@
 1. `tailscale serve`는 같은 tailnet 사용자와 외부 공유 노드 모두에 `Tailscale-User-Login`을 주입하므로 백엔드는 **루프백(`127.0.0.1`) 전용 바인딩**이 필수이며, 포트 접근 제어는 **Tailscale Grants**, 동적인 **재생목록 단위 공유 권한은 SQLite 앱 레벨 RBAC**으로 분리한다.
 2. **기기별 시청 진도**는 오프라인 PWA 및 다중 프로필 대응을 위해 클라이언트 `IndexedDB`+`localStorage`의 **영구 UUID(`device_id`)를 주 키**로 쓰고, 온라인 시 `/localapi/v0/whois`의 `Node.Name`/`StableID`를 기기 별칭 메타데이터로 보조 매핑한다.
 3. 안드로이드 Chrome 백그라운드 오디오는 **HTML `<audio>` + Media Session API**(차량 블루투스 AVRCP 버튼 매핑·잠금화면 제어)를 쓰며, Wake Lock은 불필요하고 `visibilitychange` 복귀 시 `window.scene.seek(audio.currentTime)`로 재동기화하며, 오프라인 캐시(오리진 최대 디스크 60%)는 **PWA 설치 + `navigator.storage.persist()`**로 퇴거를 방지한다. UI는 Piped/Invidious 레이아웃 + **Media Chrome(MIT)** 조합을 권장한다.
+
+
+### 7. 강의 구성과 2인 대본 — [12_lecture_structure.md](12_lecture_structure.md)
+1. 한 편은 깨지는 작은 예 → 전체 지도 → 작은 숫자로 원리 → 수식·코드 → 한계 순서로 간다.
+2. 유형마다 대표 기법이 있다: 계보는 지표 하나로 꿰고, 이론은 작은 예 하나로 끝까지 가고, 스택은 버그 하나를 한 줄로 고친다.
+3. 감초 파토는 20–25%이고, 오해 대신 말하기·비유로 바꿔 말하기·흐름 넘기기만 한다. 빈 맞장구와 사적 농담은 쓰지 않는다.
+
+### 8. 장면의 그림과 움직임 — [13_visualization_motion.md](13_visualization_motion.md)
+1. 엔진은 그대로 두고(HTML 장면 + 오디오 시계), 움직임 처방·박자·카메라를 더한다.
+2. 움직임은 문장 시작 뒤 0.2–0.3초에 시작하고, 강의 하나에 빠르기 곡선 한 계열을 쓴다.
+3. 예전 조사가 화면에 반영되지 않은 것은 이름이 두 벌이고 템플릿·검사가 움직임을 요구하지 않아서다. 다음 1단계에서 처방·이름 통일·검사·움직이는 템플릿을 함께 넣는다.
+
+### 9. 유튜브 조사 단계 — [14_youtube_research_step.md](14_youtube_research_step.md)
+1. 자료조사 때 따로 띄운 Claude 헤드리스 세션(sonnet)이 원문 조사와 동시에 돈다.
+2. 설명 순서·비유·오해 지점·시각화 아이디어만 가져오고, 사실·수치는 원문에서만 가져온다.
+3. 자막은 한 편씩 2초 간격, AI 자동 팟캐스트 제외, 시간 상한 20분, 실패하면 승인 화면에 경고.
 
 ---
 
