@@ -465,6 +465,8 @@ class CutWindow(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:
             M.compare(o, slow, 'cx', win=(0.0, 0.7))
         self.assertIn('cuts the motion', str(cm.exception))
+        with self.assertRaises(ValueError):
+            M.compare(o, slow, 'cx', win=(0.0, 1.1))
 
 
 if __name__ == '__main__':
