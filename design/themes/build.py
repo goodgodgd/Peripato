@@ -130,6 +130,25 @@ def show(key):
     print('@@ %s | %s\n@when %s\n%s' % (label, note, when, body))
 
 
+def last_hl(body):
+    """A deck page shows its template finished, so an element whose data-hl includes the template's last highlighted
+    step gets .hl there (the source keeps only data-hl: a scene that copies it highlights at that step, not always)."""
+    ks = [int(y) for x in re.findall(r'data-hl="([\d,]+)"', body) for y in x.split(',')]
+    if not ks:
+        return body
+    last = str(max(ks))
+
+    def add(m):
+        tag = m.group(0)
+        if last not in m.group(1).split(','):
+            return tag
+        if ' class="' in tag:
+            return tag.replace(' class="', ' class="hl ', 1)
+        return tag[:-1].rstrip('/') + (' class="hl"/>' if tag.endswith('/>') else ' class="hl">')
+
+    return re.sub(r'<[^<>]*\bdata-hl="([\d,]+)"[^<>]*>', add, body)
+
+
 def version(tkey):
     """Short hash of the styles and shell, put on their URLs so a browser never shows a stale theme."""
     h = hashlib.sha1()
@@ -144,6 +163,7 @@ def build(tkey):
     ts = templates()
     for n, (sec, label, note, _, _, body) in enumerate(ts, 1):
         pfx = 'p%d' % n
+        body = last_hl(body)
         if 'url(#' in body:
             body = re.sub(r'url\(#([mcat])\)', lambda m: 'url(#%s-%s)' % (pfx, m.group(1)), body)
             body = re.sub(r'(<svg\b[^>]*>)', lambda m: m.group(1) + markers(pfx), body, count=1)

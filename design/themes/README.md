@@ -31,6 +31,7 @@ themes/
 
 - 덱 4개는 생성물이라 저장소에 없다 (2026-12-04). 저장소를 새로 받았으면 `sh setup-dev.sh`나 `python3 design/themes/build.py`로 만든다. `check.sh`와 `shot.sh`는 스스로 빌드한다. 배포 사본에서는 `server/setup.sh`가 `build.py decks`로 만든다. 커밋하는 것은 원본(`src/`, `base.css`, `theme.css`)과 `TEMPLATES.md`다.
 - 내용을 고치면 `src/templates.html`, 모양을 고치면 `base.css`(모든 테마)나 `<테마>/theme.css`(한 테마)를 고친 뒤 `python3 build.py`, `./check.sh`.
+- 덱은 템플릿의 끝난 그림이다. 원본의 `data-hl="k"`(단계 k에 강조)는 덱에서 마지막 강조 단계의 것만 `.hl`로 보인다(`build.py`). `data-play`·`mv-*` 움직임은 덱에서 단계 없이 열 때 한 번 돈다. 단계별 모습은 장면으로 옮겨 `lesson.py shots`로 본다.
 - 한 테마의 색은 `theme.css`의 `:root` 한 곳에만 있다. 장면 안에 색을 직접 쓰지 않는다 (SVG도 클래스로).
 - 새 강의의 장면은 정보의 모양이 맞는 템플릿을 본으로 삼는다. 같은 클래스와 배치를 쓰면 네 테마 어디에서나 같은 형식이 된다.
 - **템플릿은 늘어난다.** 원본 형식은 `@section <구간>`으로 묶고, 템플릿마다 `@@ <이름> | <출처 줄>` 다음 줄에 `@when <언제 쓰는가>`(필수), `@was <옛 이름>`(선택), 그 아래 내용이다. 강의를 만들다 맞는 템플릿이 없으면 `src/templates.html`에 더한다. 배치가 같은 템플릿이 이미 있으면 새로 만들지 말고 그 `@when`을 넓힌다. 더한 뒤 `./check.sh`와 `./shot.sh <이름>`으로 네 테마를 확인한다.
