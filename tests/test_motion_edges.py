@@ -243,7 +243,7 @@ class FitEdges(unittest.TestCase):
 
 
 class CompareEdges(unittest.TestCase):
-    def test_window_cuts_both_sides_and_is_inclusive(self):
+    def test_wide_window_still_compares(self):
         o = ramp()
         r = ramp(t0=0.5)
         res = M.compare(o, r, 'cx', win=(0.0, 2.0))
@@ -467,6 +467,8 @@ class CutWindow(unittest.TestCase):
         self.assertIn('cuts the motion', str(cm.exception))
         with self.assertRaises(ValueError):
             M.compare(o, slow, 'cx', win=(0.0, 1.1))
+        with self.assertRaises(ValueError):
+            M.compare(o, slow, 'cx', win=(0.5, 2.0))
 
 
 if __name__ == '__main__':
