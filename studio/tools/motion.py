@@ -1,0 +1,315 @@
+"""Measure a motion in an example video, and check a Peripato scene that reproduces it.
+
+The motion-reference procedure (.claude/skills/concept-viz/references/motion-reference.md) uses three commands:
+
+  motion.py track <video|frame folder> --roi x,y,w,h --color '#rrggbb' [--fit x1] [--csv out.csv]
+      Follow one element, picked by colour inside a region (fractions of the frame), frame by frame: matched area,
+      bounding box, centroid. A video is read with ffmpeg between --start and --start+--dur at --fps (30).
+      A folder holds frames named ..._<n>.png (ffmpeg, 1-based, at --start + (n-1)/--fps) or ..._t<s>.png
+      (scene shots, at --start + s). --fit turns one column into a 0..1 progress curve and gives the CSS
+      animation that matches it best: easing, start and duration ("css"), plus t10/t50/t90 of the moving span.
+  motion.py shots <episode> <sNN> --step k --from 0 --to 2 --every 0.0333 [-j 8]
+      Screenshots of one scene step every --every seconds after the step starts (the deck's ?step=k&at=s,
+      as `lesson.py shots --at`), in parallel, to build/motion/<sNN>_<k>_t<s>.png.
+  motion.py compare <orig.csv> <repro.csv> --metric x1 --win t0,t1 [--path]
+      The two progress curves of one motion on one clock: RMSE (0..1), time lag at 10/50/90% (repro − orig,
+      seconds), span ratio. --path compares the distance travelled by the centroid (a moving dot).
+
+Time on both sides is the original video's clock: give the reproduction's shots --start = the time its cue
+step starts in the original (the narration line's start).
+"""
+import argparse
+import concurrent.futures as cf
+import csv
+import glob
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+# CSS cubic-bezier control points. The first five are CSS keywords; the rest are the common named curves.
+EASINGS = {
+    'linear': (0, 0, 1, 1),
+    'ease': (0.25, 0.1, 0.25, 1),
+    'ease-in': (0.42, 0, 1, 1),
+    'ease-out': (0, 0, 0.58, 1),
+    'ease-in-out': (0.42, 0, 0.58, 1),
+    'in-out-sine': (0.37, 0, 0.63, 1),
+    'in-out-cubic': (0.65, 0, 0.35, 1),
+    'in-out-quint': (0.83, 0, 0.17, 1),
+    'out-cubic': (0.33, 1, 0.68, 1),
+    'out-quint': (0.22, 1, 0.36, 1),
+    'out-expo': (0.16, 1, 0.3, 1),
+    'out-back': (0.34, 1.56, 0.64, 1),
+    'in-cubic': (0.32, 0, 0.67, 0),
+}
+GRID = np.linspace(0, 1, 1001)
+
+
+def bezier_table(x1, y1, x2, y2):
+    """y of a CSS cubic-bezier at GRID x (Newton-free: sample the curve densely, then interpolate)."""
+    s = np.linspace(0, 1, 4001)
+    bx = 3 * (1 - s) ** 2 * s * x1 + 3 * (1 - s) * s * s * x2 + s ** 3
+    by = 3 * (1 - s) ** 2 * s * y1 + 3 * (1 - s) * s * s * y2 + s ** 3
+    return np.interp(GRID, bx, by)
+
+
+TABLES = {name: bezier_table(*c) for name, c in EASINGS.items()}
+
+
+def ease(name, u):
+    return np.interp(np.clip(u, 0, 1), GRID, TABLES[name])
+
+
+# ---------------------------------------------------------------- track
+
+def frames_from_video(path, start, dur, fps, tmp):
+    subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start), '-i', str(path), '-t', str(dur), '-vf', 'fps=%g' % fps,
+                    os.path.join(tmp, 'f_%05d.png')], check=True)
+    return frames_from_folder(tmp, 'f_*.png', start, fps)
+
+
+def frames_from_folder(folder, pattern, start, fps):
+    """(time, file) for frames ..._t<s>.png (start + s) or ..._<n>.png (start + (n-1)/fps), sorted by time."""
+    out = []
+    for f in glob.glob(os.path.join(str(folder), pattern)):
+        m = re.search(r'_t(\d+(?:\.\d+)?)\.png$', f)
+        if m:
+            out.append((round(start + float(m.group(1)), 4), f))
+        elif m := re.search(r'(\d+)\.png$', f):
+            out.append((round(start + (int(m.group(1)) - 1) / fps, 4), f))
+    return sorted(out)
+
+
+def measure(rgb, roi, color=None, tol=40, bright=None):
+    """One frame (H×W×3 array): area (fraction of the frame), bbox x0,y0,x1,y1 and centroid cx,cy (fractions)
+    of the pixels within `tol` of `color` (or with every channel >= `bright`) inside `roi` (x,y,w,h fractions).
+    Fewer than 3 pixels = not visible: area 0 and empty coordinates."""
+    a = np.asarray(rgb, dtype=np.int16)[..., :3]
+    h, w = a.shape[:2]
+    x, y, rw, rh = roi
+    X0, Y0, X1, Y1 = int(x * w), int(y * h), int((x + rw) * w), int((y + rh) * h)
+    sub = a[Y0:Y1, X0:X1]
+    mask = sub.min(axis=2) >= bright if bright is not None else np.abs(sub - np.array(color)).max(axis=2) <= tol
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 3:
+        return dict(area=0.0, x0='', y0='', x1='', y1='', cx='', cy='')
+    fx, fy = (lambda v: round((X0 + v) / w, 4)), (lambda v: round((Y0 + v) / h, 4))
+    return dict(area=round(len(xs) / (w * h), 5), x0=fx(xs.min()), y0=fy(ys.min()), x1=fx(xs.max() + 1),
+                y1=fy(ys.max() + 1), cx=fx(xs.mean()), cy=fy(ys.mean()))
+
+
+def progress(rows, metric):
+    """Times and 0..1 progress of `metric` from its first to its last value. A frame where the element is not
+    visible counts as zero size: area 0, and an edge sits on the opposite edge of the first visible box
+    (a bar growing right from x0 has x1 = x0 before it shows); a centroid takes its first visible value."""
+    t = np.array([r['t'] for r in rows], dtype=float)
+    v = np.array([np.nan if r[metric] == '' else float(r[metric]) for r in rows])
+    if np.isnan(v).all():
+        return t, None
+    seen = next(r for r in rows if r[metric] != '')
+    opposite = {'x1': 'x0', 'x0': 'x1', 'y1': 'y0', 'y0': 'y1'}
+    v[np.isnan(v)] = (0.0 if metric == 'area' else float(seen[opposite[metric]]) if metric in opposite
+                      else v[~np.isnan(v)][0])
+    v0, v1 = v[0], v[-1]
+    if abs(v1 - v0) < 1e-9:
+        return t, None
+    return t, (v - v0) / (v1 - v0)
+
+
+def fit(rows, metric, top=3, eps=0.02):
+    """The CSS animation (easing, start, duration) whose whole curve best matches the progress of `metric`,
+    and the moving span's t10/t50/t90. Give rows of ONE motion (a window around it)."""
+    t, p = progress(rows, metric)
+    if p is None or len(t) < 4:
+        return None
+    moving = np.nonzero((p > eps) & (p < 1 - eps))[0]
+    if len(moving) == 0:
+        return None
+    i0, i1 = max(moving[0] - 1, 0), min(moving[-1] + 1, len(t) - 1)
+    ts, te = t[i0], t[i1]
+    span = te - ts
+    q = np.clip(p, -0.2, 1.2)
+
+    def at(level):
+        j = np.nonzero(q[i0:i1 + 1] >= level)[0]
+        return round(float((t[i0 + j[0]] - ts) / span), 2) if len(j) and span > 0 else None
+
+    css = []
+    for name in EASINGS:
+        best = None
+        for d in np.arange(max(span * 0.8, 0.05), span * 2.0 + 0.2, 0.01):
+            for s0 in np.arange(ts - 0.3 * d, ts + 0.1, 0.01):
+                e = float(np.sqrt(np.mean((ease(name, (t - s0) / d) - q) ** 2)))
+                if best is None or e < best[0]:
+                    best = (e, s0, d)
+        css.append({'easing': name, 'start': round(float(best[1]), 3), 'dur': round(float(best[2]), 2),
+                    'rmse': round(best[0], 4)})
+    css.sort(key=lambda c: c['rmse'])
+    return dict(css=css[:top], span_start=round(float(ts), 3), span_end=round(float(te), 3),
+                span=round(float(span), 3), t10=at(0.1), t50=at(0.5), t90=at(0.9))
+
+
+def cmd_track(a):
+    from PIL import Image
+    if not a.color and a.bright is None:
+        sys.exit('give --color or --bright')
+    color = tuple(int(a.color.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)) if a.color else None
+    roi = [float(v) for v in a.roi.split(',')]
+    tmp = None
+    try:
+        if os.path.isdir(a.src):
+            frames = frames_from_folder(a.src, a.pattern, a.start, a.fps)
+        else:
+            tmp = tempfile.mkdtemp(prefix='motion_')
+            frames = frames_from_video(a.src, a.start, a.dur, a.fps, tmp)
+        rows = []
+        for t, f in frames:
+            r = measure(Image.open(f).convert('RGB'), roi, color, a.tol, a.bright)
+            r['t'] = t
+            rows.append(r)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+    keys = ['t', 'area', 'x0', 'y0', 'x1', 'y1', 'cx', 'cy']
+    if a.csv:
+        with open(a.csv, 'w', newline='') as fh:
+            wr = csv.DictWriter(fh, keys)
+            wr.writeheader()
+            wr.writerows(rows)
+    if a.fit:
+        if a.win:
+            w0, w1 = (float(v) for v in a.win.split(','))
+            rows = [r for r in rows if w0 <= r['t'] <= w1]
+        print(a.fit, fit(rows, a.fit, a.top))
+    elif not a.csv:
+        wr = csv.DictWriter(sys.stdout, keys)
+        wr.writeheader()
+        wr.writerows(rows)
+
+
+# ---------------------------------------------------------------- compare
+
+def read_rows(path):
+    rows = []
+    for r in csv.DictReader(open(path)):
+        r['t'] = float(r['t'])
+        rows.append(r)
+    return rows
+
+
+def path_progress(rows):
+    rows = [r for r in rows if r['cx'] != '']
+    t = np.array([r['t'] for r in rows])
+    x = np.array([float(r['cx']) * 16 for r in rows])  # 16:9 so a step right weighs as much as a step down
+    y = np.array([float(r['cy']) * 9 for r in rows])
+    d = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+    return t, (d / d[-1] if d[-1] > 0 else None), d[-1]
+
+
+def compare(orig, repro, metric='x1', win=None, path=False):
+    """RMSE between two progress curves on a 1/60 s grid, lag (repro − orig) at 10/50/90 %, span ratio."""
+    if win:
+        orig = [r for r in orig if win[0] <= r['t'] <= win[1]]
+        repro = [r for r in repro if win[0] <= r['t'] <= win[1]]
+
+    def curve(rows):
+        if path:
+            return path_progress(rows)
+        t, p = progress(rows, metric)
+        vals = [float(r[metric]) for r in rows if r[metric] != '']
+        return t, p, (max(vals) - min(vals)) if vals else 0
+
+    to, po, so = curve(orig)
+    tr, pr, sr = curve(repro)
+    if po is None or pr is None:
+        return None
+    grid = np.arange(max(to[0], tr[0]), min(to[-1], tr[-1]), 1 / 60)
+    rmse = float(np.sqrt(np.mean((np.interp(grid, to, po) - np.interp(grid, tr, pr)) ** 2)))
+
+    def first(t, p, lv):
+        j = np.nonzero(p >= lv)[0]
+        return t[j[0]] if len(j) else np.nan
+
+    lag = {lv: round(float(first(tr, pr, lv) - first(to, po, lv)), 3) for lv in (0.1, 0.5, 0.9)}
+    return dict(rmse=round(rmse, 3), lag10=lag[0.1], lag50=lag[0.5], lag90=lag[0.9],
+                span_ratio=round(float(sr / so), 2) if so else None)
+
+
+def cmd_compare(a):
+    win = tuple(float(v) for v in a.win.split(',')) if a.win else None
+    print(compare(read_rows(a.orig), read_rows(a.repro), a.metric, win, a.path))
+
+
+# ---------------------------------------------------------------- shots
+
+def cmd_shots(a):
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import lesson
+    d = pathlib.Path(a.episode).resolve()
+    deck = lesson.deck(d)
+    names = [sd.name for sd in lesson.deck_pages(d)]
+    if a.scene not in names:
+        sys.exit('%s: no scene %s (have %s)' % (d, a.scene, ', '.join(names)))
+    n = names.index(a.scene) + 1
+    out = d / 'build' / 'motion'
+    out.mkdir(parents=True, exist_ok=True)
+    count = int(round((a.to - a.frm) / a.every)) + 1
+    times = [round(a.frm + i * a.every, 3) for i in range(count)]
+
+    def one(s):
+        f = out / ('%s_%d_t%s.png' % (a.scene, a.step, s))
+        lesson.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
+                      deck.as_uri() + '?thumb&step=%d&at=%s#%d' % (a.step, s, n))
+        return f
+
+    with cf.ThreadPoolExecutor(a.j) as ex:
+        made = list(ex.map(one, times))
+    print('%d shots in %s (%s_%d_t*.png)' % (len(made), out, a.scene, a.step))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('track', help='follow one element by colour, fit a CSS animation')
+    p.add_argument('src', help='video file, or a folder of frames')
+    p.add_argument('--start', type=float, default=0, help='video: where to start; folder: time of frame 1 / t0')
+    p.add_argument('--dur', type=float, default=5, help='video: seconds to read')
+    p.add_argument('--fps', type=float, default=30)
+    p.add_argument('--pattern', default='*.png', help='folder: frame file glob')
+    p.add_argument('--roi', default='0,0,1,1', help='x,y,w,h fractions of the frame')
+    p.add_argument('--color', help='#rrggbb of the element')
+    p.add_argument('--tol', type=int, default=40, help='max per-channel distance from --color')
+    p.add_argument('--bright', type=int, help='instead of --color: every channel >= this (a white dot)')
+    p.add_argument('--fit', help='column to fit: area, x0, y0, x1, y1, cx, cy')
+    p.add_argument('--win', help='t0,t1: fit only this window (one motion)')
+    p.add_argument('--top', type=int, default=3, help='how many CSS fits to print')
+    p.add_argument('--csv', help='write the per-frame table here')
+    p.set_defaults(func=cmd_track)
+    p = sub.add_parser('compare', help='original vs reproduction progress curves')
+    p.add_argument('orig')
+    p.add_argument('repro')
+    p.add_argument('--metric', default='x1')
+    p.add_argument('--win', help='t0,t1 on the original clock')
+    p.add_argument('--path', action='store_true', help='progress = distance travelled by the centroid')
+    p.set_defaults(func=cmd_compare)
+    p = sub.add_parser('shots', help='dense screenshots of one scene step (headless Chrome)')
+    p.add_argument('episode')
+    p.add_argument('scene')
+    p.add_argument('--step', type=int, default=1)
+    p.add_argument('--from', dest='frm', type=float, default=0)
+    p.add_argument('--to', type=float, default=2)
+    p.add_argument('--every', type=float, default=1 / 30)
+    p.add_argument('-j', type=int, default=8)
+    p.set_defaults(func=cmd_shots)
+    a = ap.parse_args(argv)
+    a.func(a)
+
+
+if __name__ == '__main__':
+    main()
