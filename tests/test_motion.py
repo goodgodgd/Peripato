@@ -90,6 +90,21 @@ class Fit(unittest.TestCase):
         self.assertNotIn(M.fit(bar_rows('out-cubic', 1.0, 0.6), 'x1')['css'][0]['easing'],
                          ('ease-in', 'in-cubic', 'linear'))
 
+    def test_fade_is_fitted_on_mean_brightness(self):
+        """A grey label fading in: the colour match sees it only near full opacity, lum follows the fade."""
+        rows = []
+        for i in range(61):
+            t = round(0.5 + i / 30, 4)
+            a = frame()
+            a[40:50, 20:120] = (15 + (np.array(RED) - 15) * float(M.ease('ease-out', (t - 1.0) / 0.4))).astype(np.uint8)
+            rows.append(dict(M.measure(a, (0, 0.3, 1, 0.4), RED, 30), t=t))
+        best = M.fit(rows, 'lum')['css'][0]
+        self.assertIn(best['easing'], ('ease-out', 'out-quad', 'out-cubic', 'ease'))
+        self.assertAlmostEqual(best['start'], 1.0, delta=0.03)
+        self.assertAlmostEqual(best['dur'], 0.4, delta=0.06)
+        first_matched = next(r['t'] for r in rows if r['area'])
+        self.assertGreater(first_matched, 1.1)
+
     def test_still_element_has_nothing_to_fit(self):
         rows = [dict(M.measure(frame(80), (0, 0, 1, 1), RED, 30), t=i / 30) for i in range(20)]
         self.assertIsNone(M.fit(rows, 'x1'))
@@ -105,6 +120,12 @@ class Compare(unittest.TestCase):
         res = M.compare(bar_rows('ease-in-out', 1.0, 0.5), bar_rows('ease-in-out', 1.1, 0.5), 'x1')
         self.assertAlmostEqual(res['lag50'], 0.1, delta=0.035)
         self.assertGreater(res['rmse'], 0.05)
+
+    def test_curves_that_never_overlap_are_an_error_not_nan(self):
+        orig = bar_rows('ease', 154.2, 0.5, t0=154.0, t1=155.0)
+        repro = bar_rows('ease', 0.2, 0.5, t0=0.0, t1=1.0)
+        with self.assertRaises(ValueError):
+            M.compare(orig, repro, 'x1')
 
     def test_path_progress_of_a_moving_dot(self):
         def dot_rows(delay):

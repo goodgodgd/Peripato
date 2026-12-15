@@ -4,7 +4,8 @@ The motion-reference procedure (.claude/skills/concept-viz/references/motion-ref
 
   motion.py track <video|frame folder> --roi x,y,w,h --color '#rrggbb' [--fit x1] [--csv out.csv]
       Follow one element, picked by colour inside a region (fractions of the frame), frame by frame: matched area,
-      bounding box, centroid. A video is read with ffmpeg between --start and --start+--dur at --fps (30).
+      bounding box, centroid, and the region's mean brightness (lum, for a fade). A video is read with ffmpeg
+      between --start and --start+--dur at --fps (30).
       A folder holds frames named ..._<n>.png (ffmpeg, 1-based, at --start + (n-1)/--fps) or ..._t<s>.png
       (scene shots, at --start + s). --fit turns one column into a 0..1 progress curve and gives the CSS
       animation that matches it best: easing, start and duration ("css"), plus t10/t50/t90 of the moving span.
@@ -88,20 +89,22 @@ def frames_from_folder(folder, pattern, start, fps):
 
 def measure(rgb, roi, color=None, tol=40, bright=None):
     """One frame (H×W×3 array): area (fraction of the frame), bbox x0,y0,x1,y1 and centroid cx,cy (fractions)
-    of the pixels within `tol` of `color` (or with every channel >= `bright`) inside `roi` (x,y,w,h fractions).
-    Fewer than 3 pixels = not visible: area 0 and empty coordinates."""
+    of the pixels within `tol` of `color` (or with every channel >= `bright`) inside `roi` (x,y,w,h fractions),
+    and lum, the mean brightness of the whole roi (0..1): a fade that a colour match only sees near full opacity.
+    Fewer than 3 pixels = not visible: area 0 and empty coordinates (lum is always given)."""
     a = np.asarray(rgb, dtype=np.int16)[..., :3]
     h, w = a.shape[:2]
     x, y, rw, rh = roi
     X0, Y0, X1, Y1 = int(x * w), int(y * h), int((x + rw) * w), int((y + rh) * h)
     sub = a[Y0:Y1, X0:X1]
     mask = sub.min(axis=2) >= bright if bright is not None else np.abs(sub - np.array(color)).max(axis=2) <= tol
+    lum = round(float(sub.mean()) / 255, 5) if sub.size else 0.0
     ys, xs = np.nonzero(mask)
     if len(xs) < 3:
-        return dict(area=0.0, x0='', y0='', x1='', y1='', cx='', cy='')
+        return dict(area=0.0, x0='', y0='', x1='', y1='', cx='', cy='', lum=lum)
     fx, fy = (lambda v: round((X0 + v) / w, 4)), (lambda v: round((Y0 + v) / h, 4))
     return dict(area=round(len(xs) / (w * h), 5), x0=fx(xs.min()), y0=fy(ys.min()), x1=fx(xs.max() + 1),
-                y1=fy(ys.max() + 1), cx=fx(xs.mean()), cy=fy(ys.mean()))
+                y1=fy(ys.max() + 1), cx=fx(xs.mean()), cy=fy(ys.mean()), lum=lum)
 
 
 def progress(rows, metric):
@@ -176,7 +179,7 @@ def cmd_track(a):
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
-    keys = ['t', 'area', 'x0', 'y0', 'x1', 'y1', 'cx', 'cy']
+    keys = ['t', 'area', 'x0', 'y0', 'x1', 'y1', 'cx', 'cy', 'lum']
     if a.csv:
         with open(a.csv, 'w', newline='') as fh:
             wr = csv.DictWriter(fh, keys)
@@ -229,7 +232,12 @@ def compare(orig, repro, metric='x1', win=None, path=False):
     tr, pr, sr = curve(repro)
     if po is None or pr is None:
         return None
-    grid = np.arange(max(to[0], tr[0]), min(to[-1], tr[-1]), 1 / 60)
+    lo, hi = max(to[0], tr[0]), min(to[-1], tr[-1])
+    if hi <= lo:
+        raise ValueError('the two curves do not overlap in time (orig %.2f-%.2f s, repro %.2f-%.2f s): '
+                         'track the reproduction with --start = its cue line start in the original'
+                         % (to[0], to[-1], tr[0], tr[-1]))
+    grid = np.arange(lo, hi, 1 / 60)
     rmse = float(np.sqrt(np.mean((np.interp(grid, to, po) - np.interp(grid, tr, pr)) ** 2)))
 
     def first(t, p, lv):
@@ -243,7 +251,10 @@ def compare(orig, repro, metric='x1', win=None, path=False):
 
 def cmd_compare(a):
     win = tuple(float(v) for v in a.win.split(',')) if a.win else None
-    print(compare(read_rows(a.orig), read_rows(a.repro), a.metric, win, a.path))
+    try:
+        print(compare(read_rows(a.orig), read_rows(a.repro), a.metric, win, a.path))
+    except ValueError as e:
+        sys.exit('compare: %s' % e)
 
 
 # ---------------------------------------------------------------- shots
@@ -259,6 +270,8 @@ def cmd_shots(a):
     n = names.index(a.scene) + 1
     out = d / 'build' / 'motion'
     out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob('%s_%d_t*.png' % (a.scene, a.step)):
+        old.unlink()  # a re-run with another range must not leave frames that `track --pattern` would mix in
     count = int(round((a.to - a.frm) / a.every)) + 1
     times = [round(a.frm + i * a.every, 3) for i in range(count)]
 
@@ -286,7 +299,7 @@ def main(argv=None):
     p.add_argument('--color', help='#rrggbb of the element')
     p.add_argument('--tol', type=int, default=40, help='max per-channel distance from --color')
     p.add_argument('--bright', type=int, help='instead of --color: every channel >= this (a white dot)')
-    p.add_argument('--fit', help='column to fit: area, x0, y0, x1, y1, cx, cy')
+    p.add_argument('--fit', help='column to fit: area, x0, y0, x1, y1, cx, cy, lum (fade)')
     p.add_argument('--win', help='t0,t1: fit only this window (one motion)')
     p.add_argument('--top', type=int, default=3, help='how many CSS fits to print')
     p.add_argument('--csv', help='write the per-frame table here')

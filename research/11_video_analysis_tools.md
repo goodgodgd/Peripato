@@ -7,7 +7,8 @@
 > 3. 같은 채널을 2026-12-04에 이미 조사했는데 왜 실제 강의 화면에 그 느낌이 나오지 않았는지 진단한다.
 > **표기**: **[확인]**은 프레임, 자막, 측정, 문서, 파일에서 직접 본 것이다. **[추정]**은 추론이다. 확인하지 못한 것은 "확인 필요"로 적는다.
 > **이어지는 문서**: `research/10_motion_graphics.md`의 처방 9개와 4.2절 단계안을 전제로 한다.
-> **저장소 밖에 둔 것**: 받은 영상, 측정값, 시트, Gemini 원본 응답은 모두 스크래치 폴더에 있다(6절). 저장소에는 넣지 않았다.
+> **저장소 밖에 둔 것**: 측정값, 시트, Gemini 원본 응답, 재현 장면과 대조 결과는 `data/research/video-analysis/<영상id>/`에 있다(6절, git 제외). 받은 영상(mp4)은 두지 않는다.
+> **보탬 (2026-12-15 오후)**: 잣대를 "영상 속 움직임을 Peripato 장면으로 다시 만들 때 필요한 정보를 얼마나 주나"로 바꿔 도구를 다시 비교하고, 움직임 4묶음을 실제로 재현해 원본과 대조했다(7절). 절차는 스킬 `concept-viz/references/motion-reference.md`.
 
 ---
 
@@ -16,10 +17,11 @@
 1. **동영상 분석은 "기계로 움직임을 재고, 모델이나 사람이 이름을 붙이는" 두 겹이 맞다.**
    - 영상 AI는 대부분 1초에 1–2장만 본다. Gemini API 문서도 이 비율이면 빠른 움직임을 놓칠 수 있다고 적었다 [확인]. 모션 그래픽의 움직임은 0.2–0.6초다.
    - **bear에서 지금 무료로 할 수 있는 것** (둘 다 시험해 동작을 확인했다): ① ffmpeg와 OpenCV로 0.1초 간격 움직임 타임라인을 만든다(차분과 광류). ② agy 헤드리스로 Gemini에게 공개 영상을 보게 한다.
-   - **설치하면 좋은 공개 도구**는 Claude Eyes다. 로컬에서만 돌고, 1초에 8장을 뽑는 기능이 있다. 설치는 사용자 승인 뒤에 한다.
+   - **Claude Eyes**를 bear에 설치해 시험했다(7.1절). 받기·컷·단어 자막·훑어보기는 잘하지만, 길이와 easing은 못 잰다.
+   - **재현 기준으로는 "Eyes로 색인 → Gemini로 이름과 후보 → motion.py로 숫자 → 장면 → 원본과 대조"가 답이다** (7절). 이 절차로 움직임 4묶음을 재현해 진행 곡선 rmse 0.006–0.059, 50% 시차 0.1초 안으로 맞췄다.
 2. **agy Gemini는 영상을 실제로 봤다.**
    - 두 곳을 프레임으로 대조했더니 시각이 0.1–0.3초 안에서 맞았다. 자막에 없는 화면 세부(배지 글자, 아이콘이 사라짐)도 맞았다.
-   - 다만 agy가 **스스로 영상을 내려받아 60초 클립으로 자르고, 그 클립을 모델에 넣었다**. 클립이 Google로 간 것이고, "로컬 파일은 올리지 않는다"는 제약을 agy가 스스로 넘었다. 공개 영상이라 개인 정보는 나가지 않았다. 앞으로 이 방식을 써도 되는지는 사용자가 정한다(7절).
+   - 다만 agy가 **스스로 영상을 내려받아 60초 클립으로 자르고, 그 클립을 모델에 넣었다**. 클립이 Google로 간 것이고, "로컬 파일은 올리지 않는다"는 제약을 agy가 스스로 넘었다. 공개 영상이라 개인 정보는 나가지 않았다. 앞으로는 공개 유튜브 영상과 그 클립만 보내기로 정했다(5절).
    - easing 판단은 믿기 어렵다. Gemini는 "빠르게 시작해 천천히 멈춤"이라고 했지만, 측정해 보면 77%가 대칭 ease-in-out이었다.
 3. **사용자가 봤을 법한 소개 영상**: 「영상을 AI에게 보여줬더니 3분 만에 정리 끝 | claude-video 완벽 소개」(메이커 에반, 2026-08), 「AI한테 유튜브 링크 주고 "요약해줘" 하면 생기는 일」(오토 이완성, 2026-10), "Claude Can Now Watch Videos (100% Free)"(Moritz Kremb, 2026-10). 전체 목록은 1.4절.
 4. **danteDeveloper의 움직임은 "문장 박자 + 대칭 in-out + 문단 쉼 컷"이다.**
@@ -42,7 +44,7 @@
 |---|---|---|---|---|
 | **로컬 움직임 타임라인** (ffmpeg `scdet`·`signalstats`·`freezedetect`·`silencedetect`, OpenCV Farneback 광류) | 0.1초 간격으로 바뀐 면적, 위치, 흐름 방향·일관성·방사 성분을 잰다. 컷, 이동, 페이드, 확대, 그리기를 나누고, 움직임 길이와 가속 모양을 재고, 자막 문장·단어 시각과 맞춘다 | 무료. ffmpeg는 개발 환경에 있다. opencv와 scenedetect는 스크래치 venv에 깔았다 | **된다** [확인: 이번에 영상 5편 처리]. 외부 전송 없음 | **추천** (주 도구) |
 | **agy 헤드리스 Gemini** (`gemini-4-neon-medium`) | 공개 유튜브 주소를 주면 agy 에이전트가 영상을 받아 클립으로 자르고, 클립을 모델에 넣어 본다. 프레임 차이 측정 코드도 스스로 돌린다 | 구독 안. 한 건에 약 4–5.5분, 입력 7.7–7.9만 토큰 [확인] | 된다 [확인]. **클립이 Google로 간다** (agy 기록의 `read_file` mp4) | **조건부 추천**: 무엇이 일어나는지 이름 붙이기와 전체 훑기용. 사용자가 클립 전송을 허락할 때 |
-| **Claude Eyes** ([moritzkremb/claude-eyes](https://github.com/moritzkremb/claude-eyes), MIT, ★224) | 영상을 한 번 색인한다: 0.5–4fps 프레임 묶음, 컷, 단어 단위 자막(whisper.cpp), 화면 글자 인식, 음량·비트. 1초에 8장을 뽑는 `eyes burst`(애니메이션 연구용), 편집 통계 `eyes dna`, 겹쳐 보는 HTML 플레이어 | 무료. `uv tool install` 뒤 `eyes setup --fix` | 전부 로컬, 업로드 없음 [확인, README]. **설치하지 않았다** | **추천** (설치는 사용자 승인 뒤) |
+| **Claude Eyes** ([moritzkremb/claude-eyes](https://github.com/moritzkremb/claude-eyes), MIT, ★224) | 영상을 한 번 색인한다: 0.5–4fps 프레임 묶음, 컷, 단어 단위 자막(whisper.cpp), 화면 글자 인식, 음량·비트. 1초에 8장을 뽑는 `eyes burst`(애니메이션 연구용), 편집 통계 `eyes dna`, 겹쳐 보는 HTML 플레이어 | 무료. `uv tool install` 뒤 `eyes setup --fix` | 전부 로컬, 업로드 없음 [확인, README]. **설치했다** (v0.2.0, `~/.local/bin/eyes`, 7.1절). sudo가 없어 ffmpeg 정적 빌드·whisper.cpp 소스 빌드를 직접 넣었다 | **추천** (받기·색인·훑기. 숫자는 motion.py) |
 | claude-video `/watch` ([bradautomates/claude-video](https://github.com/bradautomates/claude-video), MIT, ★23.6k) | 주소나 파일을 시각 붙은 프레임과 자막으로 바꿔 Claude에게 준다. local 엔진은 장면 전환 기준 최대 100장(균일 추출은 2fps 상한), Gemini 엔진은 영상을 통째로 Google로 보낸다 | 무료 플러그인 | local 엔진은 업로드 없음 | 조건부: 내용 요약에는 좋지만 2fps 상한이라 모션 연구에는 부족하다 |
 | Gemini API 직접 호출 | 영상과 소리를 함께 넣는다. 기본 1fps, `fps` 최대 24, 구간 자르기 가능. 프레임당 66/258 토큰 [확인, [문서](https://aistudio.google.com/docs/video-understanding)] | API 키가 필요하다. 30초를 10fps로 보면 약 $0.06 [추정, [가격표](https://aistudio.google.com/docs/pricing) 단가로 계산]. 무료 tier 입력은 제품 개선에 쓰인다 [확인] | 키 발급이 필요하고 영상이 올라간다 | 조건부 (사용자 확인 필요) |
 | web-motion-video-analyzer ([sun090909090/…-v5](https://github.com/sun090909090/web-motion-video-analyzer-skill-v5)) | 도구가 아니라 절차다: 0·25·50·75·100% 시점 키프레임을 먼저 재고 easing을 고르며, 카메라와 물체 움직임을 나눈다 | 무료 | 로컬 | **추천** (조사 절차 참고) |
@@ -225,7 +227,7 @@ danteDeveloper와 코드팩토리 채널의 최근 200편씩 제목도 찾아봤
 | 2026.12.12_murmur (4) | 63 | 0/63 | 4–6/편 | 0–2/편 | |
 | 2026.12.12_quant-basics (5) | 67 | 0/67 | 4–6/편 | 0–3/편 | |
 
-- `pattern` 286개 중 concept-viz 번호(S1, F2, M1 …)를 쓴 것은 **25개(9%)**이고, 모두 slam-decade에 있다.
+- `pattern` 286개 중 concept-viz 번호(S1, F2, M1 …)로 **시작하는** 것은 **25개(9%)**이고, 모두 slam-decade에 있다. 표의 27은 번호가 중간에 섞인 2개("좌우 병렬 대조 + C3 …", "누적 진행 체크포인트 + C1 …")까지 센 값이다.
 - 많이 쓰인 값은 "좌우 병렬 대조"(15), "목차 칩"(6), "표"(5), "깔때기"(5), "카드 셋"처럼 **정지 배치 이름**이다.
 - 많이 쓰인 템플릿은 "블록 흐름"(15), "표지", "정리 · 복습", "비교 표", "할 것과 하지 말 것"이다.
 
@@ -268,26 +270,69 @@ danteDeveloper와 코드팩토리 채널의 최근 200편씩 제목도 찾아봤
 
 ## 4. 확인하지 못한 것
 
-- Claude Eyes를 실제로 설치해 돌려 보지 않았다(설치 전에 사용자 승인 필요).
 - Gemini가 화면 녹화나 스크린샷 확대(카메라)를 얼마나 정확히 말하는지 (이번 구간에 없었다).
-- jBJP 캐릭터 등장에서 넘쳤다 되돌아오는 움직임 (320px 프레임에서 판별하지 못했다).
+- (풀림) jBJP 캐릭터 등장의 넘침: 1280px 30fps로 재니 1.086배였다(7.3절).
 - danteDeveloper 해설 영상의 실제 렌더 도구.
 - 로컬 영상 모델(MiniCPM-V 4.5 등)의 실제 성능과 속도.
 
 ## 5. 사용자가 정할 것
 
-1. **agy Gemini 클립 전송**: 공개 유튜브 주소만 허락했는데, agy가 스스로 받아 자른 클립을 모델에 넣었다(클립이 Google로 감). 앞으로도 레퍼런스 분석에 이 방식을 써도 되는가.
-2. **Claude Eyes 설치**: 무료이고 로컬에서만 돈다. whisper.cpp와 모델을 받는다.
+1. (정함, 2026-12-15) **agy Gemini 클립 전송**: 공개 유튜브 영상과 그 클립만 Gemini에 보낸다. 비공개 영상·개인 파일은 보내지 않는다.
+2. (풀림) **Claude Eyes 설치**: 설치했다. 남은 질문은 Eyes 자체 스킬을 계정 스킬 폴더에 깔지(`eyes install-skill`)다. 지금은 깔지 않았다(계정 스킬 폴더는 Murmur가 관리).
 3. **고칠 순서**: research/10 1단계(모션 처방)와 이 문서 3.3절 1–3번을 함께 할지.
 
-## 6. 파일 (스크래치, 저장소 밖, 재부팅 때 지워질 수 있음)
+## 6. 파일 (`data/research/video-analysis/`, git 제외, 실제 자리는 `~/.murmur/users/ian/apps-data/peripato/research/video-analysis/`)
 
-- danteDeveloper 측정
-  - `/tmp/claude-1000/-home-ian-work-Peripato/772ef874-d76d-42b3-b023-a487068ac5cd/scratchpad/dante/<영상id>/`: `timeline.csv`, `events.csv`, `summary.json`, `transitions.txt`, `easing.txt`.
-  - 시트는 같은 경로의 `sheets/`에 있다.
-- 측정 스크립트: `/tmp/claude-1000/-home-ian-work-Peripato/772ef874-d76d-42b3-b023-a487068ac5cd/scratchpad/dante/scripts/`.
-- Gemini
-  - 원본 응답 JSON: `/tmp/claude-1000/-home-ian-work-Peripato/772ef874-d76d-42b3-b023-a487068ac5cd/scratchpad/gem/out_*.json`.
-  - 대조용 프레임: 같은 경로의 `verify/`.
-  - agy가 받은 영상: `~/.gemini/antigravity-cli/brain/eadb092b-c5d7-46af-b2cd-a7194160fcc2/scratch/`, `…/24286430-df1c-4e37-9121-78b1b9f5eb25/scratch/` (46MB).
-- 도구 조사 부산물: `/tmp/claude-1000/-home-ian-work-Peripato/772ef874-d76d-42b3-b023-a487068ac5cd/scratchpad/r1v/`.
+- 영상마다 `<영상id>/` (IZYLqsy2A3o, jBJPbYfbhuA, i4gMs7HgiYs, sQzjAfr-Hmk, XcIablPageE)
+  - `measure/`: `timeline.csv`, `events.csv`, `summary.json`, 자막 `lines.tsv`·`words.tsv` 등 (2절 측정).
+  - `sheets/`: 접촉 시트.
+  - `gemini/` (IZYL, jBJP): 프롬프트 `p_*.txt`, 원본 응답 `out_*.json`, 대조 프레임 `verify/`.
+  - `eyes/` (IZYL, jBJP): Eyes 색인 요약 `overview.md`, `shots.json`, 단어 자막, burst 시트.
+  - `repro/` (IZYL, jBJP): 재현 사양 `motion_spec.json`, 원본/재현 곡선 CSV, 대조 시트 PNG, 재현 장면 `scenes/` (7절).
+- `_scripts/2026-12-15_frame-diff/`: 2절 측정 스크립트. `_tools/`: motion.py 이전의 스크래치 도구. `_probe/`: 확인용 프레임.
+- 받은 영상: Eyes 캐시 `~/.cache/eyes/youtube-<id>/video.mp4` (data에 두지 않는다). agy가 받은 영상 47.5MB는 지웠다. agy 대화 기록 안의 모델 입력 클립(`~/.gemini/antigravity-cli/brain/eadb092b-…/.system_generated/logs/media/`, 18.3MB)은 남아 있다.
+
+## 7. 재현 기준 비교와 재현 시험 (2026-12-15 오후)
+
+잣대: **예시 영상의 움직임을 Peripato 장면(scene.html, `data-play`, 오디오 시계 `seek`)으로 다시 만들 때 필요한 정보를 얼마나 주나.** 필요한 정보는 무엇이(요소), 어디서 어디로(위치·크기), 언제(시작, 말과의 관계), 얼마나(길이), 어떻게(easing·넘침), 전환·카메라다.
+
+### 7.1 Claude Eyes 시험 [확인]
+
+- 설치: `uv tool install git+https://github.com/moritzkremb/claude-eyes` (v0.2.0) 383MB, ffmpeg 8.1 정적 빌드 523MB(`~/.local/opt`), whisper.cpp CPU 빌드, 모델 large-v3-turbo q5_0 574MB. pyenv shim이 yt-dlp를 가로채 `~/.local/bin/yt-dlp`를 Eyes 환경 것으로 링크했다. `eyes setup` = READY.
+- 시간: IZYL 19분(로컬 파일, whisper CPU) 24분 32초. jBJP 8.5분(주소, 업로드 자막 `--transcriber captions`) 5분 33초. 첫 받기는 HTTP 403(일시적), 다시 하니 됐다.
+- 컷: Eyes 25개가 모두 2절 측정 전환과 0.5초 안에서 일치. 하드 컷 22/22, 잘못 잡은 것 0. 장면 안 재구성(화면 대부분이 바뀌지만 컷은 아님) 11개는 못 잡았다.
+- 단어 시각: Eyes whisper 단어 시각과 유튜브 자막 단어 1906개를 대조하니 차 중앙값 +0.1초, p90 0.21초.
+- burst(8fps): 무엇이 어떤 경로로 움직이는지는 보인다(막대가 왼쪽에서 자라며 글자가 같이 나타남, 점이 층 안을 돌아 화살표를 타고 돌아옴). 0.5초 움직임은 4장뿐이라 easing은 판별할 수 없다.
+
+### 7.2 도구 비교 (재현 기준)
+
+| 필요한 정보 | 로컬 측정 (`studio/tools/motion.py`) | Claude Eyes | agy Gemini (재현용 질문) | claude-video `/watch` (README 수준, 시험 안 함) |
+|---|---|---|---|---|
+| 무엇이 움직이나 | 못 함 (ROI와 색을 사람이 준다) | 시트·burst를 Claude가 보고 이름 붙임 | **잘함** | 프레임을 Claude가 보고 |
+| 어디서 어디로 | **픽셀로 잰다** | burst로 눈대중 | 비율 0–1, jBJP에서 ±0.01 | 2fps 프레임 눈대중 |
+| 언제 시작 | **1/30초** | 컷·단어 시각 (±0.1초) | 0.1–0.4초 오차 | 프레임 시각 (0.5초 단위) |
+| 얼마나 (길이) | **잰다** | 못 함 | IZYL에서 셋 중 둘 틀림(0.45→0.9, 2.0→1.0), jBJP 맞음 | 못 함 |
+| 어떻게 (easing·넘침) | **CSS 곡선 맞춤, 넘침 비율** | 못 함 | 말로: 튕김 1.08배 맞음, "일정 채우기"(실제 세 구간)는 틀림 | 못 함 |
+| 말과의 동기 | 자막 줄 시작과 비교 | 단어 시각 | **틀림** ("단어에 정확히 맞춤"→ 실제는 문장 시작) | 자막 |
+| 전환·컷 | 화면 차분 | **하드 컷 22/22** | 맞음 | 장면 전환 기준 추출 |
+| CSS로 옮길 수 있나 | **그대로** (easing·시작·길이) | 아니오 | 후보 (측정으로 확인해야) | 아니오 |
+| 비용·전송 | 무료, 로컬 | 무료, 로컬 | 구독 안, 구간당 약 3분·10만 토큰대, 클립이 Google로 | 무료(local 엔진) |
+
+결론: 하나로 되는 도구는 없다. **Eyes = 받기·색인·훑기, Gemini = 이름과 후보 값, motion.py = 숫자, 장면 shots + compare = 확인.** Gemini는 "분석해 달라"보다 "다시 만들 칸(위치 0–1, 크기, 시작, 길이, 종류, 속도감, 시차, 단어)을 채운 표"로 물을 때 훨씬 쓸모 있는 값을 줬다(jBJP 30–40초: 위치·크기·시차·튕김 비율까지 맞음).
+
+### 7.3 재현 시험 [확인: motion.py compare]
+
+움직임마다 원본(30fps)과 재현 장면 shots(1/30초 간격)를 같은 시계(원본 시각, 단계 시작 = 그 문장 시작)에 놓고 진행 곡선을 비교했다. 통과 기준은 rmse < 0.06, |50% 시차| < 0.1초.
+
+| 영상 | 움직임 | 재현 | rmse | 시차 (10/50/90%) | 못 맞춘 것 |
+|---|---|---|---|---|---|
+| IZYL 154초 | A 비용 막대 3개가 왼쪽에서 자람 (시차 0.74초, 셋째는 다음 문장) | `scale(0→1)`, origin left, ease 0.45–0.5초 | 0.026–0.059 | ±0.06초 안 | 글자 크기 |
+| IZYL 179초 | B 토큰 100칸 채우기 + 카운터 + 시간·비용 막대 (계기) | 세 구간 일정 박자(0.125/0.104/0.099초), 카운터 키프레임, 막대 linear 3.73초 | 칸 0.006–0.019, 카운터 OCR 1–2% | – | 카운터 천 단위 쉼표(CSS counter 한계) |
+| IZYL 226초 | C 신호 점이 층 묶음을 돌아 다시 들어감 + 횟수 배지 | `offset-path` 순환 2.0·2.0·0.85초 ease-in-out | 0.043 (경로) | 50% 0.01초, 10·90% ±0.1–0.14초 | 원본이 더 강한 in-out, 화살촉(헤드리스 marker), 빛무리 |
+| jBJP 33.3초 | 두 캐릭터가 튕기며 커지고(0.4초 시차) 라벨이 떠오름, 다음 문장에 결론 문구 | `scale(0→1)` `cubic-bezier(.34,1.56,.64,1)` 0.6초, 라벨 opacity+8px 상승 out-cubic 0.45초 | 0.009–0.023 | ≤0.01 / ≤0.024 / ≤0.057초 | 넘침 1.099 (원본 1.086), 라벨 글자 21px(검사 SMALL) |
+
+- **easing**: 0.4–0.5초 움직임은 후보 곡선들의 rmse 차가 0.001–0.005라 계열을 하나로 못 정한다. 강의 하나에 한 계열로 통일하면 충분하다(2절 측정의 77% 대칭 in-out과 같은 결론). 튕김과 3초 이상 linear 계기처럼 모양이 뚜렷한 것은 분명히 가려진다.
+- **시작 시각**: 움직임은 단어가 아니라 **문장 시작**에 붙는다(IZYL 막대 +0.04초, jBJP 캐릭터 +0.02초, 결론 문구 +0.035초). 예외는 IZYL 배지(단어 "다시"와 같은 순간)인데, 그것도 한 바퀴가 끝나는 순간이라 움직임 쪽 박자다. 그래서 장면의 `data-play` 단계 = 문장의 `cue`, `--d` = 문장 시작부터의 간격이면 된다.
+- **fade는 밝기로 잰다**: 색 맞춤은 거의 불투명해져야 잡혀 시작이 0.2초 늦게 나왔다(jBJP 라벨 33.5 vs 33.30). motion.py `track`에 ROI 평균 밝기 `lum`을 더했다.
+- **Gemini 대조 (jBJP, 재현용 질문)**: 캐릭터 시작 33.3·길이 0.6·튕김 1.08배·시차 0.4초 모두 맞음(측정 33.29, 0.6, 1.086, 0.40). 라벨 길이 0.3초(측정 0.45, 눈에 보이는 구간 0.33), 상승 10px(측정 8px), 결론 문구 36.9초(측정 36.845). IZYL(일반 질문)보다 훨씬 정확했다. 질문 형식 차이인지 영상 차이인지는 확인 필요.
+- 재현 장면과 사양: `data/research/video-analysis/{IZYLqsy2A3o,jBJPbYfbhuA}/repro/`. 사양 형식은 `peripato-motion-spec/1` (스킬 문서 ⑤).
