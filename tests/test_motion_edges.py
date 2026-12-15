@@ -243,11 +243,16 @@ class FitEdges(unittest.TestCase):
 
 
 class CompareEdges(unittest.TestCase):
-    def test_wide_window_still_compares(self):
-        o = ramp()
-        r = ramp(t0=0.5)
-        res = M.compare(o, r, 'cx', win=(0.0, 2.0))
-        self.assertIsNotNone(res)
+    def test_window_cuts_both_sides_and_is_inclusive(self):
+        o = ramp(n=80)
+        r = ramp(n=80, a=12, b=27)
+        junk = [row(-1.0, cx=9.0, x1=9.0), row(5.0, cx=9.0, x1=9.0)]
+        clean = M.compare(o, r, 'cx', win=(0.0, 2.0))
+        self.assertIsNotNone(clean)
+        self.assertEqual(M.compare(o + junk, r + junk, 'cx', win=(0.0, 2.0)), clean)
+        with self.assertRaises(ValueError):
+            M.compare(o + junk, r + junk, 'cx', win=(0.0, 6.0))
+        self.assertEqual(M.compare(o, r + [row(2.0, cx=0.8)], 'cx', win=(0.0, 2.0))['lag50'], clean['lag50'])
 
     def test_window_excludes_the_reproduction_outside_it(self):
         o = ramp()
