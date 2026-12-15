@@ -53,12 +53,11 @@
 ```
 
 ### rail-travel
-경로의 모양이 뜻일 때. 곡선이 그려지고(`mv-draw`), 점이 그 위를 지나고(`mv-path`, 같은 `d`), 경로가 사라진다(`mv-out`).
+경로의 모양이 뜻일 때. 곡선이 그려지고(`mv-draw`), 점이 그 위를 지나고(`mv-path`, 같은 `d`), 경로가 사라진다(그린 선을 `mv-out` 묶음으로 감싼다. 같은 선을 하나 더 겹치면 처음부터 보여 그리기를 가린다).
 ```html
 <svg viewBox="0 0 1200 300"><g data-play="2" data-in="2">
-<path class="fl mv-draw" pathLength="1" d="M100 250 C400 40 800 40 1100 250" style="--d:.25s;--dur:.8s"/>
+<g class="mv-out" style="--d:2.6s;--dur:.3s"><path class="fl mv-draw" pathLength="1" d="M100 250 C400 40 800 40 1100 250" style="--d:.25s;--dur:.8s"/></g>
 <circle class="dotP mv-path" r="12" style="offset-path:path('M100 250 C400 40 800 40 1100 250');--d:1.05s;--dur:1.5s"/>
-<path class="fl mv-out" d="M100 250 C400 40 800 40 1100 250" style="--d:2.6s;--dur:.3s"/>
 </g></svg>
 ```
 
@@ -113,11 +112,11 @@
 ```
 
 ### one-side-grows
-같은 축 위에서 한쪽 막대만 늘어나고 다른 쪽은 그대로다. 늘어나는 쪽만 `mv-grow`.
+같은 축 위에서 한쪽 막대만 늘어나고 다른 쪽은 그대로다. 늘어나는 쪽 막대(`.br` 안의 `<i>`)만 `mv-grow`. 막대 길이 `--v`는 %로 쓴다.
 ```html
 <div class="bars" data-play="2">
-<div class="br" style="--v:.3"><span>RNN 메모리</span></div>
-<div class="br hl mv-grow" style="--v:.9;--d:.25s;--dur:1.2s"><span>attention 메모리</span></div>
+<div class="br"><span class="bl">RNN 메모리</span><i style="--v:30%"></i></div>
+<div class="br hl"><span class="bl">attention 메모리</span><i class="mv-grow" style="--v:90%;--d:.25s;--dur:1.2s"></i></div>
 </div>
 ```
 
@@ -165,7 +164,7 @@
 ```html
 <div class="split" data-play="2">
 <p class="say"><b class="mv-count" style="--from:1;--to:200;--d:.25s;--dur:3s"></b>장</p>
-<div class="bars"><div class="br bad mv-grow" style="--v:.8;--d:.25s;--dur:3s"><span>메모리</span></div></div>
+<div class="bars"><div class="br bad"><span class="bl">메모리</span><i class="mv-grow" style="--v:80%;--d:.25s;--dur:3s"></i></div></div>
 </div>
 ```
 
