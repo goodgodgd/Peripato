@@ -352,7 +352,7 @@ def has_motion(frag):
 
         def handle_endtag(self, tag):
             # close up to the element of that name, so an unclosed <li>/<p> inside closes with its parent
-            if tag in VOID or tag not in (t for t, _ in self.stack):
+            if tag not in (t for t, _ in self.stack):     # a void element or a stray end tag
                 return
             while self.stack.pop()[0] != tag:
                 pass

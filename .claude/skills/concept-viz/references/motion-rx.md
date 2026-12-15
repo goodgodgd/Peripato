@@ -190,8 +190,8 @@
 ### metaphor-swap
 추상 도형이 비유 그림으로 바뀌었다가 다음 단계에 돌아온다. 같은 자리 `.swap`에 둘을 겹치고 교차 페이드.
 ```html
-<div class="swap">
-<div data-play="2"><div class="card mv-out" style="--d:.25s;--dur:.37s"><p>key · value 표</p></div><div class="card hl mv-fade" style="--d:.25s;--dur:.37s"><p>도서관 색인 카드</p></div></div>
+<div class="swap" data-play="2">
+<div class="card mv-out" style="--d:.25s;--dur:.37s"><p>key · value 표</p></div><div class="card hl mv-fade" style="--d:.25s;--dur:.37s"><p>도서관 색인 카드</p></div>
 </div>
 ```
 
