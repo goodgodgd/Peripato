@@ -97,6 +97,12 @@ class MotionRules(unittest.TestCase):
         self.assertTrue(L.has_motion('<div data-play="1"><p>a<br>b</p><span><b class="mv-count"></b></span></div>'))
         self.assertFalse(L.has_motion('<div data-play="1"><p>a</p></div><b class="mv-count"></b>'))
         self.assertFalse(L.has_motion('<g data-play="1"><path d="M0 0"/></g><path class="mv-draw" d="M0 0"/>'))
+        # an unclosed <li> closes with its parent, so a part after the [data-play] list is outside it
+        self.assertFalse(L.has_motion('<ul data-play="1"><li>a</ul><b class="mv-fade">x</b>'))
+        self.assertTrue(L.has_motion('<ul data-play="1"><li>a<b class="mv-fade">x</b></ul>'))
+        # only the parts the themes define move: a misspelt mv-move does nothing
+        self.assertFalse(L.has_motion('<g data-play="1"><path class="mv-move" d="M0 0"/></g>'))
+        self.assertTrue(L.has_motion('<g data-play="1"><path class="fl mv-draw" d="M0 0"/></g>'))
         # a stray end tag of a void element (</img>) does not close the element around it
         self.assertTrue(L.has_motion('<div data-play="1"><span><img src="a"></img></span><b class="mv-fade">x</b></div>'))
 

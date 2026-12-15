@@ -9,7 +9,7 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 
 - `scenes/sNN/scene.html`은 **`<section class="slide">` 조각 하나**다. `<html>`·`<head>`·`<script>`를 넣지 않는다. 장면만의 움직임이 있으면 맨 앞에 `<style>` 하나(`@keyframes <장면id>-이름`, 색은 토큰만, `concept-viz` 4.7). 테마 CSS(`design/themes/base.css` + `<테마>/theme.css`)와 KaTeX는 플레이어가 붙인다.
 - 안의 구조는 템플릿 그대로: `<div class="top"><span class="kick"><i class="kn">03</i><b class="kt">논문 리뷰</b><em class="kp">템플릿 이름</em></span><span class="srcnote">출처</span></div>` + `<h2>` + `<div class="body …">`.
-- 템플릿의 `.a1`–`.a5`·`.f1`–`.f5`는 지우고 `data-in="k"`로 바꾼다 (대본의 `cue`와 같은 숫자). `.dr` 선은 `class="fl dr" pathLength="1" data-in="k"`로 두면 그려지며 나타난다. 단계 0에 보일 것은 `data-in`을 달지 않는다.
+- 템플릿의 `.a1`–`.a6`·`.f1`–`.f5`는 지우고 `data-in="k"`로 바꾼다 (대본의 `cue`와 같은 숫자). `.dr` 선은 `class="fl dr" pathLength="1" data-in="k"`로 두면 그려지며 나타난다. 단계 0에 보일 것은 `data-in`을 달지 않는다.
 - 화살표 표식은 템플릿처럼 `url(#m)` `url(#c)` `url(#a)` `url(#t)`로 쓴다. `<defs>`는 도구·플레이어가 장면마다 넣는다.
 - 수식은 `<div class="tex" data-tex="…">` (줄 안 수식은 `class="tex inline"`).
 - 화면 캡처 같은 이미지는 그 장면 폴더(`scenes/sNN/`)에 두고 폴더 기준 상대 경로로 쓴다: `<img src="shot.png" alt="…">`, SVG 안은 `<image href="shot.png">`. 따옴표는 큰따옴표. 미리보기 덱과 플레이어가 앞에 장면 폴더를 붙인다(`with_assets`). CSS `url(…)`과 다른 장면 폴더(`../s03/…`)는 쓰지 않는다. 이미지는 가로 1280px 안팎의 PNG·JPG로 줄여 둔다. 개인 정보가 든 화면은 넣지 않는다.

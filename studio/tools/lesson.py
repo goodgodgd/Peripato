@@ -327,26 +327,35 @@ def motion_strict(d):
     return not (d / 'build' / 'lesson.json').exists()
 
 
+def mv_parts():
+    """The mv-* class names the themes define (design/themes/base.css): a class outside this list moves nothing."""
+    return set(re.findall(r'\.(mv-[a-z]+)\b', (THEMES / 'base.css').read_text(encoding='utf-8')))
+
+
 def has_motion(frag):
-    """Real motion on the audio clock: an mv-* part inside (or on) a [data-play] element, or a [data-play] element
-    in a scene that defines its own @keyframes (concept-viz 4.7)."""
+    """Real motion on the audio clock: an mv-* part the themes define inside (or on) a [data-play] element, or a
+    [data-play] element in a scene that defines its own @keyframes (concept-viz 4.7)."""
     from html.parser import HTMLParser
     VOID = ('area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr')
+    parts = mv_parts()
 
     class P(HTMLParser):
         found = False
 
         def handle_starttag(self, tag, attrs):
             a = dict(attrs)
-            play = 'data-play' in a or bool(self.stack and self.stack[-1])
+            play = 'data-play' in a or bool(self.stack and self.stack[-1][1])
             if tag not in VOID:
-                self.stack.append(play)
-            if play and re.search(r'(?:^|\s)mv-', a.get('class') or ''):
+                self.stack.append((tag, play))
+            if play and parts & set((a.get('class') or '').split()):
                 self.found = True
 
         def handle_endtag(self, tag):
-            if self.stack and tag not in VOID:
-                self.stack.pop()
+            # close up to the element of that name, so an unclosed <li>/<p> inside closes with its parent
+            if tag in VOID or tag not in (t for t, _ in self.stack):
+                return
+            while self.stack.pop()[0] != tag:
+                pass
 
     p = P()
     p.stack = []
