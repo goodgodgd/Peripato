@@ -108,18 +108,31 @@ def measure(rgb, roi, color=None, tol=40, bright=None):
 
 
 def progress(rows, metric):
-    """Times and 0..1 progress of `metric` from its first to its last value. A frame where the element is not
-    visible counts as zero size: area 0, and an edge sits on the opposite edge of the first visible box
-    (a bar growing right from x0 has x1 = x0 before it shows); a centroid takes its first visible value."""
+    """Times and 0..1 progress of `metric` from its start to its end value, each the median of the first / last
+    3 frames so that one noisy end frame does not move the scale (give a window with still frames on both sides).
+    A frame where the element is not visible counts as zero size: area 0; an edge sits where the box was born:
+    on the opposite edge of the first visible box when that edge stays put (a bar growing right from x0 has
+    x1 = x0 before it shows), on its centre when both edges move (scale from the centre); a centroid takes its
+    first visible value."""
     t = np.array([r['t'] for r in rows], dtype=float)
     v = np.array([np.nan if r[metric] == '' else float(r[metric]) for r in rows])
     if np.isnan(v).all():
         return t, None
     seen = next(r for r in rows if r[metric] != '')
     opposite = {'x1': 'x0', 'x0': 'x1', 'y1': 'y0', 'y0': 'y1'}
-    v[np.isnan(v)] = (0.0 if metric == 'area' else float(seen[opposite[metric]]) if metric in opposite
-                      else v[~np.isnan(v)][0])
-    v0, v1 = v[0], v[-1]
+    if metric == 'area':
+        fill = 0.0
+    elif metric in opposite:
+        other = np.array([float(r[opposite[metric]]) for r in rows if r[opposite[metric]] != ''])
+        own = v[~np.isnan(v)]
+        both_move = np.ptp(other) > 0.25 * np.ptp(own) if np.ptp(own) > 0 else False
+        fill = ((float(seen[metric]) + float(seen[opposite[metric]])) / 2 if both_move
+                else float(seen[opposite[metric]]))
+    else:
+        fill = v[~np.isnan(v)][0]
+    v[np.isnan(v)] = fill
+    k = min(3, len(v))
+    v0, v1 = float(np.median(v[:k])), float(np.median(v[-k:]))
     if abs(v1 - v0) < 1e-9:
         return t, None
     return t, (v - v0) / (v1 - v0)
@@ -131,10 +144,18 @@ def fit(rows, metric, top=3, eps=0.02):
     t, p = progress(rows, metric)
     if p is None or len(t) < 4:
         return None
-    moving = np.nonzero((p > eps) & (p < 1 - eps))[0]
-    if len(moving) == 0:
+    # noise level from the still ends: a jittery first or last frame must not stretch the moving span
+    k = min(3, len(p))
+    noise = max(float(np.max(np.abs(p[:k] - np.median(p[:k])))), float(np.max(np.abs(p[-k:] - np.median(p[-k:])))))
+    tol = max(eps, 2 * noise)
+    off_start = np.abs(p) > tol
+    off_end = np.abs(p - 1) > tol
+    if not off_start.any() or not off_end.any():
         return None
-    i0, i1 = max(moving[0] - 1, 0), min(moving[-1] + 1, len(t) - 1)
+    i0 = max(int(np.nonzero(off_start)[0][0]) - 1, 0)
+    i1 = min(int(np.nonzero(off_end)[0][-1]) + 1, len(t) - 1)
+    if i1 <= i0:
+        return None
     ts, te = t[i0], t[i1]
     span = te - ts
     q = np.clip(p, -0.2, 1.2)
@@ -277,12 +298,16 @@ def cmd_shots(a):
 
     def one(s):
         f = out / ('%s_%d_t%s.png' % (a.scene, a.step, s))
-        lesson.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
-                      deck.as_uri() + '?thumb&step=%d&at=%s#%d' % (a.step, s, n))
-        return f
+        r = lesson.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
+                          deck.as_uri() + '?thumb&step=%d&at=%s#%d' % (a.step, s, n))
+        return f if r.returncode == 0 and f.exists() and f.stat().st_size > 0 else None
 
     with cf.ThreadPoolExecutor(a.j) as ex:
         made = list(ex.map(one, times))
+    missing = [s for s, f in zip(times, made) if f is None]
+    if missing:
+        sys.exit('shots: Chrome made no picture at %s s (%d of %d); a curve with gaps is not a measurement'
+                 % (', '.join(map(str, missing[:8])), len(missing), len(times)))
     print('%d shots in %s (%s_%d_t*.png)' % (len(made), out, a.scene, a.step))
 
 

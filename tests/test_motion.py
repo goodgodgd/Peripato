@@ -105,6 +105,30 @@ class Fit(unittest.TestCase):
         first_matched = next(r['t'] for r in rows if r['area'])
         self.assertGreater(first_matched, 1.1)
 
+    def test_noisy_last_frame_does_not_stretch_the_fade(self):
+        """xreview: a 0.4 s fade (lum 0.10 -> 0.20) in a 2 s window, final frame +0.003 brighter."""
+        rows = [dict(t=round(0.5 + i / 30, 4), area=0.0, x0='', y0='', x1='', y1='', cx='', cy='',
+                     lum=0.10 + 0.10 * float(M.ease('ease-out', (0.5 + i / 30 - 1.0) / 0.4))) for i in range(61)]
+        rows[-1]['lum'] += 0.003
+        best = M.fit(rows, 'lum')['css'][0]
+        self.assertAlmostEqual(best['start'], 1.0, delta=0.03)
+        self.assertAlmostEqual(best['dur'], 0.4, delta=0.06)
+
+    def test_scale_from_the_centre_starts_at_the_centre(self):
+        """xreview: a box scaling from its centre: before it shows, x1 sits on the centre, not on the first x0."""
+        rows = []
+        for i in range(-6, 40):
+            t = round(i / 30, 4)
+            half = int(round(30 * float(M.ease('out-cubic', t / 0.45)))) if t > 0 else 0
+            a = frame()
+            if half:
+                a[40:50, 100 - half:100 + half] = RED
+            rows.append(dict(M.measure(a, (0, 0, 1, 1), RED, 30), t=t))
+        t, p = M.progress(rows, 'x1')
+        j = next(i for i, r in enumerate(rows) if r['x1'] != '')
+        truth = float(M.ease('out-cubic', rows[j]['t'] / 0.45))
+        self.assertAlmostEqual(float(p[j]), truth, delta=0.06)
+
     def test_still_element_has_nothing_to_fit(self):
         rows = [dict(M.measure(frame(80), (0, 0, 1, 1), RED, 30), t=i / 30) for i in range(20)]
         self.assertIsNone(M.fit(rows, 'x1'))
