@@ -192,6 +192,10 @@ class PlayerCamera(unittest.TestCase):
         self.assertLess(t, 5.1)                           # at the start of step 1, where the move only begins
         for a, b in zip(m, S1):
             self.assertAlmostEqual(a, b, delta=.01, msg=m)
+        # the same link without &shot is for watching: the camera then moves on the audio clock as ever
+        self.pg.goto(f'{self.base}#/w/cam?s=0&step=1&autoplay=0')
+        self.pg.wait_for_function('() => { const a = document.querySelector("audio"); return a && a.readyState >= 2 && document.querySelector(".slide.cur .cam"); }')
+        self.assertAt()
 
     def test_pause_freezes_the_move(self):
         self.open(4.8)
