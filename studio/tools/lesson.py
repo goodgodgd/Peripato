@@ -499,11 +499,15 @@ def late_delays(frag):
     p.feed(frag)
     late = set()
     for vals in groups.values():
-        run = []                                # the run of close delays the current one ends
+        runs = []                               # runs of close delays, each judged whole
         for v in sorted(vals):
-            run = run + [v] if run and v - run[-1] <= STAGGER_GAP + 1e-9 else [v]
-            if v > LATE_D and (len(run) < STAGGER_MIN or run[0] > LATE_D):   # a stagger that starts late is late
-                late.add(v)
+            if runs and v - runs[-1][-1] <= STAGGER_GAP + 1e-9:
+                runs[-1].append(v)
+            else:
+                runs.append([v])
+        for run in runs:
+            if len(run) < STAGGER_MIN or run[0] > LATE_D:      # not a stagger, or one that starts late: late
+                late.update(v for v in run if v > LATE_D)
     return sorted(late)
 
 

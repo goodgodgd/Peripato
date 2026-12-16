@@ -369,9 +369,10 @@ class LintMoments(unittest.TestCase):
         # a lone late moment in the same step, and a chain that breaks before it, are still caught
         late = scene.replace('</svg>', '<text class="mv-in" style="--d:5.5s">x</text></svg>')
         self.assertIn('warn s01: --d over 3s (5.5s)', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, late)))
-        # three in a row is a stagger already
-        three = scene.replace(dots, ''.join('<i class="mv-in" style="--d:%gs"></i>' % v for v in (2.6, 3.0, 3.4)))
-        self.assertNotIn('--d over', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, three)))
+        # three in a row is a stagger already, and so is one that starts at 3 s exactly, 0.6 s apart
+        for vals in ((2.8, 3.2, 3.6), (3.0, 3.6, 4.2)):
+            three = scene.replace(dots, ''.join('<i class="mv-in" style="--d:%gs"></i>' % v for v in vals))
+            self.assertNotIn('--d over', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, three)), vals)
         # an element after a closed step belongs to the step around it, not to the one closed before it
         after = ('<section class="slide"><div data-in="1">%s</div><p class="mv-in" style="--d:3.6s">y</p></section>' % dots)
         self.assertIn('warn s01: --d over 3s (3.6s)',
