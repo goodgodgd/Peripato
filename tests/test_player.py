@@ -193,6 +193,8 @@ class PlayerCamera(unittest.TestCase):
         for a, b in zip(m, S1):
             self.assertAlmostEqual(a, b, delta=.01, msg=m)
         # the same link without &shot is for watching: the camera then moves on the audio clock as ever
+        self.pg.close()
+        self.pg = SRV['br'].new_page(viewport={'width': 1440, 'height': 900})
         self.pg.goto(f'{self.base}#/w/cam?s=0&step=1&autoplay=0')
         self.pg.wait_for_function('() => { const a = document.querySelector("audio"); return a && a.readyState >= 2 && document.querySelector(".slide.cur .cam"); }')
         self.assertAt()
