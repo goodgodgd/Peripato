@@ -601,11 +601,19 @@ def cue_ats(ln):
 
 def cue_chars(say, cues, glossary):
     """Character index in the spoken text where each cue's word starts, searched in order: a word that comes
-    twice in the line is found after the cue before it. None for a word that is not there (after that point)."""
+    twice in the line is found after the cue before it, and "nth": n (from 1) takes its n-th appearance from that
+    point. None for a word that is not there (after that point) or an nth that is not a whole number from 1."""
     out, start = [], 0
     for c in cues:
         w = speakable(str(c.get('word', '')), glossary)
-        pos = say.find(w, start) if w else -1
+        n = c.get('nth', 1)
+        pos = -1
+        if w and isinstance(n, int) and not isinstance(n, bool) and n >= 1:
+            pos = start - len(w)
+            for _ in range(n):
+                pos = say.find(w, pos + len(w))
+                if pos < 0:
+                    break
         out.append(pos if pos >= 0 else None)
         if pos >= 0:
             start = pos + len(w)
@@ -666,10 +674,14 @@ def lint(d):
                     probs.append('%s line %d: cue_at step %s is not after step %d (steps go up through the line)'
                                  % (sd.name, i, c['step'], last))
                 last = max(last, int(c['step']))
+                extra = sorted(set(c) - {'word', 'step', 'nth'})
+                if extra:
+                    probs.append('%s line %d: cue_at has unknown keys %s (word, step, nth)' % (sd.name, i, extra))
                 if pos is None:
-                    probs.append('%s line %d: cue_at word %r is not in the spoken line (glossary readings applied%s); '
+                    probs.append('%s line %d: cue_at word %r is not in the spoken line (glossary readings applied%s%s); '
                                  'its cue would fall at the line start'
-                                 % (sd.name, i, c.get('word'), ', after the cue_at before it' if len(cas) > 1 else ''))
+                                 % (sd.name, i, c.get('word'), ', after the cue_at before it' if len(cas) > 1 else '',
+                                    ', nth %r' % c['nth'] if 'nth' in c else ''))
             for w in SCREEN_WORDS:
                 if w in text:
                     probs.append('%s line %d: screen word %r' % (sd.name, i, w))

@@ -60,6 +60,19 @@ class CueAtList(unittest.TestCase):
                          heard)
         self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 1.5, 3), 'step': 1})
 
+    def test_heard_words_that_do_not_match_fall_back_and_say_so(self):
+        say = '가나 다라 마바'
+        heard = {('peri', say): [{'w': ' 전혀 다른 말', 's': 0.1, 'e': 1.9}]}
+        d = lesson_dir(self, {'s01': {'lines': [{'who': 'peri', 'text': say, 'cue_at': {'word': '다라', 'step': 1}}]}})
+        out = io.StringIO()
+        with mock.patch.object(P, 'synth', two_seconds_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: heard), \
+                contextlib.redirect_stdout(out):
+            L = P.package(d, do_thumbs=False)
+        self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 2 * 3 / 8, 3), 'step': 1})
+        self.assertIn("s01: cue_at word '다라': the heard words do not match the line well enough", out.getvalue())
+
     def test_only_spoken_lines_with_moments_are_aligned(self):
         seen = []
         d = lesson_dir(self, {'s01': {'lines': [{'who': 'peri', 'text': '가나', 'cue': 1},
@@ -92,6 +105,19 @@ class TimeAt(unittest.TestCase):
         # '이천십육년' was recognised as '2016년': placed between '같은' (ends 6.12) and '년' (inside the 2016년 word)
         t = AL.time_at(self.WORDS, self.SAY, self.SAY.find('십육'))
         self.assertTrue(5.9 < t < 6.98, t)
+
+    def test_the_recogniser_stays_on_the_cpu_unless_asked(self):
+        gpus = mock.Mock(stdout='9000\n10000\n')
+        with mock.patch.dict('os.environ', {}, clear=False), mock.patch('subprocess.run', return_value=gpus) as run:
+            __import__('os').environ.pop('PERIPATO_ALIGN_DEVICE', None)
+            self.assertEqual(AL.device(), 'cpu')
+            run.assert_not_called()
+            for asked, got in (('cuda:0', 'cuda:0'), ('auto', 'cuda:1'), ('cpu', 'cpu')):
+                __import__('os').environ['PERIPATO_ALIGN_DEVICE'] = asked
+                self.assertEqual(AL.device(), got, asked)
+        with mock.patch.dict('os.environ', {'PERIPATO_ALIGN_DEVICE': 'auto'}), \
+                mock.patch('subprocess.run', return_value=mock.Mock(stdout='2000\n')):
+            self.assertEqual(AL.device(), 'cpu')
 
     def test_a_line_that_does_not_match_gives_no_time(self):
         self.assertIsNone(AL.time_at([{'w': ' 전혀 다른 말', 's': 0, 'e': 1}], self.SAY, 0))
@@ -240,6 +266,26 @@ class LintMoments(unittest.TestCase):
     def test_a_word_said_twice_is_found_after_the_moment_before_it(self):
         self.assertEqual(lessontool.cue_chars('가나 가나 다라 마바', [{'word': '가나'}, {'word': '가나'}], {}), [0, 3])
         self.assertEqual(lessontool.cue_chars('가나 다라', [{'word': '가나'}, {'word': '가나'}], {}), [0, None])
+
+    def test_nth_picks_the_appearance_of_a_word_said_again(self):
+        say = '점 하나 그리고 점 둘 그리고 점 셋'
+        self.assertEqual(lessontool.cue_chars(say, [{'word': '점', 'nth': 2}], {}), [say.find('점 둘')])
+        self.assertEqual(lessontool.cue_chars(say, [{'word': '점', 'nth': 3}], {}), [say.find('점 셋')])
+        # counted from the moment before it
+        self.assertEqual(lessontool.cue_chars(say, [{'word': '하나'}, {'word': '점', 'nth': 2}], {}),
+                         [say.find('하나'), say.find('점 셋')])
+        for bad in (4, 0, -1, '2', True, 1.5):
+            self.assertEqual(lessontool.cue_chars(say, [{'word': '점', 'nth': bad}], {}), [None], bad)
+
+    def test_nth_and_unknown_keys_in_lint(self):
+        ok = {'lines': [{'who': 'peri', 'text': '가나 다라 가나', 'cue': 1, 'cue_at': {'word': '가나', 'nth': 2, 'step': 2}}]}
+        self.assertEqual(self.lint(ok, '<section class="slide"><p data-in="1">a</p><p data-in="2">b</p></section>'),
+                         ['LINT CLEAN'])
+        far = {'lines': [{'who': 'peri', 'text': '가나 다라 가나', 'cue': 1, 'cue_at': {'word': '가나', 'nth': 3, 'step': 2}}]}
+        self.assertIn("s01 line 0: cue_at word '가나' is not in the spoken line (glossary readings applied, nth 3); "
+                      "its cue would fall at the line start", self.lint(far, self.SCENE))
+        typo = {'lines': [{'who': 'peri', 'text': '가나 다라', 'cue': 1, 'cue_at': {'word': '다라', 'n': 2, 'step': 2}}]}
+        self.assertIn("s01 line 0: cue_at has unknown keys ['n'] (word, step, nth)", self.lint(typo, self.SCENE))
 
     def test_a_three_second_delay_is_not_late(self):
         scene = ('<section class="slide"><svg data-play="1"><circle class="mv-in" style="--d:3s"/></svg></section>')

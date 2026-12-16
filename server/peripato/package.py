@@ -164,7 +164,11 @@ def timeline(scenes, audio, gl, meta, words=None):
                 k = int(c['step'])
                 if pos is None:
                     print('%s: cue_at word %r is not in the spoken line; its cue falls at the line start' % (sid, c['word']))
-                at = align.time_at(words.get((ln['who'], say)), say, pos) if pos is not None and words else None
+                heard = words.get((ln['who'], say)) if words else None
+                at = align.time_at(heard, say, pos) if pos is not None and heard else None
+                if at is None and heard and pos is not None:
+                    print('%s: cue_at word %r: the heard words do not match the line well enough; its cue falls by '
+                          'character share' % (sid, c['word']))
                 if at is None:          # no word times for this line: the word's share of the line's characters
                     at = (pos or 0) / max(1, len(say)) * dur
                 cues.append({'t': round(t + min(max(at, 0.0), dur), 3), 'step': k}); step = k

@@ -8,8 +8,9 @@ maps the script's characters onto the recognised words (difflib on letters only)
 - Only cached model files are used (local_files_only): nothing is downloaded. No faster-whisper or no model: None,
   and the packager places the cue by the word's character share of the line as before.
 - Results are cached beside the line's WAV as <hash>.words.json (same life as the WAV: pruned with it).
-- Device: the GPU with the most free memory if it has 3 GB free (float16, about a second a line), else the CPU
-  (int8, about 20 s a line). PERIPATO_ALIGN_DEVICE=cpu or cuda:N to choose.
+- Device: the CPU (int8, about 6-12 s a 10-25 s line on bear's 8 cores), so the shared GPUs stay with the TTS engines
+  and other people's jobs. PERIPATO_ALIGN_DEVICE=cuda:N for one GPU (float16, about a second a line), or auto for the
+  GPU with the most free memory when it has 3 GB free (else the CPU).
 """
 import difflib, json, os, pathlib, sys
 
@@ -25,9 +26,10 @@ def _letters(s):
 
 
 def device():
-    """PERIPATO_ALIGN_DEVICE, else the GPU with the most free memory when it has 3 GB free, else the CPU."""
-    dev = os.environ.get('PERIPATO_ALIGN_DEVICE')
-    if dev:
+    """PERIPATO_ALIGN_DEVICE (cpu, cuda:N), the CPU when it is not set, and with auto the GPU with the most free
+    memory when it has 3 GB free, else the CPU."""
+    dev = os.environ.get('PERIPATO_ALIGN_DEVICE') or 'cpu'
+    if dev != 'auto':
         return dev
     try:
         import subprocess
