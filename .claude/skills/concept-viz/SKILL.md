@@ -250,7 +250,7 @@ description: Peripato 장면에서 개념을 어떤 그림으로 보여 주고 �
 
 **카메라 (`data-step`, `.cam`)** — 단계마다 그림을 확대·이동한다.
 
-- 플레이어(와 미리보기 `?step=k`)가 장면 `<section>`에 `data-sid="sNN"`과 지금 단계 `data-step="k"`를 붙인다. 장면 `<style>`이 단계마다 `.cam`의 `transform`을 정한다. `.cam`(공용)은 `transform-origin:0 0`, `transition: transform var(--cam-dur,1s) var(--e-cam)`.
+- 플레이어(와 미리보기 `?step=k`)가 장면 `<section>`에 `data-sid="sNN"`과 지금 단계 `data-step="k"`를 붙인다. 장면 `<style>`이 단계마다 `.cam`의 `transform`을 정한다. `.cam`(공용)은 `transform-origin:0 0`, `transition: transform var(--cam-dur,1s) var(--e-cam)`. 웹 플레이어는 이 움직임을 오디오 시계로 돌린다(일시정지·탐색·배속을 따른다, motion-rx.md).
 
 ```html
 <style>
