@@ -81,6 +81,13 @@ class CueAtList(unittest.TestCase):
                 contextlib.redirect_stdout(out):
             P.package(d, do_thumbs=False)
         self.assertNotIn('do not match', out.getvalue())          # matched words: no notice
+        out = io.StringIO()
+        with mock.patch.object(P, 'synth', two_seconds_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: {('peri', say): []}), \
+                contextlib.redirect_stdout(out):
+            P.package(d, do_thumbs=False)
+        self.assertIn('do not match', out.getvalue())             # nothing heard in the line: said too
 
     def test_only_spoken_lines_with_moments_are_aligned(self):
         seen = []
