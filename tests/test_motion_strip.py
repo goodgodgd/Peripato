@@ -80,7 +80,6 @@ class StripCommand(unittest.TestCase):
             {'id': 's01', 'title': '표지', 'motion': 'static: 표지'},
             {'id': 's03', 'title': '접기 <예>', 'motion': ['repeat-count', 'process']}]}, ensure_ascii=False), encoding='utf-8')
         self.calls, self.pages = [], []
-        self.saved = L.shots, L.chrome
 
         def chrome(*args, timeout=90):
             self.calls.append(args)
@@ -88,11 +87,13 @@ class StripCommand(unittest.TestCase):
             page = pathlib.Path(args[-1][len('file://'):])
             self.pages.append(page.read_text(encoding='utf-8'))
             pathlib.Path(shot).write_bytes(b'png')
-        L.shots = lambda d, only=(), at=(), quiet=False: []
+        self.saved = L.shots, L.chrome, L.motion_times
+        L.shots = lambda d, only=(), at=(), quiet=False, times=None: []
         L.chrome = chrome
+        L.motion_times = lambda d, only: {}
 
     def tearDown(self):
-        L.shots, L.chrome = self.saved
+        L.shots, L.chrome, L.motion_times = self.saved
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_strip(self, only, at=()):
@@ -149,3 +150,20 @@ class Arguments(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class StripFrames(unittest.TestCase):
+    """B2: frames come from when the step's motions really run, not fixed seconds."""
+
+    def test_start_middle_end_of_the_step_motion(self):
+        self.assertEqual(L.frames_for([[0.2, 0.6], [4.6, 5.0], [5.2, 13.2]]), ('0.5', '6.7', '12.9'))
+
+    def test_a_short_motion_gets_what_fits(self):
+        self.assertEqual(L.frames_for([[0.0, 0.4]]), ('0.3',))
+        self.assertEqual(L.frames_for([[1.0, 2.0]]), ('1.3', '1.8'))
+
+    def test_rows_use_the_times_of_their_step(self):
+        frag = '<section class="slide"><g data-play="1"><i class="mv-in"></i></g><g data-play="2"><i class="mv-in"></i></g></section>'
+        rows = L.strip_rows(frag, 's05', ('1',), {('s05', 2): ('0.5', '6.7')})
+        self.assertEqual([c for c, _ in rows[0]], ['s05_1_t1.png', 's05_1.png'])
+        self.assertEqual([c for c, _ in rows[1]], ['s05_2_t0.5.png', 's05_2_t6.7.png', 's05_2.png'])
