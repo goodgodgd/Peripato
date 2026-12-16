@@ -236,6 +236,9 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .watch.gut .topb{left:0;right:0;height:0;padding:0;background:none}
 .watch.gut .topb .ttl,.watch.gut .crow .chap,.watch.gut .crow .sp,.watch.gut .bigplay{display:none}
 .watch.gut .chrome .rb{position:absolute;width:44px;min-width:0;padding:0}
+.watch.gut .parrow{width:44px;height:44px;margin-top:-22px}
+.watch.gut .parrow.l{left:max(env(safe-area-inset-left),calc(var(--gx)/2 - 22px))}
+.watch.gut .parrow.r{right:max(env(safe-area-inset-right),calc(var(--gx)/2 - 22px))}
 .watch.gut #bUp{left:max(env(safe-area-inset-left),calc(var(--gx)/2 - 22px));top:max(8px,env(safe-area-inset-top))}
 .watch.gut #bMore,.watch.gut #bFull{right:max(env(safe-area-inset-right),calc(var(--gx)/2 - 22px));top:max(8px,env(safe-area-inset-top))}
 .watch.gut #bFull{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}

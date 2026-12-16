@@ -185,6 +185,14 @@ class PlayerCamera(unittest.TestCase):
         _, m = self.assertAt(t_exp=25.5)
         self.assertTrue(1.05 < m[0] < 1.95, m)
 
+    def test_a_review_shot_of_a_step_shows_its_framing(self):
+        self.pg.goto(f'{self.base}#/w/cam?s=0&step=1&shot')
+        self.pg.wait_for_function('() => { const a = document.querySelector("audio"); return a && a.readyState >= 2 && document.querySelector(".slide.cur .cam"); }')
+        t, m = self.cam()
+        self.assertLess(t, 5.1)                           # at the start of step 1, where the move only begins
+        for a, b in zip(m, S1):
+            self.assertAlmostEqual(a, b, delta=.01, msg=m)
+
     def test_pause_freezes_the_move(self):
         self.open(4.8)
         self.pg.keyboard.press(' ')
@@ -201,7 +209,7 @@ class PlayerCamera(unittest.TestCase):
 LAYOUT = """() => {
   const st = document.querySelector('#stage').getBoundingClientRect();
   const shown = e => e.offsetParent !== null && getComputedStyle(e).display !== 'none';
-  const ctl = ['#bUp', '#bMore', '#bFull', '#bPlay', '#bRew', '#bFwd', '#prog', '#time', '#bigplay', '#topb .ttl']
+  const ctl = ['#bUp', '#bMore', '#bFull', '#bPlay', '#bRew', '#bFwd', '#prog', '#time', '#bigplay', '#topb .ttl', '#pPrev', '#pNext']
     .map(s => document.querySelector(s)).filter(shown).map(e => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.left, r.top, r.right, r.bottom]; });
   return {stage: [st.left, st.top, st.right, st.bottom], ctl, watch: document.querySelector('#watch').className,
           paused: document.querySelector('audio').paused};
@@ -228,7 +236,13 @@ class PlayerControls(unittest.TestCase):
         return pg.evaluate(LAYOUT)
 
     def test_phone_landscape_controls_beside_the_slide(self):
-        pg = self.page(viewport={'width': 832, 'height': 384}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        # Galaxy S23+ landscape, and a narrower side bar (57 px) where the 52 px page arrows used to reach the slide
+        for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}):
+            with self.subTest(vp=vp):
+                self.landscape(vp)
+
+    def landscape(self, vp):
+        pg = self.page(viewport=vp, device_scale_factor=2, is_mobile=True, has_touch=True)
         g = self.tap_middle(pg)
         self.assertFalse(g['paused'], 'a tap on the slide must not pause')
         self.assertNotIn('idle', g['watch'].split(), 'a tap brings the controls back')

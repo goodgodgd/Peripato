@@ -540,6 +540,7 @@ async function watchView(lid, qs){
     sl._cam = c;
   }
   function camStop(sl){ const c = sl && sl._cam; if(c){ c.anims.forEach(a => a && a.cancel()); c.anims = []; c.key = null; } }
+  const camDone = qs.has('shot') && qs.has('step');
   function runCam(sl, sc, t){
     const c = sl._cam; if(!c) return;
     const q = sc.cues; let i = -1;
@@ -558,7 +559,8 @@ async function watchView(lid, qs){
         try{ const x = e.animate([{transform:a}, {transform:b}], {duration:c.dur[j], delay:c.delay[j], easing:c.ease[j], fill:'both'}); x.pause(); return x; }catch(_){ return null; }
       });
     }
-    const at = Math.max(0, t - t0) * 1000;
+    // a review screenshot of a step (?s=&step=&shot) shows the step's framing: the camera's move is finished
+    const at = camDone ? 1e9 : Math.max(0, t - t0) * 1000;
     for(const a of c.anims){ if(a && a.currentTime !== at) a.currentTime = at; }
   }
   function chunks(text){            // subtitles show ~2 lines at a time; long lines are split at clause ends
