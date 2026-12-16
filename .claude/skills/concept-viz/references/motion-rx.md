@@ -341,7 +341,7 @@ HTML 상자는 연한 배경과 안쪽 테두리. SVG 글자(`text`)는 강조�
 ```
 
 #### 카메라 감싸개 (`.cam`)
-그림 전체를 감싸는 `<g>`나 `<div>`에 `.cam`을 달면 transform이 `--cam-dur`(기본 1s) 동안 `--e-cam`으로 바뀐다. 기준점은 왼쪽 위라 `translate`·`scale` 값을 무대 좌표로 읽는다. 단계마다 transform은 장면 `<style>`이 정한다. 이것은 벽시계 transition이다(오디오 시계가 아니다). 단계 번호로 transform을 고르는 플레이어 쪽은 아직 없다(concept-viz 7절 P1).
+그림 전체를 감싸는 `<g>`나 `<div>`에 `.cam`을 달면 transform이 `--cam-dur`(기본 1s) 동안 `--e-cam`으로 바뀐다. 기준점은 왼쪽 위라 `translate`·`scale` 값을 무대 좌표로 읽는다. 단계마다 transform은 장면 `<style>`이 정한다. 이것은 벽시계 transition이다(오디오 시계가 아니다). 플레이어가 장면 루트에 `data-sid`와 지금 단계 `data-step`을 달아 주므로, 단계별 transform은 `[data-sid=s09][data-step="3"] .cam{…}`처럼 고른다(위 `zoom-in-out`·`evidence-zoom` 처방).
 ```html
 <g class="cam s09-cam"><!-- 그림 전체 --></g>
 ```

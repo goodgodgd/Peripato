@@ -130,8 +130,9 @@ def time_at(words, say, pos):
     """Seconds into the line where the character say[pos] is heard: the start of the recognised word that holds the
     matching letter (a share of the word's length when it is inside the word). Letters the recogniser heard
     differently (numbers read out, a misheard term) are placed between the nearest matched letters on each side.
-    None when the line's recognised text matches too little of the script to trust."""
-    if not words or pos is None:
+    None when pos is missing or negative (str.find found nothing) or when the line's recognised text matches too little
+    of the script to trust."""
+    if not words or pos is None or pos < 0:
         return None
     sa, sa_ix = _letters(say)
     heard, owner = '', []                       # recognised letters and, for each, (word index, index in word)

@@ -92,7 +92,8 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 /* entrance kinds (research/13 7.2, concept-viz 4.8): data-enter on a [data-in] element picks how it arrives.
    Without it: the default fade + 14px rise. fade: no rise. grow: from 60% size. wipe: revealed left to right.
    draw: fades in while paths with pathLength="1" (itself or inside) draw their stroke. ghost: waits at 30% before its step, then
-   turns solid. none: a cut. data-exit="drop" on a [data-out] element: falls 30px while it fades. */
+   turns solid. none: a cut. data-exit="drop" on a [data-out] element: falls 30px while it fades (the transition sits on .off only, so an entrance
+   kind on the same element keeps its own transition). */
 #stage .slide [data-in][data-enter]:not(.on){translate:none}
 #stage .slide [data-enter=none]{transition:none}
 #stage .slide [data-enter=grow]{transition:opacity .45s var(--e-in,ease),scale .45s var(--e-in,ease)}
@@ -104,8 +105,7 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 #stage .slide [data-enter=draw]:not(.on) [pathLength],#stage .slide [data-enter=draw][pathLength]:not(.on){stroke-dashoffset:1}
 #stage .slide [data-enter=ghost]{transition:opacity .6s var(--e-move,ease)}
 #stage .slide [data-enter=ghost]:not(.on){opacity:.3}
-#stage .slide [data-out][data-exit=drop]{transition:opacity .3s var(--e-out,ease),translate .3s var(--e-out,ease)}
-#stage .slide [data-out][data-exit=drop].off{translate:0 30px}
+#stage .slide [data-out][data-exit=drop].off{translate:0 30px;transition:opacity .3s var(--e-out,ease),translate .3s var(--e-out,ease)}
 #stage.quick *,#stage.quick{transition:none!important}
 
 /* subtitles: sized from the stage scale, sit in the stage's reserved bottom band */

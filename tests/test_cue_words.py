@@ -97,6 +97,7 @@ class TimeAt(unittest.TestCase):
         self.assertIsNone(AL.time_at([{'w': ' 전혀 다른 말', 's': 0, 'e': 1}], self.SAY, 0))
         self.assertIsNone(AL.time_at([], self.SAY, 0))
         self.assertIsNone(AL.time_at(self.WORDS, self.SAY, None))
+        self.assertIsNone(AL.time_at(self.WORDS, self.SAY, self.SAY.find('없는 말')))     # str.find's -1
 
     # '셋넷' is heard as digits: matched runs '가나' (0-1 s) and '다라' (2-3 s), the digit words in between
     GAP = [{'w': ' 가나', 's': 0.0, 'e': 1.0}, {'w': ' 3', 's': 1.2, 'e': 1.5}, {'w': ' 4', 's': 1.5, 'e': 2.0},
@@ -273,6 +274,21 @@ class OwnDecks(unittest.TestCase):
     def test_sections_carry_their_scene_id(self):
         d = lesson_dir(self, {'s01': {'lines': []}}, scenes={'s01': '<section class="slide"><p>one</p></section>'})
         self.assertIn('<section data-sid="s01" class="slide">', lessontool.deck(d).read_text(encoding='utf-8'))
+
+
+class ExitKeepsEntrance(unittest.TestCase):
+    """data-exit=drop must not replace the transition of an entrance kind on the same element (xreview #1): its
+    transition rule is scoped to .off, the state it animates into."""
+
+    def test_drop_transition_only_on_off(self):
+        import re
+        css = (ROOT / 'player' / 'app.css').read_text()
+        rules = re.findall(r'([^{}]*\[data-exit=drop\][^{}]*)\{([^}]*)\}', css)
+        self.assertTrue(rules)
+        for sel, body in rules:
+            if 'transition' in body:
+                for part in sel.split(','):
+                    self.assertIn('.off', part, part)
 
 
 if __name__ == '__main__':
