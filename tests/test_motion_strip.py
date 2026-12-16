@@ -132,5 +132,18 @@ class StripCommand(unittest.TestCase):
         self.assertTrue(made[0].exists())
 
 
+class Arguments(unittest.TestCase):
+    def test_scenes_and_seconds_in_any_order(self):
+        self.assertEqual(L.scenes_and_at(['s03', '--at', '0.3,1', 's07']), (['s03', 's07'], ('0.3', '1')))
+        self.assertEqual(L.scenes_and_at(['--at', '2,', 's01']), (['s01'], ('2',)))
+
+    def test_without_at_every_argument_is_a_scene(self):
+        self.assertEqual(L.scenes_and_at(['s01', 's02']), (['s01', 's02'], ()))
+
+    def test_at_without_seconds_is_an_error(self):
+        with self.assertRaises(ValueError):
+            L.scenes_and_at(['s01', '--at'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -293,6 +293,18 @@ def shots(d, only=(), at=(), quiet=False):
     return made
 
 
+def scenes_and_at(args):
+    """`shots`/`strip` arguments after the folder: scene ids and the seconds of --at ('0.3,1' -> ('0.3', '1'))."""
+    rest, at = list(args), ()
+    if '--at' in rest:
+        i = rest.index('--at')
+        if i + 1 >= len(rest):
+            raise ValueError('--at needs seconds, e.g. --at 0.3,1,2.5')
+        at = tuple(x for x in rest[i + 1].split(',') if x)
+        rest = rest[:i] + rest[i + 2:]
+    return rest, at
+
+
 STRIP_AT = ('0.3', '1', '2.5')    # seconds into a motion: just started (the beat), under way, mostly done
 
 
@@ -637,29 +649,20 @@ if __name__ == '__main__':
         print(deck(d))
     elif cmd == 'check':
         sys.exit(0 if check(d) else 1)
-    elif cmd == 'shots':
-        rest, at = a[2:], ()
-        if '--at' in rest:
-            i = rest.index('--at')
-            if i + 1 >= len(rest):
-                sys.exit('shots: --at needs seconds, e.g. --at 0.5,2')
-            at = tuple(x for x in rest[i + 1].split(',') if x)
-            rest = rest[:i] + rest[i + 2:]
-        shots(d, rest, at)
-    elif cmd == 'strip':
-        rest, at = a[2:], ()
-        if '--at' in rest:
-            i = rest.index('--at')
-            if i + 1 >= len(rest):
-                sys.exit('strip: --at needs seconds, e.g. --at 0.3,1,2.5')
-            at = tuple(x for x in rest[i + 1].split(',') if x)
-            rest = rest[:i] + rest[i + 2:]
-        if not rest:
-            sys.exit('strip: name the scenes, e.g. strip <dir> s03 s07 (one or two representative scenes)')
+    elif cmd in ('shots', 'strip'):
         try:
-            strip(d, rest, at)
+            rest, at = scenes_and_at(a[2:])
         except ValueError as e:
-            sys.exit('strip: %s' % e)
+            sys.exit('%s: %s' % (cmd, e))
+        if cmd == 'shots':
+            shots(d, rest, at)
+        elif not rest:
+            sys.exit('strip: name the scenes, e.g. strip <dir> s03 s07 (one or two representative scenes)')
+        else:
+            try:
+                strip(d, rest, at)
+            except ValueError as e:
+                sys.exit('strip: %s' % e)
     elif cmd == 'lint':
         lint(d)
     else:
