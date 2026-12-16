@@ -237,17 +237,19 @@ def chrome(*args, timeout=90):
 
 def check(d):
     d = pathlib.Path(d).resolve()
-    p = deck(d)
-    s = p.read_text(encoding='utf-8')
+    pages = deck_pages(d)
+    tmp = own_deck(d, pages, 'check')
+    s = tmp.read_text(encoding='utf-8')
     s = s.replace('</body>', '<script>' + (THEMES / 'check.js').read_text(encoding='utf-8') + '</script></body>')
-    tmp = p.with_name('deck_check.html')
     tmp.write_text(s, encoding='utf-8')
-    r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
-    tmp.unlink()
+    try:
+        r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
+    finally:
+        tmp.unlink(missing_ok=True)
     m = re.search(r'<pre id="__chk">(.*?)</pre>', r.stdout, re.S)
     res = H.unescape(m.group(1)) if m else 'NO RESULT (JS error?)'
     # check.js numbers slides from 1; print scene ids instead
-    names = [sd.name for sd in scene_dirs(d) if (sd / 'scene.html').exists()]
+    names = [sd.name for sd in pages]
     res = re.sub(r'(?m)^(\w+ (?:[\d.-]+ )?)(\d+) ', lambda m: m.group(1) + names[int(m.group(2)) - 1] + ' '
                  if int(m.group(2)) <= len(names) else m.group(0), res)
     print(res)

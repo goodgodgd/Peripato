@@ -52,7 +52,10 @@
 .slide .fl.alt{stroke:var(--ac2);stroke-dasharray:var(--dash)}
 .slide .fl.join{stroke:var(--k3)}
 .slide .fl.main{stroke:var(--main)}
-.slide .mh{display:none;fill:var(--flow);stroke:none}
+/* arrowhead shapes inherit from their <marker>, not from the line: a scene with several <svg> gets the same marker ids
+   in each, and the first one wins. visibility:visible keeps the heads when that first svg is hidden (previews hide
+   data-in steps with visibility:hidden), B14. A hidden line still draws no head. */
+.slide .mh{display:none;fill:var(--flow);stroke:none;visibility:visible}
 .slide .mh.mf{display:block}
 .slide .mh.mo{fill:none;stroke:var(--flow);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .slide .mc .mh{fill:var(--cnd)} .slide .mc .mh.mo{fill:none;stroke:var(--cnd)}
@@ -253,12 +256,16 @@
    current scene and sets its time to (audio time - start of the step in the nearest [data-play="k"], else the scene's start).
    The element's own style is the finished picture; keyframes only describe how it gets there (fill both).
    Timing per element: --dur (length), --d (delay), --rep (repeats, may be infinite), --ease. */
+/* easing tokens (2026-12-16, research/13 3.2): --e-in appear (out-cubic), --e-move move (in-out, the old default),
+   --e-out exit (in-cubic), --e-cam camera (in-out cubic: slower start and end than --e-move).
+   Every part defaults to one of them; --ease on an element still wins. */
+.slide{--e-in:cubic-bezier(.33,1,.68,1);--e-move:cubic-bezier(.42,0,.58,1);--e-out:cubic-bezier(.32,0,.67,0);--e-cam:cubic-bezier(.65,0,.35,1)}
 @property --mvn{syntax:'<integer>';inherits:false;initial-value:0}
-.slide .mv-draw,.slide .mv-in,.slide .mv-out,.slide .mv-path,.slide .mv-grow,.slide .mv-growy,.slide .mv-spin,.slide .mv-pulse,.slide .mv-count{animation-duration:var(--dur,2s);animation-delay:var(--d,0s);animation-iteration-count:var(--rep,1);animation-timing-function:var(--ease,ease-in-out);animation-fill-mode:both}
+.slide .mv-draw,.slide .mv-wipe,.slide .mv-in,.slide .mv-out,.slide .mv-path,.slide .mv-grow,.slide .mv-growy,.slide .mv-spin,.slide .mv-pulse,.slide .mv-count{animation-duration:var(--dur,2s);animation-delay:var(--d,0s);animation-iteration-count:var(--rep,1);animation-timing-function:var(--ease,var(--e-move));animation-fill-mode:both}
 .slide svg .mv-in,.slide svg .mv-out,.slide svg .mv-grow,.slide svg .mv-growy,.slide svg .mv-spin{transform-box:fill-box;transform-origin:center}
 .slide .mv-draw{animation-name:mv-draw}
-.slide .mv-in{animation-name:mv-in}
-.slide .mv-out{animation-name:mv-out;opacity:0}
+.slide .mv-in{animation-name:mv-in;animation-timing-function:var(--ease,var(--e-in))}
+.slide .mv-out{animation-name:mv-out;animation-timing-function:var(--ease,var(--e-out));opacity:0}
 .slide .mv-path{animation-name:mv-path;offset-distance:100%;offset-rotate:0deg}
 .slide .mv-path.turn{offset-rotate:auto}
 .slide .mv-grow{animation-name:mv-grow;transform-origin:left center}
@@ -269,7 +276,18 @@
 .slide .mv-pulse{animation-name:mv-pulse}
 .slide .mv-count{--mvn:var(--to,0);counter-reset:mvn var(--mvn);animation-name:mv-count}
 .slide .mv-count::after{content:counter(mvn)}
+/* dashed strokes keep their dashes while drawn: mv-draw on a dashed line (stroke-dasharray attribute, .dash, .cnd,
+   .alt, .cQ) is a clip wipe instead of the dash trick (which needs a solid stroke), and mv-wipe asks for it on any
+   element (a scene class with its own dashes, a group, an arrow whose head should come last).
+   Left to right by default; .rtl .ttb .btt turn it. --wb = room around the box for stroke width and arrowheads.
+   A dashed line must not carry pathLength="1": it scales stroke-dasharray too (the dashes would merge). */
+.slide .dash{stroke-dasharray:var(--dash)}
+.slide .mv-wipe,.slide .mv-draw:is([stroke-dasharray],.dash,.cnd,.alt,.cQ){animation-name:mv-wipe;--wf:inset(calc(-1*var(--wb,30px)) calc(100% + var(--wb,30px)) calc(-1*var(--wb,30px)) calc(-1*var(--wb,30px)))}
+.slide :is(.mv-wipe,.mv-draw).rtl{--wf:inset(calc(-1*var(--wb,30px)) calc(-1*var(--wb,30px)) calc(-1*var(--wb,30px)) calc(100% + var(--wb,30px)))}
+.slide :is(.mv-wipe,.mv-draw).ttb{--wf:inset(calc(-1*var(--wb,30px)) calc(-1*var(--wb,30px)) calc(100% + var(--wb,30px)) calc(-1*var(--wb,30px)))}
+.slide :is(.mv-wipe,.mv-draw).btt{--wf:inset(calc(100% + var(--wb,30px)) calc(-1*var(--wb,30px)) calc(-1*var(--wb,30px)) calc(-1*var(--wb,30px)))}
 @keyframes mv-draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes mv-wipe{from{clip-path:var(--wf)}to{clip-path:inset(calc(-1*var(--wb,30px)))}}
 @keyframes mv-in{from{opacity:0;transform:scale(.4)}}
 @keyframes mv-out{from{opacity:1}to{opacity:0}}
 @keyframes mv-path{from{offset-distance:0%}to{offset-distance:100%}}
@@ -281,28 +299,74 @@
 /* added 2026-12-16 (concept-viz 6절 motion prescriptions): more parts on the same audio clock, same timing variables.
    Defaults follow research/13 3.2: fade ~.37s, short moves .2-.6s, flash .2 in + .2 hold + .4 back, sweep ~.7s.
    mv-fade appears without the scale of mv-in; mv-dim ends at 20% (the wrong alternative of "instead-of");
-   mv-shift arrives from (--dx,--dy); mv-flash briefly takes --fc (default the error colour) and returns;
-   mv-sweep runs a highlighter band left to right; mv-ghost sits at 30% before turning solid;
-   mv-lit lights an item for a moment (a reading cursor when staggered by --d) and lets it go. */
-.slide .mv-fade,.slide .mv-dim,.slide .mv-shift,.slide .mv-flash,.slide .mv-sweep,.slide .mv-ghost,.slide .mv-lit{animation-duration:var(--dur,.4s);animation-delay:var(--d,0s);animation-iteration-count:var(--rep,1);animation-timing-function:var(--ease,ease-in-out);animation-fill-mode:both}
-.slide svg .mv-shift{transform-box:fill-box}
-.slide .mv-fade{animation-name:mv-fade}
+   mv-shift starts at --from-t (a whole transform, e.g. translate(-80px,0) rotate(-20deg)), else at (--dx,--dy),
+   and is on screen from the start; mv-enter does the same move but is hidden before it starts and fades in on the way;
+   mv-flash briefly takes --fc (default the error colour) and returns;
+   mv-sweep runs a highlighter band left to right (it stays; .pass sweeps in, holds and leaves to the right);
+   mv-ghost sits at 30% before turning solid;
+   mv-lit lights an item for a moment (a reading cursor when staggered by --d) and lets it go;
+   mv-turn lights it for the first half of every --dur, --rep times (two items with --d half a --dur apart take turns);
+   mv-glow lights a whole group (all the lines of a graph) with an accent glow for a moment;
+   mv-head shows an arrowhead after the line is drawn: it waits --d + --dur of the line (put both in one <g> that holds
+   --d/--dur, the head on a twin path with marker-end only). SVG elements move about their fill box; --from-o sets the
+   origin of a rotate in --from-t (default the box's top left, like an SVG transform attribute). */
+.slide .mv-fade,.slide .mv-dim,.slide .mv-shift,.slide .mv-enter,.slide .mv-flash,.slide .mv-sweep,.slide .mv-ghost,.slide .mv-lit,.slide .mv-turn,.slide .mv-glow,.slide .mv-head{animation-duration:var(--dur,.4s);animation-delay:var(--d,0s);animation-iteration-count:var(--rep,1);animation-timing-function:var(--ease,var(--e-move));animation-fill-mode:both}
+.slide svg .mv-shift,.slide svg .mv-enter{transform-box:fill-box;transform-origin:var(--from-o,0 0)}
+.slide .mv-fade{animation-name:mv-fade;animation-timing-function:var(--ease,var(--e-in))}
 .slide .mv-dim{animation-name:mv-dim;opacity:.2}
 .slide .mv-shift{animation-name:mv-shift;animation-duration:var(--dur,.6s)}
+.slide .mv-enter{animation-name:mv-enter;animation-duration:var(--dur,.6s);animation-timing-function:var(--ease,var(--e-in))}
 .slide .mv-flash{animation-name:mv-flash;animation-duration:var(--dur,.8s)}
 .slide .mv-sweep{animation-name:mv-sweep;animation-duration:var(--dur,.7s);background-image:linear-gradient(var(--ac-soft),var(--ac-soft));background-repeat:no-repeat;background-size:100% 100%}
-.slide .mv-ghost{animation-name:mv-ghost;animation-duration:var(--dur,2s)}
+.slide .mv-sweep.pass{animation-name:mv-sweep-pass;animation-duration:var(--dur,2s);background-size:0% 100%}
+.slide .mv-ghost{animation-name:mv-ghost;animation-duration:var(--dur,2s);animation-timing-function:var(--ease,var(--e-in))}
 .slide .mv-lit{animation-name:mv-lit;animation-duration:var(--dur,.5s)}
+.slide .mv-turn{animation-name:mv-turn;animation-duration:var(--dur,1.6s);animation-iteration-count:var(--rep,3)}
+.slide .mv-glow{animation-name:mv-glow;animation-duration:var(--dur,1s)}
+.slide .mv-head{animation-name:mv-fade;animation-duration:var(--hd,.12s);animation-delay:calc(var(--d,0s) + var(--dur,2s));animation-timing-function:var(--ease,var(--e-in))}
+.slide svg .mv-head{fill:none;stroke:none}
+/* what lighting means per kind of element: an HTML box gets the soft fill and an inner ring; in SVG a text turns the
+   accent colour, a closed shape (rect, circle, ellipse, polygon, or .fill on a closed path) the soft fill and accent
+   stroke, any other shape (an open path, a line) only the accent stroke, and a group glows (mv-glow) */
+.slide svg .mv-lit{animation-name:mv-lit-line}
+.slide svg :is(rect,circle,ellipse,polygon).mv-lit,.slide svg .mv-lit.fill{animation-name:mv-lit-fill}
+.slide svg :is(text,tspan).mv-lit{animation-name:mv-lit-text}
+.slide svg g.mv-lit{animation-name:mv-glow}
+.slide svg .mv-turn{animation-name:mv-turn-line}
+.slide svg :is(rect,circle,ellipse,polygon).mv-turn,.slide svg .mv-turn.fill{animation-name:mv-turn-fill}
+.slide svg :is(text,tspan).mv-turn{animation-name:mv-turn-text}
+.slide svg g.mv-turn{animation-name:mv-turn-glow}
 @keyframes mv-fade{from{opacity:0}}
 @keyframes mv-dim{from{opacity:1}to{opacity:.2}}
-@keyframes mv-shift{from{transform:translate(var(--dx,0px),var(--dy,0px))}}
+@keyframes mv-shift{from{transform:var(--from-t,translate(var(--dx,0px),var(--dy,0px)))}}
+@keyframes mv-enter{from{opacity:0;transform:var(--from-t,translate(var(--dx,0px),var(--dy,0px)))}40%{opacity:1}}
 @keyframes mv-flash{25%,50%{color:var(--fc,var(--bad));fill:var(--fc,var(--bad))}}
 @keyframes mv-sweep{from{background-size:0% 100%}}
+@keyframes mv-sweep-pass{0%{background-size:0% 100%;background-position:0 0}30%{background-size:100% 100%;background-position:0 0}70%{background-size:100% 100%;background-position:100% 0}100%{background-size:0% 100%;background-position:100% 0}}
 @keyframes mv-ghost{0%{opacity:0}15%,65%{opacity:.3}100%{opacity:1}}
-@keyframes mv-lit{15%,70%{background-color:var(--ac-soft);box-shadow:inset 0 0 0 3px var(--ac);fill:var(--ac-soft);stroke:var(--ac)}}
+@keyframes mv-lit{15%,70%{background-color:var(--ac-soft);box-shadow:inset 0 0 0 3px var(--ac)}}
+@keyframes mv-lit-line{15%,70%{stroke:var(--ac)}}
+@keyframes mv-lit-fill{15%,70%{fill:var(--ac-soft);stroke:var(--ac)}}
+@keyframes mv-lit-text{15%,70%{fill:var(--ac)}}
+@keyframes mv-glow{15%,70%{filter:drop-shadow(0 0 1.5px var(--ac)) drop-shadow(0 0 6px var(--ac))}}
+/* mv-turn: on 8%-42% of each cycle, then off by 50% (linear() squeezes the fade-out into the first 14% of the
+   42%-100% stretch) and off until the cycle ends; the element's own style (off) holds before, between and after */
+@keyframes mv-turn{8%{background-color:var(--ac-soft);box-shadow:inset 0 0 0 3px var(--ac)}42%{background-color:var(--ac-soft);box-shadow:inset 0 0 0 3px var(--ac);animation-timing-function:linear(0,1 14%,1)}}
+@keyframes mv-turn-line{8%{stroke:var(--ac)}42%{stroke:var(--ac);animation-timing-function:linear(0,1 14%,1)}}
+@keyframes mv-turn-fill{8%{fill:var(--ac-soft);stroke:var(--ac)}42%{fill:var(--ac-soft);stroke:var(--ac);animation-timing-function:linear(0,1 14%,1)}}
+@keyframes mv-turn-text{8%{fill:var(--ac)}42%{fill:var(--ac);animation-timing-function:linear(0,1 14%,1)}}
+@keyframes mv-turn-glow{8%{filter:drop-shadow(0 0 1.5px var(--ac)) drop-shadow(0 0 6px var(--ac))}42%{filter:drop-shadow(0 0 1.5px var(--ac)) drop-shadow(0 0 6px var(--ac));animation-timing-function:linear(0,1 14%,1)}}
 /* added 2026-12-16 (template 코드와 설명): a highlighter band with an accent underline, for code lines.
    On the dark themes --ac-soft alone is close to the card colour; the underline keeps the marked line readable.
    Both layers sweep with mv-sweep (background-size). */
 .slide .mv-sweep.ul{background-image:linear-gradient(to top,var(--ac) 3px,transparent 3px),linear-gradient(var(--ac-soft),var(--ac-soft))}
 /* added 2026-12-16 (template 막대 비교): a bar row lit by mv-lit gets 12px room inside its box, same content box */
 .slide .br.mv-lit{margin:0 -12px;padding:0 12px}
+/* text halo (2026-12-16): a label drawn over lines stays readable. SVG text (or every text in a group) gets a stroke of
+   the background colour under its fill; HTML text a soft shadow ring. .oncard for text that sits on a card. */
+.slide .halo{--halo:var(--bg);text-shadow:0 0 2px var(--halo),0 0 4px var(--halo),0 0 8px var(--halo)}
+.slide .halo.oncard{--halo:var(--card)}
+.slide svg text.halo,.slide svg .halo text{paint-order:stroke;stroke:var(--halo);stroke-width:8px;stroke-linejoin:round;text-shadow:none}
+/* camera wrapper (2026-12-16): scene CSS sets its transform per step (translate/scale of the whole figure);
+   the move eases with --e-cam over --cam-dur. Origin top left, so translate and scale read in stage pixels. */
+.slide .cam{transition:transform var(--cam-dur,1s) var(--e-cam);transform-origin:0 0}

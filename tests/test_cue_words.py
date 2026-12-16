@@ -143,3 +143,33 @@ class LintMoments(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OwnDecks(unittest.TestCase):
+    """B13: shots/check/thumbnails shoot pages by number; each run uses its own deck file, built from one page list."""
+
+    def test_shots_pages_come_from_its_own_deck_even_if_the_shared_one_changes(self):
+        d = lesson_dir(self, {'s01': {'lines': []}, 's02': {'lines': []}},
+                       scenes={'s01': '<section class="slide"><p>one</p></section>',
+                               's02': '<section class="slide"><p>two</p></section>'})
+        seen = []
+
+        def chrome(*args, timeout=90):
+            url = args[-1]
+            page = pathlib.Path(url.split('?')[0][len('file://'):])
+            n = int(url.rsplit('#', 1)[1])
+            # another run rebuilds build/deck.html meanwhile with a new first scene
+            (d / 'scenes' / 's00').mkdir(exist_ok=True)
+            (d / 'scenes' / 's00' / 'scene.html').write_text('<section class="slide"><p>zero</p></section>')
+            lessontool.deck(d)
+            sections = page.read_text(encoding='utf-8').split('<section')[1:]
+            seen.append((page.name, sections[n - 1].split('data-sid="')[1][:3]))
+        with mock.patch.object(lessontool, 'chrome', chrome):
+            lessontool.shots(d, ['s02'], quiet=True)
+        self.assertEqual([sid for _, sid in seen], ['s02'])
+        self.assertNotEqual(seen[0][0], 'deck.html')
+        self.assertEqual(sorted(p.name for p in (d / 'build').glob('deck*.html')), ['deck.html'])   # own deck removed
+
+    def test_sections_carry_their_scene_id(self):
+        d = lesson_dir(self, {'s01': {'lines': []}}, scenes={'s01': '<section class="slide"><p>one</p></section>'})
+        self.assertIn('<section data-sid="s01" class="slide">', lessontool.deck(d).read_text(encoding='utf-8'))
