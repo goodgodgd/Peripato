@@ -322,14 +322,15 @@ STRIP_W, STRIP_H = 400, 225      # one frame on the sheet (1280x720 / 3.2)
 
 
 def strip_html(title, rows, shots_dir):
-    """The sheet page: a title line, then the rows of frames with captions under each."""
+    """The sheet page: a title line (one line, cut with an ellipsis: the window height counts on it), then the rows of
+    frames with captions under each."""
     cells = ''
     for row in rows:
         cells += '<div class="r">' + ''.join(
             '<figure><img src="%s"><figcaption>%s</figcaption></figure>'
             % ((pathlib.Path(shots_dir) / f).as_uri(), H.escape(c)) for f, c in row) + '</div>'
     return ('<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#fff;color:#222;'
-            'font:16px/1.3 sans-serif}h1{font-size:18px;margin:0 0 10px}.r{display:flex;gap:10px;margin-bottom:10px}'
+            'font:16px/1.3 sans-serif}h1{font-size:18px;line-height:24px;height:24px;margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r{display:flex;gap:10px;margin-bottom:10px}'
             'figure{margin:0}img{width:%dpx;height:%dpx;display:block;border:1px solid #ccc}'
             'figcaption{font-size:14px;padding-top:3px}</style><h1>%s</h1>%s'
             % (STRIP_W, STRIP_H, H.escape(title), cells))

@@ -49,6 +49,7 @@ class StripPage(unittest.TestCase):
         self.assertIn('file:///tmp/x/build/shots/s03_2_t1.png', page)
         self.assertIn('s03 &lt;a &amp; b&gt;', page)
         self.assertEqual(page.count('<img'), 4)
+        self.assertIn('white-space:nowrap', page)     # a wrapped title would push the last captions out of the window
 
 
 class YoutubeMotionFields(unittest.TestCase):
