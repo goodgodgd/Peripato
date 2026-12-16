@@ -72,6 +72,15 @@ class CueAtList(unittest.TestCase):
             L = P.package(d, do_thumbs=False)
         self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 2 * 3 / 8, 3), 'step': 1})
         self.assertIn("s01: cue_at word '다라': the heard words do not match the line well enough", out.getvalue())
+        heard = {('peri', say): [{'w': ' 가나', 's': 0.1, 'e': 0.4}, {'w': ' 다라', 's': 1.5, 'e': 1.7},
+                                 {'w': ' 마바', 's': 1.7, 'e': 1.9}]}
+        out = io.StringIO()
+        with mock.patch.object(P, 'synth', two_seconds_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: heard), \
+                contextlib.redirect_stdout(out):
+            P.package(d, do_thumbs=False)
+        self.assertNotIn('do not match', out.getvalue())          # matched words: no notice
 
     def test_only_spoken_lines_with_moments_are_aligned(self):
         seen = []
@@ -116,7 +125,10 @@ class TimeAt(unittest.TestCase):
                 __import__('os').environ['PERIPATO_ALIGN_DEVICE'] = asked
                 self.assertEqual(AL.device(), got, asked)
         with mock.patch.dict('os.environ', {'PERIPATO_ALIGN_DEVICE': 'auto'}), \
-                mock.patch('subprocess.run', return_value=mock.Mock(stdout='2000\n')):
+                mock.patch('subprocess.run', return_value=mock.Mock(stdout='2999\n3000\n')):
+            self.assertEqual(AL.device(), 'cuda:1')         # 3 GB free is enough
+        with mock.patch.dict('os.environ', {'PERIPATO_ALIGN_DEVICE': 'auto'}), \
+                mock.patch('subprocess.run', return_value=mock.Mock(stdout='2000\n2999\n')):
             self.assertEqual(AL.device(), 'cpu')
 
     def test_a_line_that_does_not_match_gives_no_time(self):
