@@ -5,8 +5,9 @@ needs the time of one word inside one short WAV. The Murmur STT service returns 
 2026-12-16), so this runs the same recogniser, faster-whisper large-v3-turbo, here with word_timestamps=True and
 maps the script's characters onto the recognised words (difflib on letters only).
 
-- Only cached model files are used (local_files_only): nothing is downloaded. No faster-whisper or no model: None,
-  and the packager places the cue by the word's character share of the line as before.
+- Only cached model files are used (local_files_only): nothing is downloaded. faster-whisper is a server dependency
+  (the deployed copy has it too); no faster-whisper or no cached model: None, and the packager places the cue by the
+  word's character share of the line as before. The model is loaded once per packaging run and let go after it.
 - Results are cached beside the line's WAV as <hash>.words.json (same life as the WAV: pruned with it).
 - Device: the CPU (int8, about 6-12 s a 10-25 s line on bear's 8 cores), so the shared GPUs stay with the TTS engines
   and other people's jobs. PERIPATO_ALIGN_DEVICE=cuda:N for one GPU (float16, about a second a line), or auto for the
@@ -115,16 +116,21 @@ def words_for(wav, say):
 
 def words_for_lines(lines, used=None):
     """{(who, say): words} for [(who, say, wav)]; lines without word times are left out. `used` collects the cache
-    file names to keep (the packager prunes the rest)."""
+    file names to keep (the packager prunes the rest). The recogniser is let go at the end: the web app's voice change
+    runs the packager inside the server process, and the model (about 2 GB) must not stay there."""
+    global _model
     out = {}
-    for who, say, wav in lines:
-        if (who, say) in out or not pathlib.Path(wav).exists():
-            continue
-        w = words_for(wav, say)
-        if w is not None:
-            out[(who, say)] = w
-            if used is not None:
-                used.add(pathlib.Path(wav).stem + '.words.json')
+    try:
+        for who, say, wav in lines:
+            if (who, say) in out or not pathlib.Path(wav).exists():
+                continue
+            w = words_for(wav, say)
+            if w is not None:
+                out[(who, say)] = w
+                if used is not None:
+                    used.add(pathlib.Path(wav).stem + '.words.json')
+    finally:
+        _model = None
     return out
 
 

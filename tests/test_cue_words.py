@@ -122,6 +122,28 @@ class TimeAt(unittest.TestCase):
         t = AL.time_at(self.WORDS, self.SAY, self.SAY.find('십육'))
         self.assertTrue(5.9 < t < 6.98, t)
 
+    def test_the_recogniser_is_let_go_after_a_packaging_run(self):
+        seen = []
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = pathlib.Path(tmp) / 'a.wav'
+            wav.write_bytes(b'')
+
+            def fake(w, say):
+                AL._model = 'loaded'
+                seen.append(say)
+                return [{'w': ' 가나', 's': 0, 'e': 1}]
+            with mock.patch.object(AL, 'words_for', fake):
+                got = AL.words_for_lines([('peri', '가나', wav)])
+            self.assertEqual(got, {('peri', '가나'): [{'w': ' 가나', 's': 0, 'e': 1}]})
+            self.assertIsNone(AL._model)
+
+            def boom(w, say):
+                AL._model = 'loaded'
+                raise RuntimeError('out of memory')
+            with mock.patch.object(AL, 'words_for', boom), self.assertRaises(RuntimeError):
+                AL.words_for_lines([('peri', '가나', wav)])
+            self.assertIsNone(AL._model)
+
     def test_the_recogniser_stays_on_the_cpu_unless_asked(self):
         gpus = mock.Mock(stdout='9000\n10000\n')
         with mock.patch.dict('os.environ', {}, clear=False), mock.patch('subprocess.run', return_value=gpus) as run:
