@@ -265,6 +265,8 @@ def steps_of(frag):
     # KaTeX \htmlData{in=k} / {hl=k,m} inside data-tex (concept-viz skill)
     for x in re.findall(r'\\htmlData\{(?:in|out|dim|hl)=([\d,]+)\}', frag):
         ks |= {int(y) for y in x.split(',')}
+    # a step that only moves the camera (concept-viz 4.8): [data-sid=sNN][data-step="k"] .cam{...} in the scene CSS
+    ks |= {int(x) for x in re.findall(r'\[data-step="?(\d+)"?\]', frag)}
     return sorted(ks | {0})
 
 
@@ -446,10 +448,10 @@ RX = {
     'code-to-figure': '코드 줄 ↔ 그림 잇기', 'clause-reading': '질의를 절마다 읽기',
     'filling-output': '차오르는 출력과 성공 표시', 'running-ledger': '말하는 대로 쌓이는 장부',
     'card-fold': '출처 카드 접어 올리기', 'process': '과정 재생',
+    'zoom-in-out': '확대 → 변경 → 축소', 'evidence-zoom': '증거 확대와 판정 알약',
 }
-RX_LATER = {'zoom-in-out': '확대 → 변경 → 축소 (2단계: 플레이어 카메라)',
-            'evidence-zoom': '증거 확대와 판정 알약 (2단계: 플레이어 카메라)',
-            'line-to-ring': '일렬 → 원 재배치 (3단계: 같은 요소의 두 자리)'}
+CAMERA_RX = {'zoom-in-out', 'evidence-zoom'}     # moved by the player's camera (.cam per step), not by an mv-* part
+RX_LATER = {'line-to-ring': '일렬 → 원 재배치 (3단계: 같은 요소의 두 자리)'}
 # Pattern numbers (concept-viz 2절). Concept scenes (structure, flow, matrix, probability, change, comparison,
 # analogy, equation) must move; K (code) and N (cover, checkpoint, recap, funnel, settings list) need not.
 CONCEPT_FAMILIES = 'SFMPTCAE'
@@ -509,6 +511,11 @@ def has_motion(frag):
     return p.found or ('data-play="' in frag and '@keyframes' in frag)
 
 
+def has_camera(frag):
+    """A camera move (concept-viz 4.8): a .cam element and a scene rule that places it at some step."""
+    return bool(re.search(r'class="[^"]*\bcam\b', frag)) and bool(re.search(r'\[data-step="?\d+"?\][^{]*\.cam\b', frag))
+
+
 def hl_moves(frag):
     """focus-shift: the highlight lands on things at two or more different steps."""
     ks = set()
@@ -543,15 +550,21 @@ def motion_problems(sid, sc, frag):
         elif x not in RX:
             probs.append('%s: motion %r is not a prescription (concept-viz 6절)' % (sid, x))
     moving = [x for x in mo if x in RX and x != 'focus-shift']
-    if moving and not has_motion(frag):
+    parts = [x for x in moving if x not in CAMERA_RX]
+    if parts and not has_motion(frag):
         probs.append('%s: motion %s but scene.html has no motion (an mv-* part or @keyframes inside a [data-play] element)'
-                     % (sid, ', '.join(moving)))
+                     % (sid, ', '.join(parts)))
+    cams = [x for x in moving if x in CAMERA_RX]
+    if cams and not has_camera(frag):
+        probs.append('%s: motion %s but scene.html has no camera (a .cam element and a [data-step="k"] .cam rule, '
+                     'concept-viz 4.8)' % (sid, ', '.join(cams)))
     if 'focus-shift' in mo and not hl_moves(frag):
         probs.append('%s: motion focus-shift but data-hl lands on fewer than two steps' % sid)
     if concept and not moving:
         probs.append('%s: %s is a concept scene; give it a motion prescription other than focus-shift (concept-viz 6절)'
                      % (sid, m.group(0).strip()))
-    return probs, (bool(moving) and has_motion(frag)) if concept else None
+    moves = bool(moving) and (not parts or has_motion(frag)) and (not cams or has_camera(frag))
+    return probs, moves if concept else None
 
 
 SCREEN_WORDS = ['보듯', '보시면', '여기 보', '왼쪽', '오른쪽', '위쪽', '아래에', '화면에', '빨간', '파란', '그림은', '표는']

@@ -256,6 +256,27 @@
 </div>
 ```
 
+## 카메라 (2단계, concept-viz 4.8)
+
+### zoom-in-out
+큰 그림의 한 자리에서 세부가 바뀔 때. 그 단계에 `.cam`이 그 자리로 확대되고(`--e-cam` .7s), 확대한 채로 바뀌는 것이 움직이고, 다음 단계에 원래 구도로 돌아온다. 마지막 단계는 원래 구도. 폰 세로에서 작은 라벨을 읽히게 하는 데도 쓴다.
+```html
+<style>[data-sid=s04][data-step="2"] .cam{transform:translate(-300px,-120px) scale(1.6)}</style>
+<div class="body" style="overflow:hidden"><div class="cam">
+<svg viewBox="0 0 1200 400"><rect class="bx" x="40" y="60" width="300" height="200"/>
+<g data-play="2"><path class="fl mv-draw" pathLength="1" d="M520 220 H700" style="--d:.8s"/></g></svg>
+</div></div>
+```
+
+### evidence-zoom
+스크린숏·표의 한 칸이 근거일 때. 그 칸으로 확대하고, 판정 알약이 붙고, 다음 단계에 원래 구도.
+```html
+<style>[data-sid=s04][data-step="2"] .cam{transform:translate(-520px,-200px) scale(2)}</style>
+<div class="body" style="overflow:hidden"><div class="cam">
+<img src="fig.png" alt="표 3"><span class="tag mv-in" data-play="2" style="--d:.8s;position:absolute;left:700px;top:260px">맞음</span>
+</div></div>
+```
+
 ## 부품 쓰는 법 (2026-12-16 추가·수정, 모션 1단계 평가 B8–B10)
 
 처방이 아니라 처방 안에서 쓰는 부품이다(`design/themes/base.css`). 시간 변수는 모두 같다: `--d`(시작), `--dur`(길이), `--rep`(반복), `--ease`(곡선, 없으면 부품의 토큰).

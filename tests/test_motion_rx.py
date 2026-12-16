@@ -124,13 +124,38 @@ class MotionRules(unittest.TestCase):
                     self.assertIn(w, p)
                 self.assertIs(got, moves)
 
+    def test_camera_prescriptions_need_a_camera(self):
+        cam = ('<style>[data-sid=s01][data-step="2"] .cam{transform:scale(1.8)}</style>'
+               '<section class="slide"><h2>제목</h2><div class="cam"><p data-in="1">a</p></div></section>')
+        cases = [({'pattern': 'C1', 'motion': 'zoom-in-out'}, cam, [], True),
+                 ({'pattern': 'C1', 'motion': 'zoom-in-out'}, MOVING, ['zoom-in-out but scene.html has no camera'], False),
+                 # a camera plus a part: each needs its own
+                 ({'pattern': 'C1', 'motion': ['evidence-zoom', 'data-move']}, cam,
+                  ['data-move but scene.html has no motion'], False),
+                 ({'pattern': 'C1', 'motion': ['evidence-zoom', 'data-move']}, cam.replace('</section>', MOVING), [], True)]
+        for sc, frag, wants, moves in cases:
+            with self.subTest(sc=sc, frag=frag[-40:]):
+                probs, got = L.motion_problems('s01', sc, frag)
+                self.assertEqual(len(probs), len(wants), probs)
+                for p, w in zip(probs, wants):
+                    self.assertIn(w, p)
+                self.assertIs(got, moves)
+        # a .cam without a rule that places it, or a step rule for something else, is not a camera
+        self.assertFalse(L.has_camera('<div class="cam"></div>'))
+        self.assertFalse(L.has_camera('<style>[data-step="2"] .box{opacity:0}</style><div class="cam"></div>'))
+
+    def test_a_step_that_only_moves_the_camera_is_a_step(self):
+        frag = ('<style>[data-sid=s01][data-step="3"] .cam{transform:scale(2)}</style>'
+                '<div class="cam"><p data-in="1">a</p><p data-in="2">b</p></div>')
+        self.assertEqual(L.steps_of(frag), [0, 1, 2, 3])
+
     def test_names_that_are_not_prescriptions(self):
-        d = self.episode({'s01': ({'pattern': 'C1', 'motion': ['zoom-in-out', 'wiggle']}, MOVING),
+        d = self.episode({'s01': ({'pattern': 'C1', 'motion': ['line-to-ring', 'wiggle']}, MOVING),
                           's02': ({'pattern': 'C2', 'motion': 'focus-shift'}, STILL),
                           's03': ({'pattern': '좌우 병렬 대조', 'motion': 'instead-of'}, MOVING),
                           's04': ({'pattern': 'E1', 'motion': {'what': '항이 켜진다'}}, MOVING)})
         out = self.lint(d)
-        self.assertIn("s01: motion 'zoom-in-out' is 확대 → 변경 → 축소 (2단계: 플레이어 카메라); pick one that works now", out)
+        self.assertIn("s01: motion 'line-to-ring' is 일렬 → 원 재배치 (3단계: 같은 요소의 두 자리); pick one that works now", out)
         self.assertIn("s01: motion 'wiggle' is not a prescription (concept-viz 6절)", out)
         self.assertIn('s02: motion focus-shift but data-hl lands on fewer than two steps', out)
         self.assertIn('s02: C2 is a concept scene; give it a motion prescription other than focus-shift (concept-viz 6절)', out)

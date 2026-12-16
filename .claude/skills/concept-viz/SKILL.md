@@ -355,8 +355,12 @@ description: Peripato 장면에서 개념을 어떤 그림으로 보여 주고 �
 | `running-ledger` | 말하는 대로 쌓이는 장부 | 숫자 계산을 따라갈 때 | 단계마다 계산서 줄 `mv-fade`, 바뀐 합계 `mv-flash --fc:var(--ac)`. 단어 시각은 어림(2단계) | motion-rx.md |
 | `card-fold` | 출처 카드 접어 올리기 | 논문을 소개하고 본문으로 | 장면 `<style>`의 `@keyframes sNN-fold`(아래·크게 → 머리말 자리) .4s, 아래 본문 `mv-fade` | motion-rx.md |
 | `process` | 과정 재생 | 개념 자체가 시간에 따른 과정(쌓임, 수렴, 접힘, 휨과 폄, 갱신) | 4.7: `mv-*` + 장면 `@keyframes` 한 시계, 4–12초 | 템플릿 `움직이는 그림`, `slam-decade` 03 s05, 05 s03 |
+| `zoom-in-out` | 확대 → 변경 → 축소 | 세부 변화가 큰 그림의 어디서 일어나는지 | 단계마다 `.cam` 확대(4.8, `--e-cam` .7s), 확대한 채로 그 자리 `mv-*`, 다음 단계에 원래 구도 | motion-rx.md, `slam-decade` 01 s09 |
+| `evidence-zoom` | 증거 확대와 판정 알약 | 스크린숏·표의 한 부분이 근거일 때 | 근거 자리로 `.cam` 확대 → 판정 알약 `mv-in` .37s → 다음 단계에 원래 구도 | motion-rx.md |
 
-**2단계 이후 (지금 쓰면 `lint` 실패, 표시만)**: `zoom-in-out` 확대 → 변경 → 축소, `evidence-zoom` 증거 확대와 판정 알약 — 플레이어가 단계 번호를 장면에 드러내야(카메라) 정확하다(13 문서 7.2). `line-to-ring` 일렬 → 원 재배치 — 같은 요소의 두 자리를 플레이어가 재야 한다(7.3). 그때까지는 장면을 둘로 나누고(S1) `card-fold`·`step-aside`로 대신한다.
+카메라 처방(`zoom-in-out`, `evidence-zoom`)은 `mv-*` 부품이 아니라 `.cam`과 장면 CSS의 `[data-step="k"] .cam` 규칙(4.8)으로 움직이고, `lint`는 그 둘이 있는지 본다.
+
+**3단계 이후 (지금 쓰면 `lint` 실패, 표시만)**: `line-to-ring` 일렬 → 원 재배치 — 같은 요소의 두 자리를 플레이어가 재야 한다(13 문서 7.3). 그때까지는 장면을 둘로 나누고(S1) `card-fold`·`step-aside`로 대신한다.
 
 ### 6.4 패턴마다 먼저 볼 처방
 

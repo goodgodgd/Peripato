@@ -74,17 +74,19 @@ def thumbs(d, ids):
     pages = lessontool.deck_pages(d)
     deck = lessontool.own_deck(d, pages, 'thumbs')
     page = {sd.name: n for n, sd in enumerate(pages, 1)}
-    for sid in ids:
-        if sid not in page:     # a scene with a script but no scene.html yet has no page in the deck
-            continue
-        png = out / (sid + '.png')
-        lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
-                          deck.as_uri() + '?thumb#%d' % page[sid])
-        if png.exists():
-            subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
-                            str(out / (sid + '.jpg'))], check=True)
-            png.unlink()
-    deck.unlink(missing_ok=True)
+    try:
+        for sid in ids:
+            if sid not in page:     # a scene with a script but no scene.html yet has no page in the deck
+                continue
+            png = out / (sid + '.png')
+            lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
+                              deck.as_uri() + '?thumb#%d' % page[sid])
+            if png.exists():
+                subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
+                                str(out / (sid + '.jpg'))], check=True)
+                png.unlink()
+    finally:
+        deck.unlink(missing_ok=True)
 
 
 TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least

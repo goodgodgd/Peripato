@@ -148,9 +148,6 @@ class Arguments(unittest.TestCase):
             L.scenes_and_at(['s01', '--at'])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 class StripFrames(unittest.TestCase):
     """B2: frames come from when the step's motions really run, not fixed seconds."""
@@ -161,9 +158,15 @@ class StripFrames(unittest.TestCase):
     def test_a_short_motion_gets_what_fits(self):
         self.assertEqual(L.frames_for([[0.0, 0.4]]), ('0.3',))
         self.assertEqual(L.frames_for([[1.0, 2.0]]), ('1.3', '1.8'))
+        self.assertEqual(L.frames_for([[1.0, 1.3]]), ('1.1',))     # not the step's end: that is the last frame anyway
+        self.assertEqual(L.frames_for([[1.05, 1.06]]), ('1.4',))   # nothing fits: just after the start
 
     def test_rows_use_the_times_of_their_step(self):
         frag = '<section class="slide"><g data-play="1"><i class="mv-in"></i></g><g data-play="2"><i class="mv-in"></i></g></section>'
         rows = L.strip_rows(frag, 's05', ('1',), {('s05', 2): ('0.5', '6.7')})
         self.assertEqual([c for c, _ in rows[0]], ['s05_1_t1.png', 's05_1.png'])
         self.assertEqual([c for c, _ in rows[1]], ['s05_2_t0.5.png', 's05_2_t6.7.png', 's05_2.png'])
+
+
+if __name__ == '__main__':
+    unittest.main()
