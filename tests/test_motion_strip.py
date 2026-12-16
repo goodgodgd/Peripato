@@ -4,7 +4,7 @@ YouTube research asks for (youtube-research 4절).
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
 Every test works in strings or a temporary folder; nothing reads atelier/ or data/ and no browser runs.
 """
-import json, pathlib, re, sys, unittest
+import contextlib, io, json, pathlib, re, shutil, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
@@ -64,6 +64,62 @@ class YoutubeMotionFields(unittest.TestCase):
         text = YT.read_text(encoding='utf-8')
         line = re.search(r'처방 id: ([a-z\- ]+)', text).group(1)
         self.assertEqual(set(line.split()), set(L.RX))
+
+
+class StripCommand(unittest.TestCase):
+    """strip() end to end with the browser replaced: shots are not taken, the 'screenshot' is a file chrome() writes."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.ep = self.tmp / 'episodes' / '01'
+        for sid, frag in (('s01', STILL), ('s03', TWO_MOVES)):
+            (self.ep / 'scenes' / sid).mkdir(parents=True)
+            (self.ep / 'scenes' / sid / 'scene.html').write_text(frag, encoding='utf-8')
+        (self.ep / 'outline.json').write_text(json.dumps({'id': 'x', 'scenes': [
+            {'id': 's01', 'title': '표지', 'motion': 'static: 표지'},
+            {'id': 's03', 'title': '접기 <예>', 'motion': ['repeat-count', 'process']}]}, ensure_ascii=False), encoding='utf-8')
+        self.calls, self.pages = [], []
+        self.saved = L.shots, L.chrome
+
+        def chrome(*args, timeout=90):
+            self.calls.append(args)
+            shot = next(a for a in args if a.startswith('--screenshot='))[len('--screenshot='):]
+            page = pathlib.Path(args[-1][len('file://'):])
+            self.pages.append(page.read_text(encoding='utf-8'))
+            pathlib.Path(shot).write_bytes(b'png')
+        L.shots = lambda d, only=(), at=(), quiet=False: []
+        L.chrome = chrome
+
+    def tearDown(self):
+        L.shots, L.chrome = self.saved
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_strip(self, only, at=()):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            made = L.strip(self.ep, only, at)
+        return made, out.getvalue()
+
+    def test_one_sheet_per_named_scene_and_no_page_left_behind(self):
+        made, out = self.run_strip(['s03'])
+        self.assertEqual([f.name for f in made], ['s03.png'])
+        self.assertTrue(made[0].exists())
+        self.assertEqual(list((self.ep / 'build' / 'strips').glob('*.html')), [])
+        self.assertIn('s03.png', out)
+
+    def test_window_fits_the_rows_and_columns(self):
+        self.run_strip(['s03'], ('0.3', '1'))
+        size = next(a for a in self.calls[0] if a.startswith('--window-size='))
+        w, h = map(int, size.split('=')[1].split(','))
+        cols, rows = 3, 2      # two seconds + finished, two motion steps
+        self.assertGreaterEqual(w, cols * L.STRIP_W)
+        self.assertLess(w, (cols + 1) * L.STRIP_W)
+        self.assertGreaterEqual(h, rows * L.STRIP_H)
+        self.assertLess(h, (rows + 1) * L.STRIP_H)
+
+    def test_title_names_the_scene_and_its_prescriptions(self):
+        self.run_strip(['s03', 's01'])
+        self.assertIn('s03 접기 &lt;예&gt; — motion: repeat-count, process', self.pages[1])
+        self.assertIn('s01 표지 — motion: static: 표지', self.pages[0])
 
 
 if __name__ == '__main__':
