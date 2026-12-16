@@ -545,7 +545,10 @@ async function watchView(lid, qs){
     const q = sc.cues; let i = -1;
     for(let k = 0; k < q.length; k++){ if(q[k].t <= t + 1e-3) i = k; else break; }
     const step = i < 0 ? 0 : q[i].step;
-    while(i > 0 && q[i-1].step === step) i--;                  // the step began at the first cue of its run
+    // the move began at the first cue of the run with this framing (a step whose .cam is the same as the step
+    // before does not restart or cut short the move into it)
+    const same = (x, y) => c.els.every((_, j) => c.at[x]?.[j] === c.at[y]?.[j]);
+    while(i > 0 && same(q[i-1].step, step)) i--;
     const from = i > 0 ? q[i-1].step : 0, t0 = i >= 0 ? q[i].t : sc.t0, key = `${from}>${step}@${t0}`;
     if(key !== c.key){
       camStop(sl); c.key = key;

@@ -343,7 +343,7 @@ class LintMoments(unittest.TestCase):
     def test_a_cue_at_without_a_step_names_its_scene_line_and_keys(self):
         for bad, why in (({'word': '다라', 'stpe': 2}, "has no step (keys: ['stpe', 'word'])"),
                          ({'word': '다라', 'step': 'two'}, "step 'two' is not a step number"),
-                         ('다라', "is not an object {word, step}")):
+                         ('다라', "is not an object {word, step}"), ({}, "has no step (keys: [])")):
             script = {'lines': [{'who': 'peri', 'text': '가나'}, {'who': 'peri', 'text': '가나 다라', 'cue': 1,
                                                                   'cue_at': [{'word': '다라', 'step': 2}, bad]}]}
             out = self.lint(script, self.SCENE)       # no KeyError: the problem is listed and lint goes on
@@ -363,6 +363,11 @@ class LintMoments(unittest.TestCase):
         # a lone late moment in the same step, and a chain that breaks before it, are still caught
         late = scene.replace('</svg>', '<text class="mv-in" style="--d:5.5s">x</text></svg>')
         self.assertIn('warn s01: --d over 3s (5.5s)', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, late)))
+        # a stagger that starts late is a late moment, all of it
+        lateall = scene.replace('</svg>', ''.join('<i class="mv-in" data-in="2" style="--d:%gs"></i>' % v
+                                                  for v in (3.5, 3.8, 4.1, 4.4)) + '</svg>')
+        self.assertIn('warn s01: --d over 3s (3.5s, 3.8s, 4.1s, 4.4s)',
+                      ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}, {'who': 'peri', 'text': '다라', 'cue': 2}]}, lateall)))
         # a stagger in another step does not carry a late moment of this step
         two = ('<section class="slide"><div data-in="1">%s</div><div data-in="2"><p class="mv-in" style="--d:3.6s">y</p>'
                '</div></section>' % dots)

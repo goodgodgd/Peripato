@@ -465,8 +465,8 @@ STAGGER_GAP, STAGGER_MIN = 0.6, 3   # ... unless it ends a run of >= 3 delays of
 
 def late_delays(frag):
     """--d values over LATE_D that guess a moment inside a sentence. Things coming in one after another (a stagger:
-    STAGGER_MIN or more delays of the same step, each at most STAGGER_GAP after the one before) may pass LATE_D at
-    their tail; those are not guesses. The step of a delay is that of its element or nearest ancestor with data-in or
+    STAGGER_MIN or more delays of the same step, each at most STAGGER_GAP after the one before, starting by LATE_D)
+    may pass LATE_D at their tail; those are not guesses. The step of a delay is that of its element or nearest ancestor with data-in or
     data-play; delays in <style> rules form a group of their own."""
     from html.parser import HTMLParser
     VOID = ('area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr')
@@ -502,7 +502,7 @@ def late_delays(frag):
         run = []                                # the run of close delays the current one ends
         for v in sorted(vals):
             run = run + [v] if run and v - run[-1] <= STAGGER_GAP + 1e-9 else [v]
-            if v > LATE_D and len(run) < STAGGER_MIN:
+            if v > LATE_D and (len(run) < STAGGER_MIN or run[0] > LATE_D):   # a stagger that starts late is late
                 late.add(v)
     return sorted(late)
 
@@ -646,7 +646,7 @@ def cue_ats(ln, where='line'):
     a moment in the middle of a sentence opens a step at its word, not a --d of seconds).
     CueAtError naming `where` (scene and line) when one is not an object or has no step number."""
     c = ln.get('cue_at')
-    cas = [] if not c else list(c) if isinstance(c, list) else [c]
+    cas = [] if c is None else list(c) if isinstance(c, list) else [c]     # {} or "" is a mistake, not "none"
     for x in cas:
         if not isinstance(x, dict):
             raise CueAtError('%s: cue_at is not an object {word, step}: %r' % (where, x))

@@ -31,12 +31,12 @@ except ImportError:  # pragma: no cover
 I = (1, 0, 0, 1, 0, 0)
 S1 = (2, 0, 0, 2, -100, -50)
 DUR = 0.8                     # the scene sets --cam-dur:.8s; base.css eases with --e-cam
-CUES = [(0, 0), (5, 1), (10, 2), (20, 3)]
-CAM = {0: I, 1: S1, 2: S1, 3: I}
+CUES = [(0, 0), (5, 1), (10, 2), (20, 3), (25, 4), (25.3, 5)]
+CAM = {0: I, 1: S1, 2: S1, 3: I, 4: S1, 5: S1}
 
 SCENE = '''<section class="slide">
 <style>
-[data-sid=s01][data-step="1"] .cam,[data-sid=s01][data-step="2"] .cam{transform:translate(-100px,-50px) scale(2)}
+[data-sid=s01][data-step="1"] .cam,[data-sid=s01][data-step="2"] .cam,[data-sid=s01][data-step="4"] .cam,[data-sid=s01][data-step="5"] .cam{transform:translate(-100px,-50px) scale(2)}
 </style>
 <h2>camera</h2>
 <div class="body"><div class="cam" style="--cam-dur:.8s;width:400px;height:200px"><p data-in="1">zoomed</p></div></div>
@@ -59,6 +59,8 @@ def bez(x, c=(.65, 0, .35, 1)):
 
 def want(t):
     k = max(i for i, (c, _) in enumerate(CUES) if c <= t + 1e-3)
+    while k > 0 and CAM[CUES[k - 1][1]] == CAM[CUES[k][1]]:      # a step with the same framing: the move goes on
+        k -= 1
     if k == 0:
         return I
     e = bez(min(1.0, (t - CUES[k][0]) / DUR))
@@ -176,6 +178,11 @@ class PlayerCamera(unittest.TestCase):
     def test_opening_in_the_middle_of_a_move(self):
         self.open(5.3)
         _, m = self.assertAt(t_exp=5.3)
+        self.assertTrue(1.05 < m[0] < 1.95, m)
+
+    def test_a_step_with_the_same_framing_does_not_cut_the_move_short(self):
+        self.open(25.5)                                   # step 5 (25.3 s) starts 0.3 s into the move of step 4
+        _, m = self.assertAt(t_exp=25.5)
         self.assertTrue(1.05 < m[0] < 1.95, m)
 
     def test_pause_freezes_the_move(self):
