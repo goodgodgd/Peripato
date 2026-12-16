@@ -84,14 +84,14 @@
 </div>
 
 @@ 이전과 이후 | 논문 1절 · 기여 요약
-@when 두 상태를 3행(최대 4행)으로 나란히 댈 때. 이전 → 이 논문(기여), 도구가 없을 때 → 있을 때, 한쪽 → 다른 쪽. 행마다 한 가지를 견준다. 움직임: instead-of — 행마다 이전 쪽이 먼저 보이고, 다음 단계에 이전 쪽이 20%로 흐려지며(`mv-dim`) 이후 쪽이 옆에서 들어온다(`mv-shift`). 3행이면 6단계(이후 쪽 카드는 `.aN` 대신 `data-in`: 같은 요소의 `.aN` 등장 애니메이션이 `mv-*`를 덮는다), 4행이면 이전 쪽 넷을 1단계에 함께 보이고 2–5단계에 행마다 바꾼다.
+@when 두 상태를 3행(최대 4행)으로 나란히 댈 때. 이전 → 이 논문(기여), 도구가 없을 때 → 있을 때, 한쪽 → 다른 쪽. 행마다 한 가지를 견준다. 움직임: instead-of — 행마다 이전 쪽이 먼저 보이고, 다음 단계에 이전 쪽이 20%로 흐려지며(`mv-dim`) 이후 쪽이 옆에서 들어온다(`mv-enter`: 제 단계 전에는 숨어 있다가 `--dx`에서 out-cubic으로 오며 나타난다. `data-in`·`.aN`을 달지 않는다. 같은 요소의 `.aN` 등장 애니메이션이 `mv-*`를 덮는다). 3행이면 6단계, 4행이면 이전 쪽 넷을 1단계에 함께 보이고 2–5단계에 행마다 바꾼다.
 @was paper-review/Contribution, stack/왜 필요한가, theory/이전과 이후
 <h2>기여 세 가지: 이전과 이후</h2>
 <div class="body vs">
 <div class="vh"><span class="lbl">이전</span><span></span><span class="lbl">이 논문</span></div>
-<div class="vr a1"><div class="card mv-dim" data-play="2" style="--d:.25s;--dur:.47s"><b>U-Net 백본</b><span class="sub">합성곱 · 다운샘플과 업샘플</span></div><i class="arw a2"></i><div class="card hl mv-shift" data-in="2" data-play="2" style="--dx:-56px;--d:.25s;--ease:cubic-bezier(.33,1,.68,1)"><b>표준 ViT 백본</b><span class="sub">패치 토큰 · 같은 블록 반복</span></div></div>
-<div class="vr a3"><div class="card mv-dim" data-play="4" style="--d:.25s;--dur:.47s"><b>크기와 품질의 관계 불분명</b><span class="sub">어디를 키울지 사람이 정한다</span></div><i class="arw a4"></i><div class="card hl mv-shift" data-in="4" data-play="4" style="--dx:-56px;--d:.25s;--ease:cubic-bezier(.33,1,.68,1)"><b>Gflops가 늘면 FID가 내려간다</b><span class="sub">깊이 · 폭 · 패치 수 모두 같은 방향</span></div></div>
-<div class="vr a5"><div class="card mv-dim" data-play="6" style="--d:.25s;--dur:.47s"><b>조건: 덧셈 · 교차 어텐션</b><span class="sub">블록마다 방식이 다르다</span></div><i class="arw a6"></i><div class="card hl mv-shift" data-in="6" data-play="6" style="--dx:-56px;--d:.25s;--ease:cubic-bezier(.33,1,.68,1)"><b>adaLN-Zero 조건 주입</b><span class="sub">정규화 층의 배율과 이동으로</span></div></div>
+<div class="vr a1"><div class="card mv-dim" data-play="2" style="--d:.25s;--dur:.47s"><b>U-Net 백본</b><span class="sub">합성곱 · 다운샘플과 업샘플</span></div><i class="arw a2"></i><div class="card hl mv-enter" data-play="2" style="--dx:-56px;--d:.25s"><b>표준 ViT 백본</b><span class="sub">패치 토큰 · 같은 블록 반복</span></div></div>
+<div class="vr a3"><div class="card mv-dim" data-play="4" style="--d:.25s;--dur:.47s"><b>크기와 품질의 관계 불분명</b><span class="sub">어디를 키울지 사람이 정한다</span></div><i class="arw a4"></i><div class="card hl mv-enter" data-play="4" style="--dx:-56px;--d:.25s"><b>Gflops가 늘면 FID가 내려간다</b><span class="sub">깊이 · 폭 · 패치 수 모두 같은 방향</span></div></div>
+<div class="vr a5"><div class="card mv-dim" data-play="6" style="--d:.25s;--dur:.47s"><b>조건: 덧셈 · 교차 어텐션</b><span class="sub">블록마다 방식이 다르다</span></div><i class="arw a6"></i><div class="card hl mv-enter" data-play="6" style="--dx:-56px;--d:.25s"><b>adaLN-Zero 조건 주입</b><span class="sub">정규화 층의 배율과 이동으로</span></div></div>
 </div>
 
 @@ 전환점 | 샘플 수치 · DDIM 논문 표 확인 필요
@@ -108,20 +108,20 @@
 @section 구조와 흐름
 
 @@ 블록 흐름 | 샘플 shape · DiT 3절 · models.py 확인 필요
-@when 블록 2–5개를 왼쪽에서 오른쪽으로 잇는 흐름을 보일 때 (모델 구조의 거시 흐름, 계산 절차의 단계). 화살표마다 shape나 단계 값, 아래에 범례나 결과 줄. 되돌아가는 반복은 조건 점선 `url(#c)`. 움직임: growing-pipeline + data-move — 문장마다 블록 하나가 자라고, 그 블록으로 가는 화살표가 그려진 뒤(`mv-draw`) 데이터 알약이 화살표를 따라 가서(`mv-path`, 도착하면 `mv-out`) 도착 블록이 잠깐 켜진다(`mv-lit`). 화살표·알약·도착 블록을 한 묶음(`<g data-play="k">`)에 둔다. 블록 둘이 한 단계면 알약이 차례로 간다.
+@when 블록 2–5개를 왼쪽에서 오른쪽으로 잇는 흐름을 보일 때 (모델 구조의 거시 흐름, 계산 절차의 단계). 화살표마다 shape나 단계 값, 아래에 범례나 결과 줄. 되돌아가는 반복은 조건 점선 `url(#c)`. 움직임: growing-pipeline + data-move — 문장마다 블록 하나가 자라고, 그 블록으로 가는 화살표가 그려진 뒤(`mv-draw`) 데이터 알약이 화살표를 따라 가서(`mv-path`, 도착하면 `mv-out`) 도착 블록이 잠깐 켜진다(`mv-lit`). 화살표·알약·도착 블록을 한 묶음(`<g data-play="k">`)에 둔다. 블록 둘이 한 단계면 알약이 차례로 간다. 블록은 키 200px로 무대 위쪽 절반을 쓰고, 범례(또는 입력 설명)는 첫 단계에 첫 블록과 함께 아래 왼쪽에 둔다. 첫 단계부터 무대 높이를 다 쓰고, 아래 오른쪽 결과 카드만 마지막에 온다.
 @was paper-review/모델 구조 ① 거시, theory/알고리즘
 <h2>전체 흐름: 잠재를 토큰으로, 다시 잠재로</h2>
 <div class="body"><svg width="1200" height="496" viewBox="0 0 1200 496">
 <path class="ax" d="M0 36 H1200"/><text class="ts" x="0" y="22">잠재 공간에서 동작 · VAE 인코더와 디코더는 고정</text>
-<g class="f1"><rect class="bx" x="0" y="64" width="160" height="120"/><text class="tn mid" x="80" y="118">잠재 z</text><text class="ts mid" x="80" y="154">Latent</text><text class="tm mid" x="80" y="222">32×32×4</text></g>
-<g class="f2" data-play="2"><path class="fl mv-draw" pathLength="1" d="M164 124 H254" style="--d:0.25s;--dur:.4s"/><g class="mv-fade" style="--d:0.6s;--dur:.1s"><path class="fl" d="M250 124 H254" marker-end="url(#m)"/></g><g class="mv-out" style="--d:1.25s;--dur:.2s"><g class="mv-fade" style="--d:0.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M182 124 H238');--d:0.65s;--dur:.6s"/></g></g><rect class="bx mv-lit" x="260" y="64" width="160" height="120" style="--d:1.25s"/><text class="tn mid" x="340" y="118">패치화</text><text class="ts mid" x="340" y="154">Patchify</text><text class="tm mid" x="340" y="222">256 × 1152</text></g>
-<g class="f3" data-play="3"><path class="fl mv-draw" pathLength="1" d="M424 124 H514" style="--d:0.25s;--dur:.4s"/><g class="mv-fade" style="--d:0.6s;--dur:.1s"><path class="fl" d="M510 124 H514" marker-end="url(#m)"/></g><g class="mv-out" style="--d:1.25s;--dur:.2s"><g class="mv-fade" style="--d:0.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M442 124 H498');--d:0.65s;--dur:.6s"/></g></g><rect class="bx hl mv-lit" x="520" y="64" width="160" height="120" style="--d:1.25s"/><text class="tn mid" x="600" y="118">DiT 블록</text><text class="ts mid" x="600" y="154">28개 반복</text><text class="tm mid" x="600" y="222">256 × 1152</text></g>
-<g class="f4" data-play="4"><path class="fl mv-draw" pathLength="1" d="M684 124 H774" style="--d:0.25s;--dur:.4s"/><g class="mv-fade" style="--d:0.6s;--dur:.1s"><path class="fl" d="M770 124 H774" marker-end="url(#m)"/></g><g class="mv-out" style="--d:1.25s;--dur:.2s"><g class="mv-fade" style="--d:0.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M702 124 H758');--d:0.65s;--dur:.6s"/></g></g><rect class="bx mv-lit" x="780" y="64" width="160" height="120" style="--d:1.25s"/><text class="tn mid" x="860" y="118">역패치화</text><text class="ts mid" x="860" y="154">Unpatchify</text><path class="fl mv-draw" pathLength="1" d="M944 124 H1034" style="--d:1.25s;--dur:.4s"/><g class="mv-fade" style="--d:1.6s;--dur:.1s"><path class="fl" d="M1030 124 H1034" marker-end="url(#m)"/></g><g class="mv-out" style="--d:2.25s;--dur:.2s"><g class="mv-fade" style="--d:1.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M962 124 H1018');--d:1.65s;--dur:.6s"/></g></g><rect class="bx mv-lit" x="1040" y="64" width="160" height="120" style="--d:2.25s"/><text class="tn mid" x="1120" y="118">출력</text><text class="ts mid" x="1120" y="154">잡음 ε · 분산 Σ</text><text class="tm mid" x="1120" y="222">32×32×8</text></g>
-<g class="f5"><rect class="bx grp" x="0" y="290" width="570" height="206"/><text class="ts" x="24" y="330">shape 범례</text>
-<text class="tm" x="24" y="380">32×32×4</text><text class="tr" x="210" y="380">잠재 z (VAE 출력)</text>
-<text class="tm" x="24" y="424">256 × 1152</text><text class="tr" x="210" y="424">토큰 수 × 차원</text>
-<text class="tm" x="24" y="468">32×32×8</text><text class="tr" x="210" y="468">잡음 4채널 + 분산 4채널</text>
-<rect class="bx hl" x="600" y="290" width="600" height="206"/><text class="tb" x="630" y="352">가운데는 같은 블록 28개</text><text class="tr" x="630" y="404">다운샘플 · 업샘플 · 스킵 연결이 없다</text><text class="tr ta" x="630" y="452" font-weight="700">다음 장면: 블록 하나를 확대</text></g>
+<g class="f1"><rect class="bx" x="0" y="56" width="160" height="200"/><text class="tn mid" x="80" y="146">잠재 z</text><text class="ts mid" x="80" y="186">Latent</text><text class="tm mid" x="80" y="296">32×32×4</text>
+<rect class="bx grp" x="0" y="330" width="570" height="166"/><text class="ts" x="24" y="366">shape 범례</text>
+<text class="tm" x="24" y="408">32×32×4</text><text class="tr" x="210" y="408">잠재 z (VAE 출력)</text>
+<text class="tm" x="24" y="444">256 × 1152</text><text class="tr" x="210" y="444">토큰 수 × 차원</text>
+<text class="tm" x="24" y="480">32×32×8</text><text class="tr" x="210" y="480">잡음 4채널 + 분산 4채널</text></g>
+<g class="f2" data-play="2"><path class="fl mv-draw" pathLength="1" d="M164 156 H254" style="--d:0.25s;--dur:.4s"/><g class="mv-fade" style="--d:0.60s;--dur:.1s"><path class="fl" d="M250 156 H254" marker-end="url(#m)"/></g><g class="mv-out" style="--d:1.25s;--dur:.2s"><g class="mv-fade" style="--d:0.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M182 156 H238');--d:0.65s;--dur:.6s"/></g></g><rect class="bx mv-lit" x="260" y="56" width="160" height="200" style="--d:1.25s"/><text class="tn mid" x="340" y="146">패치화</text><text class="ts mid" x="340" y="186">Patchify</text><text class="tm mid" x="340" y="296">256 × 1152</text></g>
+<g class="f3" data-play="3"><path class="fl mv-draw" pathLength="1" d="M424 156 H514" style="--d:0.25s;--dur:.4s"/><g class="mv-fade" style="--d:0.60s;--dur:.1s"><path class="fl" d="M510 156 H514" marker-end="url(#m)"/></g><g class="mv-out" style="--d:1.25s;--dur:.2s"><g class="mv-fade" style="--d:0.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M442 156 H498');--d:0.65s;--dur:.6s"/></g></g><rect class="bx hl mv-lit" x="520" y="56" width="160" height="200" style="--d:1.25s"/><text class="tn mid" x="600" y="146">DiT 블록</text><text class="ts mid" x="600" y="186">28개 반복</text><text class="tm mid" x="600" y="296">256 × 1152</text></g>
+<g class="f4" data-play="4"><path class="fl mv-draw" pathLength="1" d="M684 156 H774" style="--d:0.25s;--dur:.4s"/><g class="mv-fade" style="--d:0.60s;--dur:.1s"><path class="fl" d="M770 156 H774" marker-end="url(#m)"/></g><g class="mv-out" style="--d:1.25s;--dur:.2s"><g class="mv-fade" style="--d:0.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M702 156 H758');--d:0.65s;--dur:.6s"/></g></g><rect class="bx mv-lit" x="780" y="56" width="160" height="200" style="--d:1.25s"/><text class="tn mid" x="860" y="146">역패치화</text><text class="ts mid" x="860" y="186">Unpatchify</text><path class="fl mv-draw" pathLength="1" d="M944 156 H1034" style="--d:1.25s;--dur:.4s"/><g class="mv-fade" style="--d:1.60s;--dur:.1s"><path class="fl" d="M1030 156 H1034" marker-end="url(#m)"/></g><g class="mv-out" style="--d:2.25s;--dur:.2s"><g class="mv-fade" style="--d:1.65s;--dur:.15s"><rect class="dotP mv-path" x="-15" y="-8" width="30" height="16" rx="8" style="offset-path:path('M962 156 H1018');--d:1.65s;--dur:.6s"/></g></g><rect class="bx mv-lit" x="1040" y="56" width="160" height="200" style="--d:2.25s"/><text class="tn mid" x="1120" y="146">출력</text><text class="ts mid" x="1120" y="186">잡음 ε · 분산 Σ</text><text class="tm mid" x="1120" y="296">32×32×8</text></g>
+<g class="f5"><rect class="bx hl" x="600" y="330" width="600" height="166"/><text class="tb" x="630" y="384">가운데는 같은 블록 28개</text><text class="tr" x="630" y="428">다운샘플 · 업샘플 · 스킵 연결이 없다</text><text class="tr ta" x="630" y="472" font-weight="700">다음 장면: 블록 하나를 확대</text></g>
 </svg></div>
 
 @@ 블록 확대 | 샘플 · models.py DiTBlock · 확인 필요
@@ -251,20 +251,21 @@
 </div>
 
 @@ 움직이는 그림 | 샘플 · DDPM 샘플링 개념도 · 걸음 수만 원문
-@when 개념이 시간에 따라 일어나는 과정(쌓임, 이동, 수렴, 접힘, 휨과 폄)일 때. 위에 움직이는 그림 하나(SVG), 아래에 식이나 핵심 카드 둘. 함께 박자를 맞출 움직임(그림의 점과 카드의 카운터)은 모두 같은 `data-play="k"` 요소 안에 둔다(단계 k부터 오디오 시계로 움직임). 움직임은 `mv-*` 부품과 장면 `<style>`의 `@keyframes <장면id>-…`로 쓰고 평소 스타일이 끝난 그림이다 (concept-viz 4.7).
+@when 개념이 시간에 따라 일어나는 과정(쌓임, 이동, 수렴, 접힘, 휨과 폄)일 때. 왼쪽에 무대 높이를 다 쓰는 움직이는 그림 하나(SVG 약 740×496, `split`의 왼쪽 칸), 오른쪽 세로 칸 하나(`side`)에 카드 2–3장을 위에서부터 단계 순서로 쌓는다(무엇을 보나 → 식 → 카운터·결론). 첫 단계에 그림과 첫 카드가 함께 나와 비는 칸이 없다. 그림 위 라벨은 그림 칸 안에 두고, 선 위에 얹히면 `halo`. 함께 박자를 맞출 움직임(그림의 점과 카드의 카운터)은 모두 같은 `data-play="k"` 요소 안에 둔다(단계 k부터 오디오 시계로 움직임). 움직임은 `mv-*` 부품과 장면 `<style>`의 `@keyframes <장면id>-…`로 쓰고 평소 스타일이 끝난 그림이다 (concept-viz 4.7).
 <h2>샘플링: 잡음에서 데이터로 걸어간다</h2>
-<div class="body col" data-play="1">
-<svg width="1200" height="296" viewBox="0 0 1200 296">
-<g class="f1"><circle class="barN" cx="90" cy="120" r="6"/><circle class="barN" cx="130" cy="180" r="6"/><circle class="barN" cx="70" cy="170" r="6"/><circle class="barN" cx="150" cy="110" r="6"/><circle class="barN" cx="110" cy="150" r="6"/><circle class="barN" cx="60" cy="130" r="6"/><circle class="barN" cx="140" cy="200" r="6"/><circle class="barN" cx="95" cy="95" r="6"/><text class="ts mid" x="105" y="250">잡음 x_T</text>
-<path class="area hl" d="M1010 80 C1080 60 1150 120 1120 180 C1090 230 1020 210 1000 160 C985 120 990 90 1010 80 Z"/><text class="ts mid" x="1065" y="250">데이터 x_0</text></g>
-<g class="f2"><path class="cP mv-draw" pathLength="1" d="M150 150 C400 30 700 270 1040 140" style="--dur:6s;--ease:linear"/>
-<circle class="nd mv-in" cx="279" cy="117" style="--d:1s;--dur:.4s"/><circle class="nd mv-in" cx="416" cy="123" style="--d:2s;--dur:.4s"/><circle class="nd mv-in" cx="561" cy="149" style="--d:3s;--dur:.4s"/><circle class="nd mv-in" cx="714" cy="174" style="--d:4s;--dur:.4s"/><circle class="nd mv-in" cx="873" cy="178" style="--d:5s;--dur:.4s"/>
-<circle class="dotP mv-path" r="14" style="offset-path:path('M150 150 C400 30 700 270 1040 140');--dur:6s;--ease:linear"/>
-<text class="ts" x="420" y="60">한 걸음 = 잡음을 조금 덜어 냄</text></g>
+<div class="body split" data-play="1">
+<svg width="740" height="496" viewBox="0 0 740 496">
+<g class="f1"><circle class="barN" cx="100" cy="370" r="6"/><circle class="barN" cx="140" cy="430" r="6"/><circle class="barN" cx="80" cy="420" r="6"/><circle class="barN" cx="160" cy="360" r="6"/><circle class="barN" cx="120" cy="400" r="6"/><circle class="barN" cx="70" cy="380" r="6"/><circle class="barN" cx="150" cy="450" r="6"/><circle class="barN" cx="105" cy="345" r="6"/><text class="ts mid" x="115" y="488">잡음 x_T</text>
+<path class="area hl" d="M570 70 C640 50 720 100 700 170 C680 220 600 215 580 170 C565 130 555 85 570 70 Z"/><text class="ts mid" x="640" y="252">데이터 x_0</text></g>
+<g class="f2"><path class="cP mv-draw" pathLength="1" d="M130 390 C260 90 470 440 600 140" style="--dur:6s;--ease:linear"/>
+<circle class="nd mv-in" cx="201" cy="288" style="--d:1s;--dur:.4s"/><circle class="nd mv-in" cx="281" cy="259" style="--d:2s;--dur:.4s"/><circle class="nd mv-in" cx="365" cy="265" style="--d:3s;--dur:.4s"/><circle class="nd mv-in" cx="449" cy="271" style="--d:4s;--dur:.4s"/><circle class="nd mv-in" cx="529" cy="242" style="--d:5s;--dur:.4s"/>
+<circle class="dotP mv-path" r="14" style="offset-path:path('M130 390 C260 90 470 440 600 140');--dur:6s;--ease:linear"/>
+<text class="ts halo" x="200" y="190">한 걸음 = 잡음을 조금 덜어 냄</text></g>
 </svg>
-<div class="split grow">
-<div class="card a3"><span class="lbl">한 걸음의 식</span><div class="tex" data-tex="x_{t-1}=\tfrac{1}{\sqrt{\alpha_t}}\big(x_t-\tfrac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,\epsilon_\theta\big)+\sigma_t z">x_(t-1) = …</div></div>
-<div class="card hl a4"><span class="lbl">남은 걸음</span><p class="say"><b class="mv-count" style="--from:1000;--to:0;--dur:6s;--ease:linear"></b> / 1000</p></div>
+<div class="side">
+<div class="card a1"><span class="lbl">보는 것</span><p>점 하나가 걸음마다 잡음을 덜며 데이터 쪽으로 간다</p></div>
+<div class="card a3"><span class="lbl">한 걸음의 식</span><div class="tex" data-tex="x_{t-1}=\mu_\theta(x_t,t)+\sigma_t z">x_(t-1) = μ + σz</div></div>
+<div class="card hl grow a4"><span class="lbl">남은 걸음</span><p class="say"><b class="mv-count" style="--from:1000;--to:0;--dur:6s;--ease:linear"></b> / 1000</p></div>
 </div>
 </div>
 
@@ -394,13 +395,13 @@
 </div>
 
 @@ 정리 · 복습 | 이 강의 전체
-@when 강의의 마지막 장. 세 문장 정리 + 오른쪽 카드 둘(퀴즈 1개, "내 연구에 쓴다면?"이나 다음 편 제안).
+@when 강의의 마지막 장. 세 문장 정리 + 오른쪽 카드 셋: 퀴즈 1개, "내 연구에 대입하면"(오늘 개념을 청취자 분야의 문제 하나에 대입한 질문 한 줄. 대본에 그 대사가 있으면 꼭 이 칸을 둔다), 다음 편 예고. 다음 편이 없으면 둘로.
 @was paper-review/정리 · 복습, lineage/정리 · 복습
 <h2>세 문장으로 정리</h2>
 <div class="body split">
 <div class="card a1"><span class="lbl">정리</span>
 <ol class="three"><li><b>1</b><span>뼈대는 U-Net이 아니어도 된다</span></li><li><b>2</b><span>트랜스포머는 <span class="mk">키우는 만큼</span> 좋아진다</span></li><li><b>3</b><span>조건은 정규화 층으로, 0에서 시작</span></li></ol></div>
-<div class="side"><div class="card hl grow a2"><span class="lbl">퀴즈</span><p>DiT에서 시간 t와 클래스 y는<br>블록의 어디로 들어갈까요?</p></div><div class="card grow a3"><span class="lbl">내 연구에 쓴다면?</span><p>U-Net을 쓰는 내 모델,<br>뼈대만 ViT로 바꾸면?</p></div></div>
+<div class="side"><div class="card hl grow a2"><span class="lbl">퀴즈</span><p>DiT에서 시간 t와 클래스 y는<br>블록의 어디로 들어갈까요?</p></div><div class="card grow a3"><span class="lbl">내 연구에 대입하면</span><p>U-Net을 쓰는 내 모델,<br>뼈대만 ViT로 바꾸면?</p></div><div class="card grow a4"><span class="lbl">다음 편</span><p>LDM: 픽셀 대신<br>잠재 공간에서 확산</p></div></div>
 </div>
 
 @@ 다음 편 지도 · 복습 | 시리즈 지도

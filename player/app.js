@@ -385,6 +385,8 @@ function markers(p){ return '<defs>' + [...'mcat'].map(k => `<marker id="${p}-${
 // a scene's own files (<img src="shot.png">) are relative to its folder: put the folder in front (lesson.py with_assets)
 const ASSET = /(\s(?:src|href|xlink:href)=")(?![A-Za-z][A-Za-z0-9+.\-]*:|\/|#)([^"]+)"/g;
 function prepScene(html, sid, dir){
+  // data-sid: scene CSS scopes itself with [data-sid=sNN] (camera per step: [data-sid=s05][data-step="3"] .cam{...})
+  html = html.replace(/^<section\b/, `<section data-sid="${sid}"`);
   if(html.includes('url(#')){
     html = html.replace(/url\(#([mcat])\)/g, `url(#${sid}-$1)`).replace(/(<svg\b[^>]*>)/g, `$1${markers(sid)}`);
   }
@@ -487,6 +489,7 @@ async function watchView(lid, qs){
   function lineAt(sc, t){ let li = -1; sc.lines.forEach((l, i) => { if(l.t0 <= t + 1e-3) li = i; }); return li; }
   function applyStep(sl, step, quick){
     if(quick) stage.classList.add('quick');
+    sl.dataset.step = step;         // camera and other per-step scene CSS: [data-step="k"] (concept-viz 4.8)
     $$('[data-in]', sl).forEach(e => e.classList.toggle('on', step >= +e.dataset.in));
     $$('[data-out]', sl).forEach(e => e.classList.toggle('off', step >= +e.dataset.out));
     $$('[data-dim]', sl).forEach(e => e.classList.toggle('dim', step >= +e.dataset.dim));

@@ -7,8 +7,9 @@
   -> build/lesson.json        scenes with t0/t1, lines with t0/t1, step cues
 
 Timing: each line is synthesised alone, so line boundaries are exact sums of WAV lengths.
-A cue inside a line ("cue_at") is placed by its character position in the spoken text
-(the STT service gives no word timestamps yet; SPEC 5.4 forced alignment is the next step).
+A cue inside a line ("cue_at", one or a list) is placed where its word is heard: peripato.align runs the speech
+recogniser on that line's WAV for word times (cached as build/tts/<hash>.words.json). Without them (no recogniser,
+the words do not match) it falls back to the word's character position in the spoken text.
 
 Voices: data/settings.json (settings page), engines: server/tts/engines.json (peripato.voices).
 Usage: cd server && ../.venv/bin/python -m peripato.package ../atelier/<YYYY.MM.DD_series>/episodes/NN [--no-thumbs | --extras-only]
@@ -25,7 +26,7 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 import lesson as lessontool  # noqa: E402
-from peripato import voices as V  # noqa: E402
+from peripato import align, voices as V  # noqa: E402
 
 SR = 44100
 NAMES = {'peri': '페리', 'pato': '파토'}
@@ -37,10 +38,15 @@ def ffmpeg():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def wav_name(text, v):
+    """The cache file of one line in voice v: the same text in the same voice is synthesised once."""
+    return hashlib.sha1(json.dumps([v.get('engine'), v.get('voice'), v.get('instructions'), text]).encode()).hexdigest()[:16] + '.wav'
+
+
 def synth(text, v, cache, used=None):
     """One line with voice v = {engine, voice, instructions?}; cached; always returned as 44.1 kHz mono s16."""
-    key = hashlib.sha1(json.dumps([v.get('engine'), v.get('voice'), v.get('instructions'), text]).encode()).hexdigest()[:16]
-    f = cache / (key + '.wav')
+    f = cache / wav_name(text, v)
+    key = f.stem
     if used is not None:
         used.add(f.name)
     if not f.exists():
@@ -65,18 +71,22 @@ def silence(sec):
 def thumbs(d, ids):
     out = d / 'build' / 'thumbs'
     out.mkdir(parents=True, exist_ok=True)
-    deck = lessontool.deck(d)
-    page = {sd.name: n for n, sd in enumerate(lessontool.deck_pages(d), 1)}
-    for sid in ids:
-        if sid not in page:     # a scene with a script but no scene.html yet has no page in the deck
-            continue
-        png = out / (sid + '.png')
-        lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
-                          deck.as_uri() + '?thumb#%d' % page[sid])
-        if png.exists():
-            subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
-                            str(out / (sid + '.jpg'))], check=True)
-            png.unlink()
+    pages = lessontool.deck_pages(d)
+    deck = lessontool.own_deck(d, pages, 'thumbs')
+    page = {sd.name: n for n, sd in enumerate(pages, 1)}
+    try:
+        for sid in ids:
+            if sid not in page:     # a scene with a script but no scene.html yet has no page in the deck
+                continue
+            png = out / (sid + '.png')
+            lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
+                              deck.as_uri() + '?thumb#%d' % page[sid])
+            if png.exists():
+                subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
+                                str(out / (sid + '.jpg'))], check=True)
+                png.unlink()
+    finally:
+        deck.unlink(missing_ok=True)
 
 
 TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least
@@ -123,10 +133,11 @@ def refresh_extras(d):
     print('%s: takeaway/quiz refreshed on %d pages' % (d.name, n))
 
 
-def timeline(scenes, audio, gl, meta):
+def timeline(scenes, audio, gl, meta, words=None):
     """Lay the lesson out on one track: where every line, cue and scene starts and ends.
     scenes: [(id, script)], each spoken line carrying '_say' (the text the TTS was given);
-    audio: {(who, say): samples}; meta: outline scenes by id.
+    audio: {(who, say): samples}; meta: outline scenes by id;
+    words: {(who, say): word times heard in that line (peripato.align)} for lines with a cue_at, when known.
     Returns (pieces of the track in order, the scenes of lesson.json, length in seconds)."""
     parts, t = [silence(LEAD)], LEAD
     out_scenes = []
@@ -147,12 +158,20 @@ def timeline(scenes, audio, gl, meta):
             dur = len(a) / SR
             if 'cue' in ln and int(ln['cue']) != step:
                 step = int(ln['cue']); cues.append({'t': round(t, 3), 'step': step})
-            if ln.get('cue_at'):
-                w, k = ln['cue_at']['word'], int(ln['cue_at']['step'])
-                frac = lessontool.cue_pos(ln.get('_say', ln['text']), w, gl)
-                if frac is None:
-                    print('%s: cue_at word %r is not in the spoken line; its cue falls at the line start' % (sid, w))
-                cues.append({'t': round(t + (frac or 0) * dur, 3), 'step': k}); step = k
+            cas = lessontool.cue_ats(ln)
+            say = ln.get('_say', ln['text'])
+            for c, pos in zip(cas, lessontool.cue_chars(say, cas, gl)):
+                k = int(c['step'])
+                if pos is None:
+                    print('%s: cue_at word %r is not in the spoken line; its cue falls at the line start' % (sid, c['word']))
+                heard = (words or {}).get((ln['who'], say))     # [] when the recogniser heard nothing in the line
+                at = align.time_at(heard, say, pos) if heard is not None else None
+                if at is None and heard is not None and pos is not None:
+                    print('%s: cue_at word %r: the heard words do not match the line well enough; its cue falls by '
+                          'character share' % (sid, c['word']))
+                if at is None:          # no word times for this line: the word's share of the line's characters
+                    at = (pos or 0) / max(1, len(say)) * dur
+                cues.append({'t': round(t + min(max(at, 0.0), dur), 3), 'step': k}); step = k
             lines.append({'who': ln['who'], 'text': ln['text'], 't0': round(t, 3), 't1': round(t + dur, 3)})
             parts.append(a); t += dur; prev = ln['who']
         m = meta.get(sid, {})
@@ -197,7 +216,11 @@ def package(d, do_thumbs=True, workers=2, prune=True):
             if i % 20 == 0:
                 print('  %d/%d' % (i, len(jobs)), flush=True)
 
-    parts, out_scenes, t = timeline(scenes, jobs, gl, meta)
+    # where the words of a cue_at are actually heard (cached beside the line's audio; char share when unknown)
+    words = align.words_for_lines([(who, ln['_say'], cache / wav_name(ln['_say'], voices[who]))
+                                   for sid, sp in scenes for ln in sp['lines']
+                                   for who in [ln['who']] if who != 'pause' and lessontool.cue_ats(ln)], used)
+    parts, out_scenes, t = timeline(scenes, jobs, gl, meta, words)
     pcm = np.concatenate(parts)
 
     wav = build / 'audio.wav'
@@ -229,7 +252,7 @@ def package(d, do_thumbs=True, workers=2, prune=True):
     new_audio.replace(build / 'audio.m4a')
     new_json.replace(build / 'lesson.json')
     if prune:   # lines of an earlier voice or an edited script are no longer needed
-        for f in cache.glob('*.wav'):
+        for f in [*cache.glob('*.wav'), *cache.glob('*.words.json')]:
             if f.name not in used:
                 f.unlink()
     print('packaged %s: %d scenes, %.1f min' % (d.name, len(out_scenes), t / 60))

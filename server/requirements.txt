@@ -7,31 +7,91 @@ annotated-types==0.8.0
 anyio==4.16.0
     # via
     #   fastapi
+    #   httpx2
     #   starlette
+av==19.1.0
+    # via faster-whisper
 click==8.5.1
-    # via uvicorn
+    # via
+    #   huggingface-hub
+    #   uvicorn
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via tqdm
+ctranslate2==4.9.3
+    # via faster-whisper
 fastapi==0.165.0
     # via peripato
+faster-whisper==1.2.1
+    # via peripato
+filelock==4.6.1
+    # via huggingface-hub
+flatbuffers==26.12.11
+    # via onnxruntime
+fsspec==2026.9.0
+    # via huggingface-hub
 h11==0.16.0
-    # via uvicorn
+    # via
+    #   httpcore2
+    #   uvicorn
+hf-xet==1.8.2 ; platform_machine == 'AMD64' or platform_machine == 'ARM64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'
+    # via huggingface-hub
+httpcore2==2.18.1 ; sys_platform != 'emscripten'
+    # via httpx2
+httpx2==2.18.1
+    # via huggingface-hub
+httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
+    # via httpx2
+huggingface-hub==2.7.0
+    # via
+    #   faster-whisper
+    #   tokenizers
 idna==3.21
-    # via anyio
+    # via
+    #   anyio
+    #   httpx2
 imageio-ffmpeg==0.8.2
     # via peripato
 numpy==2.5.5
-    # via peripato
+    # via
+    #   ctranslate2
+    #   onnxruntime
+    #   peripato
+onnxruntime==1.32.0
+    # via faster-whisper
 opentelemetry-api==1.45.3
     # via fastapi
+packaging==26.4
+    # via
+    #   huggingface-hub
+    #   onnxruntime
+protobuf==7.37.0
+    # via onnxruntime
 pydantic==2.14.4
     # via fastapi
 pydantic-core==2.50.5
     # via pydantic
+pyyaml==6.0.5
+    # via
+    #   ctranslate2
+    #   huggingface-hub
 starlette==1.10.0
     # via fastapi
+tokenizers==0.23.3
+    # via faster-whisper
+tqdm==4.70.2
+    # via
+    #   faster-whisper
+    #   huggingface-hub
+truststore==0.10.5 ; sys_platform != 'emscripten'
+    # via
+    #   httpcore2
+    #   httpx2
 typing-extensions==4.16.0
     # via
     #   anyio
     #   fastapi
+    #   httpx2
+    #   huggingface-hub
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core

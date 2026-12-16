@@ -25,7 +25,8 @@ Usage:
   lesson.py shots <dir> [sNN ...] [--at 0.5,2]  screenshot each scene at every step -> build/shots/sNN_k.png
                                    (--at: also sNN_k_t<s>.png, s seconds into the motion that starts at step k)
   lesson.py strip <dir> sNN [sNN] [--at 0.3,1,2.5]  one sheet per scene for the outline report: every motion step
-                                   at those seconds and finished -> build/strips/sNN.png (concept-viz 6.5)
+                                   just after it starts, half way, near its end (from the motions' real timings; --at:
+                                   these seconds instead) and finished -> build/strips/sNN.png (concept-viz 6.5)
   lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words, takeaway/quiz fields
 """
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
@@ -183,12 +184,14 @@ DECK_TAIL = '''</main>
 {step}<script src="{t}/shell/deck.js"></script>
 {motion}</body></html>
 '''
-# ?step=k shows every scene as it looks at step k (data-in > k hidden). Without it: final state.
+# ?step=k shows every scene as it looks at step k (data-in > k hidden, a ghost entrance at 30%, data-step="k" on the
+# slide for per-step scene CSS such as the camera, a highlighted element stays bright when dimmed). Without it: final state.
 STEP_JS = '''<script>(function(){var m=/[?&]step=(\\d+)/.exec(location.search);if(!m)return;var k=+m[1];
-document.querySelectorAll('[data-in]').forEach(function(e){if(+e.dataset.in>k)e.style.visibility='hidden'});
+document.querySelectorAll('.slide').forEach(function(e){e.setAttribute('data-step',k)});
+document.querySelectorAll('[data-in]').forEach(function(e){if(+e.dataset.in>k){if(e.dataset.enter==='ghost')e.style.opacity='.3';else e.style.visibility='hidden'}});
 document.querySelectorAll('[data-out]').forEach(function(e){if(+e.dataset.out<=k)e.style.visibility='hidden'});
-document.querySelectorAll('[data-dim]').forEach(function(e){if(+e.dataset.dim<=k)e.style.opacity='.35'});
 document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split(',').map(Number).indexOf(k)>=0)e.classList.add('hl')});
+document.querySelectorAll('[data-dim]').forEach(function(e){if(+e.dataset.dim<=k&&!e.classList.contains('hl'))e.style.opacity='.35'});
 })();</script>
 '''
 # scene motion (concept-viz 4.7) frozen for previews: an animation whose [data-play] step is after ?step=k sits at its start,
@@ -204,17 +207,21 @@ setTimeout(f,40)}f()})();</script>
 '''
 
 
-def deck(d):
+def deck(d, out_file=None, pages=None):
+    """build/deck.html (or out_file beside it): every scene, final state, the deck shell. Each scene's section gets
+    data-sid="sNN" like in the player (scene CSS scopes itself with it). A command that shoots pages by number
+    (shots, thumbnails) builds its own out_file, so a deck rebuilt meanwhile by another run cannot shift its pages."""
     d, outline = load(d)
     out = DECK_HEAD.format(title=H.escape(outline.get('title', d.name)), t=THEMES.as_uri(), theme=theme_of(outline))
-    for sd in deck_pages(d):
+    for sd in deck_pages(d) if pages is None else pages:
         f = sd / 'scene.html'
         frag = f.read_text(encoding='utf-8').strip()
         if not frag.startswith('<section'):
             sys.exit('%s: must be one <section class="slide"> fragment' % f)
+        frag = re.sub(r'^<section\b', '<section data-sid="%s"' % sd.name, frag)
         out += with_assets(with_markers(frag, sd.name), '../scenes/%s/' % sd.name) + '\n'
     (d / 'build').mkdir(exist_ok=True)
-    p = d / 'build' / 'deck.html'
+    p = d / 'build' / (out_file or 'deck.html')
     p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), step=STEP_JS, motion=MOTION_JS), encoding='utf-8')
     return p
 
@@ -230,17 +237,19 @@ def chrome(*args, timeout=90):
 
 def check(d):
     d = pathlib.Path(d).resolve()
-    p = deck(d)
-    s = p.read_text(encoding='utf-8')
+    pages = deck_pages(d)
+    tmp = own_deck(d, pages, 'check')
+    s = tmp.read_text(encoding='utf-8')
     s = s.replace('</body>', '<script>' + (THEMES / 'check.js').read_text(encoding='utf-8') + '</script></body>')
-    tmp = p.with_name('deck_check.html')
     tmp.write_text(s, encoding='utf-8')
-    r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
-    tmp.unlink()
+    try:
+        r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
+    finally:
+        tmp.unlink(missing_ok=True)
     m = re.search(r'<pre id="__chk">(.*?)</pre>', r.stdout, re.S)
     res = H.unescape(m.group(1)) if m else 'NO RESULT (JS error?)'
     # check.js numbers slides from 1; print scene ids instead
-    names = [sd.name for sd in scene_dirs(d) if (sd / 'scene.html').exists()]
+    names = [sd.name for sd in pages]
     res = re.sub(r'(?m)^(\w+ (?:[\d.-]+ )?)(\d+) ', lambda m: m.group(1) + names[int(m.group(2)) - 1] + ' '
                  if int(m.group(2)) <= len(names) else m.group(0), res)
     print(res)
@@ -256,6 +265,8 @@ def steps_of(frag):
     # KaTeX \htmlData{in=k} / {hl=k,m} inside data-tex (concept-viz skill)
     for x in re.findall(r'\\htmlData\{(?:in|out|dim|hl)=([\d,]+)\}', frag):
         ks |= {int(y) for y in x.split(',')}
+    # a step that only moves the camera (concept-viz 4.8): [data-sid=sNN][data-step="k"] .cam{...} in the scene CSS
+    ks |= {int(x) for x in re.findall(r'\[data-step="?(\d+)"?\]', frag)}
     return sorted(ks | {0})
 
 
@@ -267,27 +278,39 @@ def motion_steps(frag):
     return sorted(ks)
 
 
-def shots(d, only=(), at=(), quiet=False):
+def own_deck(d, pages, tag):
+    """A deck file for one run of a command that shoots pages by number (B13: two runs on one episode)."""
+    return deck(d, 'deck-%s-%d.html' % (tag, os.getpid()), pages)
+
+
+def shots(d, only=(), at=(), quiet=False, times=None):
+    """Screenshots of each scene at every step, and with `at` (seconds) mid-motion at each motion step.
+    times: {(scene id, step): seconds} replaces `at` for that step (strip picks them from the real timings)."""
     d = pathlib.Path(d).resolve()
-    p = deck(d)
+    pages = deck_pages(d)
+    p = own_deck(d, pages, 'shots')
     out = d / 'build' / 'shots'
     out.mkdir(parents=True, exist_ok=True)
     made = []
-    for n, sd in enumerate(deck_pages(d), 1):
-        if only and sd.name not in only:
-            continue
-        for k in steps_of((sd / 'scene.html').read_text(encoding='utf-8')):
-            f = out / ('%s_%d.png' % (sd.name, k))
-            chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
-                   p.as_uri() + '?thumb&step=%d#%d' % (k, n))
-            made.append(f)
-            # mid-motion frames: `shots <ep> --at 0.5,2` (seconds after the step starts)
-            if k in motion_steps((sd / 'scene.html').read_text(encoding='utf-8')):
-                for s in at:
-                    f = out / ('%s_%d_t%s.png' % (sd.name, k, s))
-                    chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
-                           p.as_uri() + '?thumb&step=%d&at=%s#%d' % (k, s, n))
-                    made.append(f)
+    try:
+        for n, sd in enumerate(pages, 1):
+            if only and sd.name not in only:
+                continue
+            frag = (sd / 'scene.html').read_text(encoding='utf-8')
+            for k in steps_of(frag):
+                f = out / ('%s_%d.png' % (sd.name, k))
+                chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
+                       p.as_uri() + '?thumb&step=%d#%d' % (k, n))
+                made.append(f)
+                # mid-motion frames: `shots <ep> --at 0.5,2` (seconds after the step starts)
+                if k in motion_steps(frag):
+                    for s in (times or {}).get((sd.name, k)) or at:
+                        f = out / ('%s_%d_t%s.png' % (sd.name, k, s))
+                        chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
+                               p.as_uri() + '?thumb&step=%d&at=%s#%d' % (k, s, n))
+                        made.append(f)
+    finally:
+        p.unlink(missing_ok=True)
     if not quiet:
         print('\n'.join(map(str, made)))
     return made
@@ -308,14 +331,54 @@ def scenes_and_at(args):
 STRIP_AT = ('0.3', '1', '2.5')    # seconds into a motion: just started (the beat), under way, mostly done
 
 
-def strip_rows(frag, sid, at=STRIP_AT):
+def strip_rows(frag, sid, at=STRIP_AT, times=None):
     """The frames of a scene's motion sheet, one row per step a motion starts at: (shot file name, caption) for each
-    second in `at`, then the finished step. A scene without motion gets one row of its steps (data-in only)."""
+    second in `at` (or times[(sid, step)]), then the finished step. A scene without motion gets one row of its steps."""
     ks = motion_steps(frag)
     if not ks:
         return [[('%s_%d.png' % (sid, k), '단계 %d' % k) for k in steps_of(frag)]]
-    return [[('%s_%d_t%s.png' % (sid, k, s), '단계 %d · +%s초' % (k, s)) for s in at]
+    return [[('%s_%d_t%s.png' % (sid, k, s), '단계 %d · +%s초' % (k, s)) for s in (times or {}).get((sid, k)) or at]
             + [('%s_%d.png' % (sid, k), '단계 %d · 끝' % k)] for k in ks]
+
+
+# Reads, for the shown slide, when each of its motions runs: [data-play] step -> [[start, end] ms, ...].
+TIMING_JS = '''<script>setTimeout(function(){var o={};document.getAnimations().forEach(function(a){
+if(!a.animationName||/^pp-/.test(a.animationName))return;var e=a.effect&&a.effect.target,sl=e&&e.closest('.slide');
+if(!sl||!sl.classList.contains('active'))return;var p=e.closest('[data-play]'),k=p?+p.dataset.play:0,c=a.effect.getComputedTiming(),
+st=c.delay||0,en=isFinite(c.endTime)?c.endTime:st+c.duration;(o[k]=o[k]||[]).push([st,en])});
+var x=document.createElement('pre');x.id='__tm';x.textContent=JSON.stringify(o);document.body.appendChild(x)},600)</script>'''
+
+
+def frames_for(spans):
+    """Seconds into a step to show its motion: just after the first one starts, half way, just before the last one
+    ends (B2: a fixed 0.3/1/2.5 s missed motions that start late in the step). spans: [[start, end] s, ...]."""
+    st, en = min(a for a, _ in spans), max(b for _, b in spans)
+    pick = []
+    for x in (st + 0.3, (st + en) / 2, en - 0.25):
+        x = round(x, 1)
+        if st < x < en and x not in pick and all(abs(x - y) >= 0.3 for y in pick):
+            pick.append(x)
+    return tuple('%g' % x for x in pick) or ('%g' % round(st + 0.3, 1),)
+
+
+def motion_times(d, only):
+    """{(scene id, step): seconds to shoot} from the motions' real delays and lengths in the browser."""
+    d = pathlib.Path(d).resolve()
+    pages = deck_pages(d)
+    p = own_deck(d, pages, 'times')
+    p.write_text(p.read_text(encoding='utf-8').replace('</body>', TIMING_JS + '</body>'), encoding='utf-8')
+    out = {}
+    try:
+        for n, sd in enumerate(pages, 1):
+            if only and sd.name not in only:
+                continue
+            r = chrome('--window-size=1280,720', '--virtual-time-budget=3000', '--dump-dom', p.as_uri() + '?thumb#%d' % n)
+            m = re.search(r'<pre id="__tm">(.*?)</pre>', r.stdout or '', re.S)
+            for k, spans in (json.loads(H.unescape(m.group(1))) if m else {}).items():
+                out[(sd.name, int(k))] = frames_for([[a / 1000, b / 1000] for a, b in spans])
+    finally:
+        p.unlink(missing_ok=True)
+    return out
 
 
 STRIP_W, STRIP_H = 400, 225      # one frame on the sheet (1280x720 / 3.2)
@@ -340,11 +403,12 @@ def strip(d, only, at=()):
     """Motion sheets for the outline report (studio/CLAUDE.md 3장 5): build the scenes named, shoot them mid-motion
     and lay each one out on one PNG, build/strips/sNN.png."""
     d, outline = load(d)
-    at = tuple(at) or STRIP_AT
     missing = sorted(set(only) - {sd.name for sd in deck_pages(d)})
     if missing:
         raise ValueError('no scene.html for %s (strip shows scenes already written)' % ', '.join(missing))
-    shots(d, only, at, quiet=True)
+    times = None if at else motion_times(d, only)       # --at: the same seconds for every motion step
+    at = tuple(at) or STRIP_AT
+    shots(d, only, at, quiet=True, times=times)
     out = d / 'build' / 'strips'
     out.mkdir(parents=True, exist_ok=True)
     by_id = {sc.get('id'): sc for sc in outline.get('scenes', [])}
@@ -352,7 +416,7 @@ def strip(d, only, at=()):
     for sd in deck_pages(d):
         if only and sd.name not in only:
             continue
-        rows = strip_rows((sd / 'scene.html').read_text(encoding='utf-8'), sd.name, at)
+        rows = strip_rows((sd / 'scene.html').read_text(encoding='utf-8'), sd.name, at, times)
         sc = by_id.get(sd.name, {})
         mo = sc.get('motion') or []
         mo = [mo.get('what', '')] if isinstance(mo, dict) else mo     # the first moving lectures wrote an object
@@ -384,15 +448,18 @@ RX = {
     'code-to-figure': '코드 줄 ↔ 그림 잇기', 'clause-reading': '질의를 절마다 읽기',
     'filling-output': '차오르는 출력과 성공 표시', 'running-ledger': '말하는 대로 쌓이는 장부',
     'card-fold': '출처 카드 접어 올리기', 'process': '과정 재생',
+    'zoom-in-out': '확대 → 변경 → 축소', 'evidence-zoom': '증거 확대와 판정 알약',
 }
-RX_LATER = {'zoom-in-out': '확대 → 변경 → 축소 (2단계: 플레이어 카메라)',
-            'evidence-zoom': '증거 확대와 판정 알약 (2단계: 플레이어 카메라)',
-            'line-to-ring': '일렬 → 원 재배치 (3단계: 같은 요소의 두 자리)'}
+CAMERA_RX = {'zoom-in-out', 'evidence-zoom'}     # moved by the player's camera (.cam per step), not by an mv-* part
+RX_LATER = {'line-to-ring': '일렬 → 원 재배치 (3단계: 같은 요소의 두 자리)'}
 # Pattern numbers (concept-viz 2절). Concept scenes (structure, flow, matrix, probability, change, comparison,
 # analogy, equation) must move; K (code) and N (cover, checkpoint, recap, funnel, settings list) need not.
 CONCEPT_FAMILIES = 'SFMPTCAE'
 PATTERN_NO = re.compile(r'^\s*([SFMPTCAEKN])(\d+)(?!\d)')   # not \b: '번호 이름' may come unspaced ('F1흐름선')
 MOTION_RULES_FROM = '2026.12.17'   # lectures started from this day are held to the motion rules from the start
+
+
+LATE_D = 3.0     # seconds: a --d beyond this is a moment inside a sentence (concept-viz 6.2), lint warns
 
 
 def motion_strict(d):
@@ -444,6 +511,11 @@ def has_motion(frag):
     return p.found or ('data-play="' in frag and '@keyframes' in frag)
 
 
+def has_camera(frag):
+    """A camera move (concept-viz 4.8): a .cam element and a scene rule that places it at some step."""
+    return bool(re.search(r'class="[^"]*\bcam\b', frag)) and bool(re.search(r'\[data-step="?\d+"?\][^{]*\.cam\b', frag))
+
+
 def hl_moves(frag):
     """focus-shift: the highlight lands on things at two or more different steps."""
     ks = set()
@@ -478,15 +550,21 @@ def motion_problems(sid, sc, frag):
         elif x not in RX:
             probs.append('%s: motion %r is not a prescription (concept-viz 6절)' % (sid, x))
     moving = [x for x in mo if x in RX and x != 'focus-shift']
-    if moving and not has_motion(frag):
+    parts = [x for x in moving if x not in CAMERA_RX]
+    if parts and not has_motion(frag):
         probs.append('%s: motion %s but scene.html has no motion (an mv-* part or @keyframes inside a [data-play] element)'
-                     % (sid, ', '.join(moving)))
+                     % (sid, ', '.join(parts)))
+    cams = [x for x in moving if x in CAMERA_RX]
+    if cams and not has_camera(frag):
+        probs.append('%s: motion %s but scene.html has no camera (a .cam element and a [data-step="k"] .cam rule, '
+                     'concept-viz 4.8)' % (sid, ', '.join(cams)))
     if 'focus-shift' in mo and not hl_moves(frag):
         probs.append('%s: motion focus-shift but data-hl lands on fewer than two steps' % sid)
     if concept and not moving:
         probs.append('%s: %s is a concept scene; give it a motion prescription other than focus-shift (concept-viz 6절)'
                      % (sid, m.group(0).strip()))
-    return probs, (bool(moving) and has_motion(frag)) if concept else None
+    moves = bool(moving) and (not parts or has_motion(frag)) and (not cams or has_camera(frag))
+    return probs, moves if concept else None
 
 
 SCREEN_WORDS = ['보듯', '보시면', '여기 보', '왼쪽', '오른쪽', '위쪽', '아래에', '화면에', '빨간', '파란', '그림은', '표는']
@@ -510,9 +588,36 @@ def speakable(text, glossary):
 def cue_pos(say, word, glossary):
     """Where a cue_at word starts in the spoken text of its line, as a fraction 0-1 of the line.
     None when it is not there: the packager then puts the cue at the line start, and lint reports it."""
-    w = speakable(word, glossary)
-    pos = say.find(w) if w else -1
-    return pos / max(1, len(say)) if pos >= 0 else None
+    pos = cue_chars(say, [{'word': word}], glossary)[0]
+    return pos / max(1, len(say)) if pos is not None else None
+
+
+def cue_ats(ln):
+    """A line's cues inside it, in spoken order: "cue_at" is one {word, step} or a list of them (concept-viz 6.2:
+    a moment in the middle of a sentence opens a step at its word, not a --d of seconds)."""
+    c = ln.get('cue_at')
+    return [] if not c else list(c) if isinstance(c, list) else [c]
+
+
+def cue_chars(say, cues, glossary):
+    """Character index in the spoken text where each cue's word starts, searched in order: a word that comes
+    twice in the line is found after the cue before it, and "nth": n (from 1) takes its n-th appearance from that
+    point. None for a word that is not there (after that point) or an nth that is not a whole number from 1."""
+    out, start = [], 0
+    for c in cues:
+        w = speakable(str(c.get('word', '')), glossary)
+        n = c.get('nth', 1)
+        pos = -1
+        if w and isinstance(n, int) and not isinstance(n, bool) and n >= 1:
+            pos = start - len(w)
+            for _ in range(n):
+                pos = say.find(w, pos + len(w))
+                if pos < 0:
+                    break
+        out.append(pos if pos >= 0 else None)
+        if pos >= 0:
+            start = pos + len(w)
+    return out
 
 
 def quiz_ok(q):
@@ -537,7 +642,8 @@ def lint(d):
     gl = {}
     if (d / 'glossary.json').exists():
         gl = json.loads((d / 'glossary.json').read_text(encoding='utf-8'))
-    probs, chars = [], {'peri': 0, 'pato': 0}
+    probs, warns, chars = [], [], {'peri': 0, 'pato': 0}
+    strict = motion_strict(d)
     n_tk = n_quiz = 0
     answers = []
     for sd in scene_dirs(d):
@@ -548,6 +654,7 @@ def lint(d):
         frag = hp.read_text(encoding='utf-8') if hp.exists() else ''
         have = set(steps_of(frag))
         used = set()
+        last = 0
         for i, ln in enumerate(sc.get('lines', [])):
             who, text = ln.get('who'), ln.get('text', '')
             if who not in ('peri', 'pato', 'pause'):
@@ -556,11 +663,25 @@ def lint(d):
                 chars[who] += len(text)
             if 'cue' in ln:
                 used.add(int(ln['cue']))
-            if ln.get('cue_at'):
-                used.add(int(ln['cue_at']['step']))
-                if cue_pos(text if who == 'pause' else speakable(text, gl), ln['cue_at']['word'], gl) is None:
-                    probs.append('%s line %d: cue_at word %r is not in the spoken line (glossary readings applied); '
-                                 'its cue would fall at the line start' % (sd.name, i, ln['cue_at']['word']))
+                if int(ln['cue']) < last:
+                    probs.append('%s line %d: cue %s goes back from step %d (steps go up line by line)'
+                                 % (sd.name, i, ln['cue'], last))
+                last = int(ln['cue'])
+            cas = cue_ats(ln)
+            for c, pos in zip(cas, cue_chars(text if who == 'pause' else speakable(text, gl), cas, gl)):
+                used.add(int(c['step']))
+                if int(c['step']) <= last:
+                    probs.append('%s line %d: cue_at step %s is not after step %d (steps go up through the line)'
+                                 % (sd.name, i, c['step'], last))
+                last = max(last, int(c['step']))
+                extra = sorted(set(c) - {'word', 'step', 'nth'})
+                if extra:
+                    probs.append('%s line %d: cue_at has unknown keys %s (word, step, nth)' % (sd.name, i, extra))
+                if pos is None:
+                    probs.append('%s line %d: cue_at word %r is not in the spoken line (glossary readings applied%s%s); '
+                                 'its cue would fall at the line start'
+                                 % (sd.name, i, c.get('word'), ', after the cue_at before it' if len(cas) > 1 else '',
+                                    ', nth %r' % c['nth'] if 'nth' in c else ''))
             for w in SCREEN_WORDS:
                 if w in text:
                     probs.append('%s line %d: screen word %r' % (sd.name, i, w))
@@ -594,6 +715,16 @@ def lint(d):
         for kf in re.findall(r'@keyframes\s+([\w-]+)', frag):
             if not kf.startswith(sd.name + '-'):
                 probs.append('%s: @keyframes %s must start with %r' % (sd.name, kf, sd.name + '-'))
+        # ids (clipPath, marker, gradient, ...) share one document with every other scene too (concept-viz 6.2)
+        for x in sorted(set(re.findall(r'\sid="([^"]+)"', frag))):
+            if not x.startswith(sd.name + '-'):
+                (probs if strict else warns).append('%s: id %r must start with %r' % (sd.name, x, sd.name + '-'))
+        # a moment in the middle of a sentence is a cue_at on its word, not seconds counted from the step (6.2)
+        late = sorted({float(x) for x in re.findall(r'--d\s*:\s*(\d+(?:\.\d+)?)s', frag)} - {0.0})
+        late = [x for x in late if x > LATE_D]
+        if late:
+            warns.append('%s: --d over %gs (%s): put that moment on its word with cue_at' %
+                         (sd.name, LATE_D, ', '.join('%gs' % x for x in late[:6]) + (' …' if len(late) > 6 else '')))
         if re.search(r'<script\b', frag, re.I):
             probs.append('%s: scene.html has a <script> (the player does not run it)' % sd.name)
         miss = sorted(k for k in have - used - {0})
@@ -602,9 +733,7 @@ def lint(d):
         extra = sorted(used - have)
         if extra:
             probs.append('%s: cues %s have nothing in scene.html' % (sd.name, extra))
-    warns = []
     if outline.get('scenes'):
-        strict = motion_strict(d)
         n_con = n_mov = 0
         for sc in outline['scenes']:
             sid = str(sc.get('id', '?'))

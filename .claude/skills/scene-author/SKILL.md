@@ -29,13 +29,15 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 
 ## 2. 단계 규약 (대사와 맞물림)
 
-- 대본 줄의 `cue` 값 = 장면의 현재 단계. 단계가 바뀌면:
+- 대본 줄의 `cue` 값 = 장면의 현재 단계. 문장 중간의 단어에서 단계를 열려면 그 줄에 `cue_at`(하나나 목록, `concept-viz` 4.8). 단계가 바뀌면:
   - `data-in="k"`: 단계 ≥ k이면 나타남 (살짝 올라오며)
   - `data-out="k"`: 단계 ≥ k이면 사라짐
   - `data-dim="k"`: 단계 ≥ k이면 흐려짐 (지나간 내용)
   - `data-hl="k,m"`: 단계가 k 또는 m일 때 강조
   - SVG 선: `<path class="fl dr" pathLength="1" data-in="k">` → 그려지며 나타남 (부모 `<g data-in>` 안에 있어도 된다)
   - 수식: `<div class="tex" data-tex="\nabla_\theta J(\theta)">`
+  - `data-enter="fade|grow|wipe|draw|ghost|none"`: `data-in` 요소의 등장 종류, `data-exit="drop"`: `data-out` 요소가 떨어지며 퇴장 (`concept-viz` 4.8)
+  - 장면 `<section>`에 플레이어가 `data-sid="sNN"`·`data-step="k"`를 붙인다: 장면 `<style>`의 `[data-sid=sNN][data-step="k"] .cam{transform:…}`가 단계마다 카메라(확대·이동)를 정한다 (`concept-viz` 4.8)
   - `data-play="k"`: 이 요소 안의 CSS 애니메이션(`mv-*` 부품, 장면 `<style>`의 `@keyframes <장면id>-…`)이 단계 k가 시작된 순간부터 **오디오 시계로** 움직인다. 평소 스타일이 마지막 그림이다 (`concept-viz` 4.7)
 - 등장 효과는 CSS `translate`·`scale`로 처리된다. 요소의 `transform`(가운데 정렬, SVG transform 속성)은 그대로 써도 된다.
 - 한 장면에 단계는 3–8개. 대사 한두 줄마다 화면이 한 번 바뀌는 정도.
@@ -55,13 +57,18 @@ description: Peripato 장면 HTML(scene.html)을 만들고 검수할 때 항상 
 1. **자동 레이아웃 검사 (먼저)**: `check` (헤드리스 Chrome). 장면마다 마지막 상태에서 보이는 요소가 y 32–640·x 40–1240 안인지, 글자가 22px 이상·굵기 400 이상인지, 글자가 카드·그림 밖으로 나갔는지, 글자끼리 겹치는지, 라벨 줄·제목 줄이 넘치는지 잰다. **CLEAN**이 될 때까지 고친다.
 2. **대본과 맞는지**: `lint`. 큐 번호와 장면의 단계, 발음 사전, 파토 비율, 화면 의존 표현, `takeaway`·`quiz` 필드를 본다. **LINT CLEAN**이 될 때까지 고친다.
 3. **단계마다 스크린샷**: `shots [sNN …]` → `build/shots/sNN_k.png`.
-4. 움직임이 있는 장면은 `shots <편> sNN --at 1,3,6`으로 움직임 중간도 찍는다 (`sNN_k_t<초>.png`).
+4. 움직임이 있는 장면은 `strip <편> sNN`(단계마다 움직임 시작 직후·가운데·끝 직전, 실제 시각에서 고른다)이나 `shots <편> sNN --at 1,3,6`으로 움직임 중간도 찍는다 (`sNN_k_t<초>.png`). 같은 편에서 `shots`를 동시에 여러 번 돌려도 된다(실행마다 자기 덱 파일).
 5. 스크린샷을 직접 보고 확인: 겹침, 잘림, 빈 공간, 글자 크기, 아래 80px(y > 640) 침범, 출처 유무. `check`는 마지막 상태만 재므로 중간 단계는 여기서 본다.
 6. 대사와 화면이 맞는지: 그 단계의 대사가 말하는 것이 화면에 있는가.
 7. **움직임 점검** (개념 장면마다):
    - [ ] `outline.json`의 `motion`에 처방이 하나 이상 있고(`focus-shift`만은 안 됨), 장면이 그 처방대로 실제로 움직인다.
    - [ ] `lint` 출력의 `motion on x/y concept scenes` 줄에서 x = y다.
-   - [ ] 강조는 한 번에 한 곳이다.
+   - [ ] 강조는 한 번에 한 곳이다. 다음 단계로 가면 앞 강조가 꺼진다(`data-hl`은 그 단계만, 형광펜은 `mv-sweep.pass`). 오류색 칸이 한 화면에 여럿 켜져 있지 않다(정리 단계 예외).
+   - [ ] 문장 중간의 순간은 `cue_at`으로 걸었다. 3초 넘는 `--d`가 없다(`lint` 경고).
+   - [ ] 바로잡기·합치기 장면은 끝 그림에 전과 후가 둘 다 있다.
+   - [ ] 새 주인공이 나오면 지난 그림은 접히거나(`card-fold`) 비켜(`step-aside`) 무대 절반을 흐린 채 차지하지 않는다.
+   - [ ] 장면 안의 id(`clipPath`, `gradient` …)가 장면 id로 시작한다(`lint`).
+   - [ ] 카메라를 쓰면 마지막 단계는 원래 구도다.
    - [ ] 색은 강조색 하나 + 오류색 하나까지다.
    - [ ] 모든 요소가 같은 등장 효과(모두 살짝 올라오며 나타남)로만 나오지 않는다.
    - [ ] 움직임 중간을 `shots <편> sNN --at …`으로 찍어 직접 봤다. 끝난 그림만 봐도 결론이 보인다.
