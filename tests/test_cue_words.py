@@ -199,6 +199,12 @@ class TimeAt(unittest.TestCase):
         self.assertEqual(AL.time_at(words, say, 0), 0.0)
         self.assertAlmostEqual(AL.time_at(words, say, say.find('십육')), 0.4)       # 2 of the 4 unmatched letters
         self.assertEqual(AL.time_at(words, say, say.find('디에스오')), 1.3)        # matched words stay where heard
+        # one letter heard differently at the start ('셋' as '3'), and a line whose first word starts after 0 s
+        one = [{'w': ' 3', 's': 0.0, 'e': 0.3}, {'w': ' 가나', 's': 0.4, 'e': 1.0}]
+        self.assertEqual(AL.time_at(one, '셋 가나', 0), 0.0)
+        two = [{'w': ' 34', 's': 0.2, 'e': 0.5}, {'w': ' 가나', 's': 0.6, 'e': 1.2}, {'w': ' 다라', 's': 1.2, 'e': 1.8}]
+        self.assertAlmostEqual(AL.time_at(two, '셋넷 가나 다라', 0), 0.2)
+        self.assertAlmostEqual(AL.time_at(two, '셋넷 가나 다라', 1), 0.4)          # half way from 0.2 to 0.6
         late = [{'w': ' 음,', 's': 0.0, 'e': 0.3}] + [dict(w, s=w['s'] + 0.5, e=w['e'] + 0.5) for w in words]
         self.assertLess(AL.time_at(late, '음, ' + say, 3), 0.5 + 0.2)             # after a matched word too
 
@@ -363,6 +369,19 @@ class LintMoments(unittest.TestCase):
         # a lone late moment in the same step, and a chain that breaks before it, are still caught
         late = scene.replace('</svg>', '<text class="mv-in" style="--d:5.5s">x</text></svg>')
         self.assertIn('warn s01: --d over 3s (5.5s)', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, late)))
+        # three in a row is a stagger already
+        three = scene.replace(dots, ''.join('<i class="mv-in" style="--d:%gs"></i>' % v for v in (2.6, 3.0, 3.4)))
+        self.assertNotIn('--d over', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, three)))
+        # an element after a closed step belongs to the step around it, not to the one closed before it
+        after = ('<section class="slide"><div data-in="1">%s</div><p class="mv-in" style="--d:3.6s">y</p></section>' % dots)
+        self.assertIn('warn s01: --d over 3s (3.6s)',
+                      ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, after)))
+        # a delay in the scene's own <style> counts; text that only shows CSS does not
+        styled = ('<section class="slide"><div><style>[data-sid=s01] .x{--d:4.2s}</style></div><p data-in="1">'
+                  '<code>--d:9s</code></p></section>')
+        out = ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, styled))
+        self.assertIn('warn s01: --d over 3s (4.2s)', out)
+        self.assertNotIn('9s', out)
         # a stagger that starts late is a late moment, all of it
         lateall = scene.replace('</svg>', ''.join('<i class="mv-in" data-in="2" style="--d:%gs"></i>' % v
                                                   for v in (3.5, 3.8, 4.1, 4.4)) + '</svg>')
