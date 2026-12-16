@@ -328,6 +328,9 @@ def strip(d, only, at=()):
     and lay each one out on one PNG, build/strips/sNN.png."""
     d, outline = load(d)
     at = tuple(at) or STRIP_AT
+    missing = sorted(set(only) - {sd.name for sd in deck_pages(d)})
+    if missing:
+        raise ValueError('no scene.html for %s (strip shows scenes already written)' % ', '.join(missing))
     shots(d, only, at, quiet=True)
     out = d / 'build' / 'strips'
     out.mkdir(parents=True, exist_ok=True)
@@ -653,7 +656,10 @@ if __name__ == '__main__':
             rest = rest[:i] + rest[i + 2:]
         if not rest:
             sys.exit('strip: name the scenes, e.g. strip <dir> s03 s07 (one or two representative scenes)')
-        strip(d, rest, at)
+        try:
+            strip(d, rest, at)
+        except ValueError as e:
+            sys.exit('strip: %s' % e)
     elif cmd == 'lint':
         lint(d)
     else:

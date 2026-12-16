@@ -121,6 +121,16 @@ class StripCommand(unittest.TestCase):
         self.assertIn('s03 접기 &lt;예&gt; — motion: repeat-count, process', self.pages[1])
         self.assertIn('s01 표지 — motion: static: 표지', self.pages[0])
 
+    def test_a_scene_without_scene_html_is_an_error_not_an_empty_sheet(self):
+        with self.assertRaisesRegex(ValueError, 's05'):
+            self.run_strip(['s03', 's05'])
+        self.assertEqual(self.calls, [])
+
+    def test_running_again_replaces_the_sheet(self):
+        self.run_strip(['s03'])
+        made, _ = self.run_strip(['s03'])
+        self.assertTrue(made[0].exists())
+
 
 if __name__ == '__main__':
     unittest.main()
