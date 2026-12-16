@@ -460,6 +460,51 @@ MOTION_RULES_FROM = '2026.12.17'   # lectures started from this day are held to 
 
 
 LATE_D = 3.0     # seconds: a --d beyond this is a moment inside a sentence (concept-viz 6.2), lint warns
+STAGGER_GAP, STAGGER_MIN = 0.6, 3   # ... unless it ends a run of >= 3 delays of one step at most 0.6 s apart
+
+
+def late_delays(frag):
+    """--d values over LATE_D that guess a moment inside a sentence. Things coming in one after another (a stagger:
+    STAGGER_MIN or more delays of the same step, each at most STAGGER_GAP after the one before) may pass LATE_D at
+    their tail; those are not guesses. The step of a delay is that of its element or nearest ancestor with data-in or
+    data-play; delays in <style> rules form a group of their own."""
+    from html.parser import HTMLParser
+    VOID = ('area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr')
+    num = re.compile(r'--d\s*:\s*(\d*\.?\d+)s')
+    groups = {}
+
+    class P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            k = a.get('data-in') or a.get('data-play')
+            step = k if k is not None else (self.stack[-1][1] if self.stack else '0')
+            for x in num.findall(a.get('style') or ''):
+                groups.setdefault(step, set()).add(float(x))
+            if tag not in VOID:
+                self.stack.append((tag, step))
+
+        def handle_endtag(self, tag):
+            if tag not in (t for t, _ in self.stack):
+                return
+            while self.stack.pop()[0] != tag:
+                pass
+
+        def handle_data(self, data):
+            if self.stack and self.stack[-1][0] == 'style':
+                for x in num.findall(data):
+                    groups.setdefault('<style>', set()).add(float(x))
+
+    p = P()
+    p.stack = []
+    p.feed(frag)
+    late = set()
+    for vals in groups.values():
+        run = []                                # the run of close delays the current one ends
+        for v in sorted(vals):
+            run = run + [v] if run and v - run[-1] <= STAGGER_GAP + 1e-9 else [v]
+            if v > LATE_D and len(run) < STAGGER_MIN:
+                late.add(v)
+    return sorted(late)
 
 
 def motion_strict(d):
@@ -592,11 +637,25 @@ def cue_pos(say, word, glossary):
     return pos / max(1, len(say)) if pos is not None else None
 
 
-def cue_ats(ln):
+class CueAtError(ValueError):
+    """A cue_at that does not say which step it opens: lint lists it, the packager refuses the script."""
+
+
+def cue_ats(ln, where='line'):
     """A line's cues inside it, in spoken order: "cue_at" is one {word, step} or a list of them (concept-viz 6.2:
-    a moment in the middle of a sentence opens a step at its word, not a --d of seconds)."""
+    a moment in the middle of a sentence opens a step at its word, not a --d of seconds).
+    CueAtError naming `where` (scene and line) when one is not an object or has no step number."""
     c = ln.get('cue_at')
-    return [] if not c else list(c) if isinstance(c, list) else [c]
+    cas = [] if not c else list(c) if isinstance(c, list) else [c]
+    for x in cas:
+        if not isinstance(x, dict):
+            raise CueAtError('%s: cue_at is not an object {word, step}: %r' % (where, x))
+        if 'step' not in x:
+            raise CueAtError('%s: cue_at has no step (keys: %s)' % (where, sorted(x)))
+        st = x['step']
+        if isinstance(st, bool) or not (isinstance(st, int) or isinstance(st, str) and st.strip().isdigit()):
+            raise CueAtError('%s: cue_at step %r is not a step number' % (where, st))
+    return cas
 
 
 def cue_chars(say, cues, glossary):
@@ -667,7 +726,10 @@ def lint(d):
                     probs.append('%s line %d: cue %s goes back from step %d (steps go up line by line)'
                                  % (sd.name, i, ln['cue'], last))
                 last = int(ln['cue'])
-            cas = cue_ats(ln)
+            try:
+                cas = cue_ats(ln, '%s line %d' % (sd.name, i))
+            except CueAtError as e:
+                probs.append(str(e)); cas = []
             for c, pos in zip(cas, cue_chars(text if who == 'pause' else speakable(text, gl), cas, gl)):
                 used.add(int(c['step']))
                 if int(c['step']) <= last:
@@ -720,8 +782,7 @@ def lint(d):
             if not x.startswith(sd.name + '-'):
                 (probs if strict else warns).append('%s: id %r must start with %r' % (sd.name, x, sd.name + '-'))
         # a moment in the middle of a sentence is a cue_at on its word, not seconds counted from the step (6.2)
-        late = sorted({float(x) for x in re.findall(r'--d\s*:\s*(\d+(?:\.\d+)?)s', frag)} - {0.0})
-        late = [x for x in late if x > LATE_D]
+        late = late_delays(frag)
         if late:
             warns.append('%s: --d over %gs (%s): put that moment on its word with cue_at' %
                          (sd.name, LATE_D, ', '.join('%gs' % x for x in late[:6]) + (' …' if len(late) > 6 else '')))

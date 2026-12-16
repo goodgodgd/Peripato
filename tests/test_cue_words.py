@@ -190,6 +190,18 @@ class TimeAt(unittest.TestCase):
         heard_more = words + [{'w': ' 마바', 's': 3.0, 'e': 4.0}]         # heard after the last match: not used
         self.assertEqual(AL.time_at(heard_more, '가나 다라 셋', 6), 2.5)
 
+    def test_a_first_word_heard_differently_opens_where_it_is_said(self):
+        # the line starts with '이천십육년' heard as '2016년': the first matched letter is '년', inside that word,
+        # so the cue used to open 0.8 s late. The line start (first heard letter) is the neighbour before it.
+        words = [{'w': ' 2016년에', 's': 0.0, 'e': 1.2}, {'w': ' 디에스오가', 's': 1.3, 'e': 1.9},
+                 {'w': ' 나왔다', 's': 1.9, 'e': 2.4}]
+        say = '이천십육년에 디에스오가 나왔다'
+        self.assertEqual(AL.time_at(words, say, 0), 0.0)
+        self.assertAlmostEqual(AL.time_at(words, say, say.find('십육')), 0.4)       # 2 of the 4 unmatched letters
+        self.assertEqual(AL.time_at(words, say, say.find('디에스오')), 1.3)        # matched words stay where heard
+        late = [{'w': ' 음,', 's': 0.0, 'e': 0.3}] + [dict(w, s=w['s'] + 0.5, e=w['e'] + 0.5) for w in words]
+        self.assertLess(AL.time_at(late, '음, ' + say, 3), 0.5 + 0.2)             # after a matched word too
+
     def test_the_match_threshold(self):
         words = [{'w': ' 가나다', 's': 0.0, 'e': 3.0}]
         self.assertEqual(AL.time_at(words, '가나다라마', 1), 1.0)         # 3 of 5 letters = MIN_MATCH: used
@@ -327,6 +339,35 @@ class LintMoments(unittest.TestCase):
                       "its cue would fall at the line start", self.lint(far, self.SCENE))
         typo = {'lines': [{'who': 'peri', 'text': '가나 다라', 'cue': 1, 'cue_at': {'word': '다라', 'n': 2, 'step': 2}}]}
         self.assertIn("s01 line 0: cue_at has unknown keys ['n'] (word, step, nth)", self.lint(typo, self.SCENE))
+
+    def test_a_cue_at_without_a_step_names_its_scene_line_and_keys(self):
+        for bad, why in (({'word': '다라', 'stpe': 2}, "has no step (keys: ['stpe', 'word'])"),
+                         ({'word': '다라', 'step': 'two'}, "step 'two' is not a step number"),
+                         ('다라', "is not an object {word, step}")):
+            script = {'lines': [{'who': 'peri', 'text': '가나'}, {'who': 'peri', 'text': '가나 다라', 'cue': 1,
+                                                                  'cue_at': [{'word': '다라', 'step': 2}, bad]}]}
+            out = self.lint(script, self.SCENE)       # no KeyError: the problem is listed and lint goes on
+            self.assertIn('s01 line 1: cue_at %s' % why, ' '.join(out), out)
+            d = lesson_dir(self, {'s01': script})
+            with mock.patch.object(P, 'synth', two_seconds_a_line), \
+                    mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
+                    mock.patch('builtins.print'), self.assertRaises(P.ScriptError) as e:
+                P.package(d, do_thumbs=False)
+            self.assertIn('s01 line 1: cue_at %s' % why, str(e.exception))
+
+    def test_a_staggered_entrance_is_not_a_late_moment(self):
+        # dots coming in one after another 0.3 s apart: the last ones pass 3 s but no sentence moment is guessed
+        dots = ''.join('<circle class="mv-in" style="--d:%gs;--dur:.3s"/>' % (0.3 * k) for k in range(1, 14))
+        scene = '<section class="slide"><svg data-play="1">%s</svg></section>' % dots
+        self.assertNotIn('--d over', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, scene)))
+        # a lone late moment in the same step, and a chain that breaks before it, are still caught
+        late = scene.replace('</svg>', '<text class="mv-in" style="--d:5.5s">x</text></svg>')
+        self.assertIn('warn s01: --d over 3s (5.5s)', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, late)))
+        # a stagger in another step does not carry a late moment of this step
+        two = ('<section class="slide"><div data-in="1">%s</div><div data-in="2"><p class="mv-in" style="--d:3.6s">y</p>'
+               '</div></section>' % dots)
+        out = ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}, {'who': 'peri', 'text': '다라', 'cue': 2}]}, two))
+        self.assertIn('warn s01: --d over 3s (3.6s)', out)
 
     def test_a_three_second_delay_is_not_late(self):
         scene = ('<section class="slide"><svg data-play="1"><circle class="mv-in" style="--d:3s"/></svg></section>')
