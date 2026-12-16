@@ -24,6 +24,8 @@ Usage:
   lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
   lesson.py shots <dir> [sNN ...] [--at 0.5,2]  screenshot each scene at every step -> build/shots/sNN_k.png
                                    (--at: also sNN_k_t<s>.png, s seconds into the motion that starts at step k)
+  lesson.py strip <dir> sNN [sNN] [--at 0.3,1,2.5]  one sheet per scene for the outline report: every motion step
+                                   at those seconds and finished -> build/strips/sNN.png (concept-viz 6.5)
   lesson.py lint  <dir>            script/scene consistency: cue numbers, glossary, pato ratio, screen words, takeaway/quiz fields
 """
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
@@ -265,7 +267,7 @@ def motion_steps(frag):
     return sorted(ks)
 
 
-def shots(d, only=(), at=()):
+def shots(d, only=(), at=(), quiet=False):
     d = pathlib.Path(d).resolve()
     p = deck(d)
     out = d / 'build' / 'shots'
@@ -286,7 +288,86 @@ def shots(d, only=(), at=()):
                     chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(f),
                            p.as_uri() + '?thumb&step=%d&at=%s#%d' % (k, s, n))
                     made.append(f)
+    if not quiet:
+        print('\n'.join(map(str, made)))
+    return made
+
+
+def scenes_and_at(args):
+    """`shots`/`strip` arguments after the folder: scene ids and the seconds of --at ('0.3,1' -> ('0.3', '1'))."""
+    rest, at = list(args), ()
+    if '--at' in rest:
+        i = rest.index('--at')
+        if i + 1 >= len(rest):
+            raise ValueError('--at needs seconds, e.g. --at 0.3,1,2.5')
+        at = tuple(x for x in rest[i + 1].split(',') if x)
+        rest = rest[:i] + rest[i + 2:]
+    return rest, at
+
+
+STRIP_AT = ('0.3', '1', '2.5')    # seconds into a motion: just started (the beat), under way, mostly done
+
+
+def strip_rows(frag, sid, at=STRIP_AT):
+    """The frames of a scene's motion sheet, one row per step a motion starts at: (shot file name, caption) for each
+    second in `at`, then the finished step. A scene without motion gets one row of its steps (data-in only)."""
+    ks = motion_steps(frag)
+    if not ks:
+        return [[('%s_%d.png' % (sid, k), '단계 %d' % k) for k in steps_of(frag)]]
+    return [[('%s_%d_t%s.png' % (sid, k, s), '단계 %d · +%s초' % (k, s)) for s in at]
+            + [('%s_%d.png' % (sid, k), '단계 %d · 끝' % k)] for k in ks]
+
+
+STRIP_W, STRIP_H = 400, 225      # one frame on the sheet (1280x720 / 3.2)
+
+
+def strip_html(title, rows, shots_dir):
+    """The sheet page: a title line (one line, cut with an ellipsis: the window height counts on it), then the rows of
+    frames with captions under each."""
+    cells = ''
+    for row in rows:
+        cells += '<div class="r">' + ''.join(
+            '<figure><img src="%s"><figcaption>%s</figcaption></figure>'
+            % ((pathlib.Path(shots_dir) / f).as_uri(), H.escape(c)) for f, c in row) + '</div>'
+    return ('<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#fff;color:#222;'
+            'font:16px/1.3 sans-serif}h1{font-size:18px;line-height:24px;height:24px;margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r{display:flex;gap:10px;margin-bottom:10px}'
+            'figure{margin:0}img{width:%dpx;height:%dpx;display:block;border:1px solid #ccc}'
+            'figcaption{font-size:14px;padding-top:3px}</style><h1>%s</h1>%s'
+            % (STRIP_W, STRIP_H, H.escape(title), cells))
+
+
+def strip(d, only, at=()):
+    """Motion sheets for the outline report (studio/CLAUDE.md 3장 5): build the scenes named, shoot them mid-motion
+    and lay each one out on one PNG, build/strips/sNN.png."""
+    d, outline = load(d)
+    at = tuple(at) or STRIP_AT
+    missing = sorted(set(only) - {sd.name for sd in deck_pages(d)})
+    if missing:
+        raise ValueError('no scene.html for %s (strip shows scenes already written)' % ', '.join(missing))
+    shots(d, only, at, quiet=True)
+    out = d / 'build' / 'strips'
+    out.mkdir(parents=True, exist_ok=True)
+    by_id = {sc.get('id'): sc for sc in outline.get('scenes', [])}
+    made = []
+    for sd in deck_pages(d):
+        if only and sd.name not in only:
+            continue
+        rows = strip_rows((sd / 'scene.html').read_text(encoding='utf-8'), sd.name, at)
+        sc = by_id.get(sd.name, {})
+        mo = sc.get('motion') or []
+        mo = [mo.get('what', '')] if isinstance(mo, dict) else mo     # the first moving lectures wrote an object
+        title = '%s %s — motion: %s' % (sd.name, sc.get('title', ''), ', '.join([mo] if isinstance(mo, str) else mo) or '없음')
+        page = out / ('%s.html' % sd.name)
+        page.write_text(strip_html(title, rows, d / 'build' / 'shots'), encoding='utf-8')
+        w = 32 + max(len(r) for r in rows) * (STRIP_W + 2 + 10)
+        h = 32 + 30 + len(rows) * (STRIP_H + 2 + 22 + 10)
+        f = out / ('%s.png' % sd.name)
+        chrome('--window-size=%d,%d' % (w, h), '--allow-file-access-from-files', '--virtual-time-budget=3000',
+               '--screenshot=' + str(f), page.as_uri())
+        page.unlink()
+        made.append(f)
     print('\n'.join(map(str, made)))
+    return made
 
 
 # Motion prescriptions (concept-viz 6절, research/13 2절): the outline's scene "motion" names one or more of these ids.
@@ -569,15 +650,20 @@ if __name__ == '__main__':
         print(deck(d))
     elif cmd == 'check':
         sys.exit(0 if check(d) else 1)
-    elif cmd == 'shots':
-        rest, at = a[2:], ()
-        if '--at' in rest:
-            i = rest.index('--at')
-            if i + 1 >= len(rest):
-                sys.exit('shots: --at needs seconds, e.g. --at 0.5,2')
-            at = tuple(x for x in rest[i + 1].split(',') if x)
-            rest = rest[:i] + rest[i + 2:]
-        shots(d, rest, at)
+    elif cmd in ('shots', 'strip'):
+        try:
+            rest, at = scenes_and_at(a[2:])
+        except ValueError as e:
+            sys.exit('%s: %s' % (cmd, e))
+        if cmd == 'shots':
+            shots(d, rest, at)
+        elif not rest:
+            sys.exit('strip: name the scenes, e.g. strip <dir> s03 s07 (one or two representative scenes)')
+        else:
+            try:
+                strip(d, rest, at)
+            except ValueError as e:
+                sys.exit('strip: %s' % e)
     elif cmd == 'lint':
         lint(d)
     else:

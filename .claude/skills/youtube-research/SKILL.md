@@ -54,6 +54,7 @@ description: Peripato 강의의 자료조사 단계에서, 같은 주제를 이�
      ffmpeg -i <파일> -vf "select='gt(scene,0.3)',scale=640:-1" -vsync vfr sources/yt_tmp/<id>_%03d.jpg
      프레임은 Read 도구로 직접 본다. 이렇게 확인한 패턴은 verified_via: yt-dlp-frames. 영상 파일은 끝나면 지운다.
 3. 영상마다 추출: 구성 순서(타임스탬프), 첫 1분의 도입 방식(훅·장난감 반례), 비유, 청취자가 헷갈리는 지점과 푸는 방법, 시각화 기법(무엇을 어떻게 움직이나)과 Peripato에서 HTML/SVG 단계 애니메이션으로 새로 만들 힌트(concept-viz 스킬의 패턴 번호가 맞으면 함께 적는다), 가져올 것 / 피할 것.
+   - **움직임 칸**: 시각화 패턴마다 `motion`을 채운다 — 무엇이 움직이나(what), 어떻게(how: 이동·그려짐·쌓임·흐려짐·교차·수렴), 길이(dur_s, 프레임으로 잰 어림), 박자(beat: 대사의 어느 말에 맞춰 시작하나), 근거 구간(t_range), 가장 가까운 처방(rx, 맞는 것이 없으면 null). 움직임은 정지 프레임 한두 장으로는 안 보인다: 그 구간을 1초에 4장 정도로 뽑아 본다(`-vf "fps=4,scale=640:-1"`). 처방 id: focus-shift flash-value highlighter growing-pipeline data-move rail-travel pass-through fan-out instead-of fix-in-place step-aside one-side-grows scan-cursor repeat-count param-motion unroll-loop linked-gauges bars-plateau ghost-to-solid metaphor-swap metaphor-pills code-to-figure clause-reading filling-output running-ledger card-fold process
    - 어떤 움직임을 **그대로 따라 만들어야** 하면(시각·길이·곡선까지) 이 조사로 끝내지 말고 `concept-viz/references/motion-reference.md` 절차로 그 구간을 잰다.
 4. 저작권: 자막 문장·채널 말투·그림을 옮기지 않는다. 구조·아이디어만 요약한다. 영상에서 본 수치·주장은 적더라도 "원문 확인 필요"로 표시한다.
 5. 확인한 것(자막·챕터·프레임으로 확인)과 추정(화면 연출 추측)을 verified_via로 나눈다.
@@ -73,7 +74,7 @@ description: Peripato 강의의 자료조사 단계에서, 같은 주제를 이�
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "checked_date": "YYYY-MM-DD",
   "lecture_type": "paper-review",
   "topic": "…",
@@ -85,12 +86,15 @@ description: Peripato 강의의 자료조사 단계에서, 같은 주제를 이�
     "verified_via": "yt-dlp-sub | yt-dlp-chapters | yt-dlp-frames | web-guide",
     "chapters": [{"t": "01:10", "title": "…"}],
     "explanation": {"hook_or_toy_example": "…", "analogies": ["…"], "misconceptions": ["…"], "order": "…"},
-    "visual_patterns": [{"pattern": "…", "t": "29:02", "peripato_hint": "…"}],
+    "visual_patterns": [{"pattern": "…", "t": "29:02", "peripato_hint": "…",
+      "motion": {"what": "…", "how": "…", "dur_s": 1.5, "beat": "…", "t_range": "29:02–29:06",
+                 "rx": "data-move", "verified_via": "yt-dlp-frames | yt-dlp-sub | 추정"}}],
     "adopt": ["…"], "avoid": ["…"]
   }],
   "synthesis": {
     "toy_example": "…", "analogies": ["…"], "misconceptions_to_clarify": ["…"],
-    "visual_patterns": ["…"], "order_suggestion": "…"
+    "visual_patterns": ["…"], "order_suggestion": "…",
+    "motions": [{"concept": "…", "rx": "…", "how": "…", "dur_s": 1.5, "from": "<영상 url>?t=<초>"}]
   }
 }
 ```
@@ -98,6 +102,8 @@ description: Peripato 강의의 자료조사 단계에서, 같은 주제를 이�
 ## 5. 결과 쓰는 법 (생성용 Claude)
 
 - `synthesis`를 `notes.md`의 "유튜브 참고" 절에 옮기고, 아웃라인을 짤 때 **도입 장면의 훅·장난감 반례**, **비유**, **오해 바로잡기 대사**, **시각화 패턴 선택**에 반영한다.
+- `synthesis.motions`는 `outline.json` 장면의 `motion` 처방을 고를 때 본다. 받아들인 움직임은 그 장면에 `"motion_from": "<영상 url>?t=<초>"`를 적어 근거를 남긴다. 수치(`dur_s`)는 어림이므로 concept-viz 6.1의 범위 안에서만 따른다.
+- 이미 조사가 있는 시리즈의 다음 편이면 처음부터 다시 하지 않는다. 움직임만 모자라면 움직임만 보는 짧은 조사(영상 2–3편)를 같은 스키마로 `sources/youtube_motion_epNN.json`에 받고, 그 `videos`와 `synthesis.motions`를 `youtube_research.json`에 덧붙인다(영상마다 `"episode": "NN"`).
 - 받아들이지 않은 제안은 이유를 한 줄 적는다 (예: "유튜브 영상의 수치는 원문 표와 달라 쓰지 않음").
 - 강의 화면·대사에 유튜브 영상의 문장·그림을 그대로 쓰지 않는다. 출처 탭에는 "설명 구성 참고: 채널명, 영상 제목"을 남긴다.
 - 조사 근거: `/home/ian/work/Peripato/research/14_youtube_research_step.md` (이 단계의 설계와 시험 실행, 결과 예시 `data/_dryrun/diffusion-policy/sources/youtube_research.json`), `12_lecture_structure.md` (유형별 우수 사례에서 뽑은 구성·대본), `13_visualization_motion.md` (시각화 패턴과 움직임).

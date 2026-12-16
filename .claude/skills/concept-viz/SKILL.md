@@ -320,6 +320,7 @@ description: Peripato 장면에서 개념을 어떤 그림으로 보여 주고 �
 - `lesson.py lint`가 본다: 번호가 아닌 패턴, 처방이 아닌 id, 2단계 처방, 개념 장면(S F M P T C A E)에 `focus-shift` 말고 처방이 없음, 처방을 적었는데 `scene.html`에 실제 움직임이 없음(`[data-play]` 안의 `mv-*` 부품이나 장면 `@keyframes`), `focus-shift`인데 `data-hl`이 두 단계에 걸치지 않음. 편마다 `motion on x/y concept scenes`를 알린다.
 - 새 강의(강의 폴더 날짜 2026.12.17 이후)와 아직 포장하지 않은 편에서는 실패다. 그 전에 포장된 편은 경고(`warn …`)로만 보인다 — 옛 강의를 깨지 않는다.
 - 움직임 중간은 `lesson.py shots <편> sNN --at .15,.4,1`로 직접 본다.
+- **구성 승인 보고**에는 대표 장면 1–2개(움직임이 가장 많은 개념 장면)를 먼저 만들어 `lesson.py strip <편> sNN [sNN]`의 시트를 붙인다. 움직임이 시작되는 단계마다 한 줄, 시작 뒤 0.3·1·2.5초와 끝 그림(`--at`으로 바꿈) → `build/strips/sNN.png`. 글로 적은 처방이 실제로 어떻게 보이는지 승인 전에 확인한다 (studio/CLAUDE.md 3장 6).
 
 ## 7. 플레이어를 바꿔야 하는 기술 (제안, 지금은 쓰지 않는다)
 
