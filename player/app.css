@@ -228,6 +228,28 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 @media (orientation:landscape){.ccbox{display:none}}
 @media (orientation:portrait){#cc{display:none}}
 .watch.shot .parrow{display:none}
+/* phone landscape (.gut, set by fit() on a touch screen when the 16:9 stage leaves side bars of 52px or more): nothing
+   covers the slide. Buttons sit in the side bars (up · rewind · play on the left, menu · fullscreen · forward on the
+   right, page arrows in the middle), the progress bar and time in the stage's subtitle band (bottom 80 stage px,
+   --band), where the subtitle steps aside while the controls show. The title is the slide's own; no big ▶.
+   The bottom buttons sit in .botb (which starts at --gx): their safe-area clamp is the inset minus --gx. */
+.watch.gut .topb{left:0;right:0;height:0;padding:0;background:none}
+.watch.gut .topb .ttl,.watch.gut .crow .chap,.watch.gut .crow .sp,.watch.gut .bigplay{display:none}
+.watch.gut .chrome .rb{position:absolute;width:44px;min-width:0;padding:0}
+.watch.gut .parrow{width:44px;height:44px;margin-top:-22px}
+.watch.gut .parrow.l{left:max(env(safe-area-inset-left),calc(var(--gx)/2 - 22px))}
+.watch.gut .parrow.r{right:max(env(safe-area-inset-right),calc(var(--gx)/2 - 22px))}
+.watch.gut #bUp{left:max(env(safe-area-inset-left),calc(var(--gx)/2 - 22px));top:max(8px,env(safe-area-inset-top))}
+.watch.gut #bMore,.watch.gut #bFull{right:max(env(safe-area-inset-right),calc(var(--gx)/2 - 22px));top:max(8px,env(safe-area-inset-top))}
+.watch.gut #bFull{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}
+.watch.gut .botb{left:var(--gx);right:var(--gx);height:var(--band);padding:0 10px 0 6px;display:flex;align-items:center;gap:8px;background:rgba(14,14,14,.82)}
+.watch.gut .prog{flex:1;min-width:0}
+.watch.gut .crow{display:contents}
+.watch.gut .crow .time{font-size:13px;padding:0}
+.watch.gut #bPlay,.watch.gut #bRew{left:max(calc(env(safe-area-inset-left) - var(--gx)),calc(var(--gx)/-2 - 22px));bottom:max(8px,env(safe-area-inset-bottom))}
+.watch.gut #bRew{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 50px)}
+.watch.gut #bFwd{right:max(calc(env(safe-area-inset-right) - var(--gx)),calc(var(--gx)/-2 - 22px));bottom:max(8px,env(safe-area-inset-bottom))}
+.watch.gut:not(.idle) #cc{visibility:hidden}
 
 /* ---------- settings: voices ---------- */
 .settings .head p b{color:var(--ui-tx)}

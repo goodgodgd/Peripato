@@ -469,11 +469,16 @@ async function watchView(lid, qs){
   /* layout: fit the 1280x720 stage, capped at --stage-max (PC), subtitles in the reserved bottom band */
   const wv = $('#wv'), cc = $('#cc'), watch = $('#watch');
   const maxScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-max')) || 1;
+  const landTouch = matchMedia('(orientation: landscape) and (pointer: coarse)');
   function fit(){
     const r = wv.getBoundingClientRect();
     scale = Math.min(r.width/1280, r.height/720, maxScale);
     const x = (r.width - 1280*scale)/2, y = (r.height - 720*scale)/2;
     stage.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    // phone landscape: the stage fills the height and leaves bars at the sides. The controls move into those bars and
+    // the stage's subtitle band (app.css .gut), so they never cover the slide.
+    watch.classList.toggle('gut', landTouch.matches && x >= 52);
+    watch.style.setProperty('--gx', x + 'px'); watch.style.setProperty('--band', 80*scale + 'px');
     const px = Math.max(14, CC_SIZES[ccSize()][1] * scale);
     cc.style.fontSize = px + 'px';
     cc.style.bottom = (y + Math.max(4, (80*scale - px*1.5)/2)) + 'px';
@@ -508,6 +513,55 @@ async function watchView(lid, qs){
   }
   function runMotion(list, t){
     for(const [a, t0] of list){ const ms = Math.max(0, t - t0) * 1000; if(a.currentTime !== ms) a.currentTime = ms; }
+  }
+  /* camera (concept-viz 4.8) on the audio clock too. The scene CSS places .cam per step ([data-step="k"] .cam) and
+     base.css eases it with a CSS transition, which runs on the wall clock: a seek or pause in the middle of a move
+     left it wherever the transition happened to be. The player turns that transition off and plays the same move
+     (previous step's transform -> this step's, same duration, delay and easing) as a paused animation whose time
+     is (audio time - this step's start), so after any seek the camera is where natural playback has it then. */
+  const T_FN = /(?:cubic-bezier|steps|linear)\([^)]*\)|[a-z-]+/g;
+  const msOf = v => { const n = parseFloat(v); return isNaN(n) ? 0 : /ms$/.test(v.trim()) ? n : n * 1000; };
+  function camPrep(sl, sc){
+    if(sl._cam !== undefined) return;
+    const els = $$('.cam', sl); sl._cam = null;
+    if(!els.length) return;
+    const c = {els, key:null, anims:[], dur:[], delay:[], ease:[], at:{}};
+    stage.classList.remove('quick'); // .quick turns transitions off; only their settings change here, so none starts
+    els.forEach(e => {               // the transform entry of its transition
+      const cs = getComputedStyle(e), props = cs.transitionProperty.split(',').map(s => s.trim());
+      const i = props.findIndex(p => p === 'transform' || p === 'all'), pick = (v, re) => { const l = re ? v.match(re) || [] : v.split(','); return l.length ? l[i % l.length] : ''; };
+      c.dur.push(i < 0 ? 0 : msOf(pick(cs.transitionDuration))); c.delay.push(i < 0 ? 0 : msOf(pick(cs.transitionDelay))); c.ease.push(i < 0 ? 'linear' : pick(cs.transitionTimingFunction, T_FN) || 'ease');
+      e.style.transitionProperty = props.filter(p => p !== 'transform' && p !== 'all').join(',') || 'none';
+    });
+    stage.classList.add('quick');    // trying each step's CSS must not start other per-step transitions (applyStep lifts it)
+    const was = sl.dataset.step;
+    for(const k of new Set([0, ...sc.cues.map(q => q.step)])){ sl.dataset.step = k; c.at[k] = els.map(e => getComputedStyle(e).transform); }
+    if(was === undefined) delete sl.dataset.step; else sl.dataset.step = was;
+    sl._cam = c;
+  }
+  function camStop(sl){ const c = sl && sl._cam; if(c){ c.anims.forEach(a => a && a.cancel()); c.anims = []; c.key = null; } }
+  const camDone = qs.has('shot') && qs.has('step');
+  function runCam(sl, sc, t){
+    const c = sl._cam; if(!c) return;
+    const q = sc.cues; let i = -1;
+    for(let k = 0; k < q.length; k++){ if(q[k].t <= t + 1e-3) i = k; else break; }
+    const step = i < 0 ? 0 : q[i].step;
+    // the move began at the first cue of the run with this framing (a step whose .cam is the same as the step
+    // before does not restart or cut short the move into it)
+    const same = (x, y) => c.els.every((_, j) => c.at[x]?.[j] === c.at[y]?.[j]);
+    while(i > 0 && same(q[i-1].step, step)) i--;
+    const from = i > 0 ? q[i-1].step : 0, t0 = i >= 0 ? q[i].t : sc.t0, key = `${from}>${step}@${t0}`;
+    if(key !== c.key){
+      camStop(sl); c.key = key;
+      c.anims = c.els.map((e, j) => {
+        const a = c.at[from]?.[j], b = c.at[step]?.[j];
+        if(!c.dur[j] || a === undefined || b === undefined || a === b) return null;
+        try{ const x = e.animate([{transform:a}, {transform:b}], {duration:c.dur[j], delay:c.delay[j], easing:c.ease[j], fill:'both'}); x.pause(); return x; }catch(_){ return null; }
+      });
+    }
+    // a review screenshot of a step (?s=&step=&shot) shows the step's framing: the camera's move is finished
+    const at = camDone ? 1e9 : Math.max(0, t - t0) * 1000;
+    for(const a of c.anims){ if(a && a.currentTime !== at) a.currentTime = at; }
   }
   function chunks(text){            // subtitles show ~2 lines at a time; long lines are split at clause ends
     const max = 46; if(text.length <= max) return [text];
@@ -564,7 +618,9 @@ async function watchView(lid, qs){
     const t = now();
     const si = sceneAt(t), sc = scenes[si];
     if(si !== state.si){
+      camStop(slides[state.si]);
       slides.forEach((s, i) => s.classList.toggle('cur', i === si));
+      camPrep(slides[si], sc);
       state.si = si; state.step = -1; state.li = -1; jump = true;
       $('#where').textContent = `${si+1} / ${N} · ${sc.title}`;
       $('#chap').textContent = sc.title;
@@ -580,6 +636,7 @@ async function watchView(lid, qs){
     if(step !== state.step){ applyStep(slides[si], step, jump || state.step === -1); state.step = step; }
     if(jump) state.mv = motions(slides[si], sc);
     runMotion(state.mv, t);
+    runCam(slides[si], sc, t);
     const li = lineAt(sc, t);
     if(li < 0 || t > sc.lines[li].t1 + 0.6){ if(state.li !== -2){ setCC(''); state.li = -2; } }
     else {
@@ -639,7 +696,9 @@ async function watchView(lid, qs){
   let sx = null, sy = null;
   $('#stagebox').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
   $('#stagebox').addEventListener('touchend', e => { if(sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5){ clearTimeout(tapH); lastTap = 0; page(state.si + (dx < 0 ? 1 : -1)); } sx = null; }, {passive:true});
-  watch.addEventListener('mousemove', poke);
+  // a real mouse only: after a tap the browser sends a compatibility mousemove before mousedown; a poke there showed
+  // the controls under the finger, so the tap hit the big ▶ (paused) or the tap handler hid them again at once
+  watch.addEventListener('pointermove', e => { if(e.pointerType === 'mouse') poke(); });
 
   $('#bigplay').onclick = e => { e.stopPropagation(); toggle(); };
 
@@ -677,7 +736,6 @@ async function watchView(lid, qs){
     if(!canFull()){ toast('이 브라우저는 전체 화면을 지원하지 않습니다'); return; }
     autoFull = false; enterFull(true).catch(() => {});
   };
-  const landTouch = matchMedia('(orientation: landscape) and (pointer: coarse)');
   function onWatchTap(e){
     if(document.fullscreenElement || !landTouch.matches || !canFull() || e.target.closest('#bFull,#bUp')) return;
     enterFull(false).then(() => { autoFull = true; }).catch(() => {});

@@ -198,6 +198,11 @@ def package(d, do_thumbs=True, workers=2, prune=True):
     scenes = []
     for sd in lessontool.scene_dirs(d):
         sp = json.loads((sd / 'script.json').read_text(encoding='utf-8'))
+        for i, ln in enumerate(sp.get('lines', [])):
+            try:
+                lessontool.cue_ats(ln, '%s line %d' % (sd.name, i))
+            except lessontool.CueAtError as e:      # refused before any synthesis, with the scene, line and keys
+                raise ScriptError(str(e)) from None
         scenes.append((sd.name, sp))
 
     # synthesise every spoken line (cached), a couple at a time

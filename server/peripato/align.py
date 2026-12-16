@@ -137,7 +137,8 @@ def words_for_lines(lines, used=None):
 def time_at(words, say, pos):
     """Seconds into the line where the character say[pos] is heard: the start of the recognised word that holds the
     matching letter (a share of the word's length when it is inside the word). Letters the recogniser heard
-    differently (numbers read out, a misheard term) are placed between the nearest matched letters on each side.
+    differently (numbers read out, a misheard term) are placed between the nearest matched letters on each side; at
+    the start of the line the first heard letter stands in for the letter before.
     None when pos is missing or negative (str.find found nothing) or when the line's recognised text matches too little
     of the script to trust."""
     if not words or pos is None or pos < 0:
@@ -170,6 +171,12 @@ def time_at(words, say, pos):
         a0, t0 = p.a + p.size - 1, at(p.b + p.size - 1)
         a1, t1 = q.a, at(q.b)
         return t0 + (t1 - t0) * (i - a0) / max(1, a1 - a0)
+    if after and after[0].b > 0 and after[0].a > 0:
+        # before the first matched run, with letters heard before it too (the line's first word heard differently,
+        # 이천십육년 as 2016년): the line start, its first heard letter, is the neighbour before; spread between them
+        q = after[0]
+        t0, t1 = at(0), at(q.b)
+        return t0 + (t1 - t0) * i / q.a
     b = before[-1] if before else after[0]
     return at(min(len(owner) - 1, b.b + b.size - 1) if before else b.b)
 
