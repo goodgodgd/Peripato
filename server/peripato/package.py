@@ -89,23 +89,22 @@ def thumbs(d, ids):
         deck.unlink(missing_ok=True)
 
 
-TAKEAWAY_SHOW = 4.0   # seconds before the end of a page that its one-line takeaway card is on screen at least
+TAKEAWAY_SHOW, TAKEAWAY_CLEAR = lessontool.TAKEAWAY_SHOW, lessontool.TAKEAWAY_CLEAR   # see lessontool.takeaway_start
 
 
 class ScriptError(ValueError):
     """A script.json the packager refuses. An ordinary error, so the re-synthesis job records it and goes on."""
 
 
-def page_extras(sp, t0, t1, lines):
+def page_extras(sp, t0, t1, lines, cues=()):
     """takeaway / quiz of a page (script.json) -> lesson.json fields. The quiz stops the player at the page end,
-    the takeaway card shows from the start of the last spoken line (at least TAKEAWAY_SHOW s) to the page end."""
+    the takeaway card shows from the start of the last spoken line (at least TAKEAWAY_SHOW s) to the page end, but not
+    before TAKEAWAY_CLEAR s after the page's last step cue (cues: [{t, step}]) so the finished picture is seen first."""
     out = {}
     tk = str(sp.get('takeaway', '')).strip()
     if tk:
-        spoken = [l for l in lines if l['who'] != 'pause']
-        start = spoken[-1]['t0'] if spoken else t1
         out['takeaway'] = tk
-        out['takeaway_t'] = round(max(t0, min(start, t1 - TAKEAWAY_SHOW)), 3)
+        out['takeaway_t'] = lessontool.takeaway_start(t0, t1, lines, cues)
     q = sp.get('quiz')
     if q:
         bad = lessontool.quiz_ok(q)
@@ -126,7 +125,7 @@ def refresh_extras(d):
         for k in ('takeaway', 'takeaway_t', 'quiz', 'quiz_t'):
             sc.pop(k, None)
         sp = json.loads((d / 'scenes' / sc['id'] / 'script.json').read_text(encoding='utf-8'))
-        ex = page_extras(sp, sc['t0'], sc['t1'], sc['lines'])
+        ex = page_extras(sp, sc['t0'], sc['t1'], sc['lines'], sc.get('cues', []))
         sc.update(ex)
         n += bool(ex)
     f.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -180,7 +179,7 @@ def timeline(scenes, audio, gl, meta, words=None):
                            't0': round(t0, 3), 't1': round(t, 3), 'lines': lines,
                            'cues': sorted(cues, key=lambda c: c['t']),
                            'sources': sp.get('sources', []),
-                           **page_extras(sp, t0, t, lines)})
+                           **page_extras(sp, t0, t, lines, cues)})
     parts.append(silence(TAIL)); t += TAIL
     return parts, out_scenes, t
 

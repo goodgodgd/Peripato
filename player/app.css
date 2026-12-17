@@ -153,6 +153,9 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .bigplay{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:rgba(20,20,20,.62);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:6}
 .bigplay .ic{width:38px;height:38px}
 .bigplay{transition:opacity .25s}
+/* safe-area insets read by fit() (app.js). --sa-l / --sa-r override them, to try a notch on a screen without one */
+.saprobe{position:absolute;visibility:hidden;pointer-events:none;width:0;height:0;padding:0 var(--sa-r,env(safe-area-inset-right,0px)) 0 var(--sa-l,env(safe-area-inset-left,0px))}
+.pnav,#bZoom{display:none}
 .watch.playing.idle .bigplay{opacity:0;pointer-events:none}
 
 .ripple{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:30px;background:rgba(0,0,0,.66);color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;z-index:7;transition:opacity .2s}
@@ -210,10 +213,20 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
   .watch .topb{position:fixed;background:var(--ui-theater);padding-bottom:6px;min-height:calc(52px + env(safe-area-inset-top))}
   .watch .botb{position:relative;background:none;padding-top:6px}
   .watch.idle .chrome .fade{opacity:1;pointer-events:auto}
-  .parrow{width:40px;height:40px;margin-top:-20px;opacity:.7}
-  .parrow .ic{width:24px;height:24px}
-  .parrow.l{left:6px}.parrow.r{right:6px}
+  /* page arrows sit in the controls row, not over the slide */
+  .wv .parrow{display:none}
+  .crow .pnav{display:inline-flex}
+  .crow .pnav[disabled]{opacity:.35;pointer-events:none}
+  .watch.pzable #bZoom{display:inline-flex}
+  .watch .botb{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+  .crow .rb{min-width:40px;padding:0 6px}
+  .crow .chap{display:none}
+  .crow .time{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;padding:0 4px}
+  /* 확대 보기 (.pz, app.js fit): the stage at a readable scale, full height, clipped at the sides */
+  .watch.pz .wv{aspect-ratio:auto;height:var(--pzh)}
   .bigplay{width:60px;height:60px;margin:-30px 0 0 -30px}
+  /* while playing the controls row has the pause button: the big one would only cover the slide (or the takeaway card) */
+  .watch.playing .bigplay{display:none}
   .below{display:block;padding:4px 14px 30px}
   .below .lt{font-size:18px;font-weight:700;line-height:1.35;margin:6px 0 2px}
   .below .lm{font-size:13px;color:#a8a59c;margin-bottom:12px}
@@ -223,7 +236,11 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
   .pli .thumb{border-radius:6px}
   .pli b{display:block;font-size:14px;line-height:1.35;font-weight:600}
   .pli span{font-size:12px;color:#a8a59c}
-  .ccbox{min-height:64px;padding:6px 14px 2px;display:flex;justify-content:center}
+  /* the subtitle takes its own room below the controls (never over the title below it): three lines kept free, so
+     the page does not jump as lines come and go; a longer one pushes the title down */
+  .ccbox{padding:6px 14px 2px}
+  .ccbox.off{display:none}
+  .ccbox .cc{position:static;align-items:flex-start;min-height:calc(3*1.38em + .4em)}
 }
 @media (orientation:landscape){.ccbox{display:none}}
 @media (orientation:portrait){#cc{display:none}}
@@ -232,23 +249,25 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
    covers the slide. Buttons sit in the side bars (up · rewind · play on the left, menu · fullscreen · forward on the
    right, page arrows in the middle), the progress bar and time in the stage's subtitle band (bottom 80 stage px,
    --band), where the subtitle steps aside while the controls show. The title is the slide's own; no big ▶.
-   The bottom buttons sit in .botb (which starts at --gx): their safe-area clamp is the inset minus --gx. */
+   fit() sets the bars' widths (--gxl, --gxr: each holds its safe-area inset plus a 44 px button and a 4 px gap, the stage
+   moves off-centre or shrinks for it) and the buttons' places (--bxl, --bxr: centred in the bar beside the inset). The
+   bottom buttons sit in .botb (which starts at --gxl), so they are placed relative to it. */
 .watch.gut .topb{left:0;right:0;height:0;padding:0;background:none}
 .watch.gut .topb .ttl,.watch.gut .crow .chap,.watch.gut .crow .sp,.watch.gut .bigplay{display:none}
 .watch.gut .chrome .rb{position:absolute;width:44px;min-width:0;padding:0}
 .watch.gut .parrow{width:44px;height:44px;margin-top:-22px}
-.watch.gut .parrow.l{left:max(env(safe-area-inset-left),calc(var(--gx)/2 - 22px))}
-.watch.gut .parrow.r{right:max(env(safe-area-inset-right),calc(var(--gx)/2 - 22px))}
-.watch.gut #bUp{left:max(env(safe-area-inset-left),calc(var(--gx)/2 - 22px));top:max(8px,env(safe-area-inset-top))}
-.watch.gut #bMore,.watch.gut #bFull{right:max(env(safe-area-inset-right),calc(var(--gx)/2 - 22px));top:max(8px,env(safe-area-inset-top))}
+.watch.gut .parrow.l{left:var(--bxl)}
+.watch.gut .parrow.r{right:var(--bxr)}
+.watch.gut #bUp{left:var(--bxl);top:max(8px,env(safe-area-inset-top))}
+.watch.gut #bMore,.watch.gut #bFull{right:var(--bxr);top:max(8px,env(safe-area-inset-top))}
 .watch.gut #bFull{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}
-.watch.gut .botb{left:var(--gx);right:var(--gx);height:var(--band);padding:0 10px 0 6px;display:flex;align-items:center;gap:8px;background:rgba(14,14,14,.82)}
+.watch.gut .botb{left:var(--gxl);right:var(--gxr);bottom:var(--gy);height:var(--band);padding:0 10px 0 6px;display:flex;align-items:center;gap:8px;background:rgba(14,14,14,.82)}
 .watch.gut .prog{flex:1;min-width:0}
 .watch.gut .crow{display:contents}
 .watch.gut .crow .time{font-size:13px;padding:0}
-.watch.gut #bPlay,.watch.gut #bRew{left:max(calc(env(safe-area-inset-left) - var(--gx)),calc(var(--gx)/-2 - 22px));bottom:max(8px,env(safe-area-inset-bottom))}
+.watch.gut #bPlay,.watch.gut #bRew{left:calc(var(--bxl) - var(--gxl));bottom:max(8px,env(safe-area-inset-bottom))}
 .watch.gut #bRew{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 50px)}
-.watch.gut #bFwd{right:max(calc(env(safe-area-inset-right) - var(--gx)),calc(var(--gx)/-2 - 22px));bottom:max(8px,env(safe-area-inset-bottom))}
+.watch.gut #bFwd{right:calc(var(--bxr) - var(--gxr));bottom:max(8px,env(safe-area-inset-bottom))}
 .watch.gut:not(.idle) #cc{visibility:hidden}
 
 /* ---------- settings: voices ---------- */
