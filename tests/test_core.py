@@ -531,6 +531,17 @@ class VoiceSettings(unittest.TestCase):
         with self.assertRaises(store.BrokenFile):
             V.settings()
 
+    def test_settings_cut_inside_a_character_are_broken_too(self):
+        self.file.write_bytes('{"voices": {"peri": {"instructions": "차분'.encode()[:-1])   # half a UTF-8 character
+        with self.assertRaises(store.BrokenFile):
+            V.delete_voice('supertonic', 'F2')        # not the "voice in use" ValueError (409)
+
+    def test_settings_are_written_where_asked_and_stay_readable_by_hand(self):
+        nested = self.file.parent / 'a' / 'b' / 'settings.json'
+        store.write(nested, {'hidden': ['x'], 'note': '차분한'})
+        self.assertEqual(nested.read_text(encoding='utf-8'), '{\n "hidden": [\n  "x"\n ],\n "note": "차분한"\n}')
+        self.assertEqual(store.read(nested, {}), {'hidden': ['x'], 'note': '차분한'})
+
     def test_a_voice_in_use_cannot_be_deleted(self):
         with self.assertRaises(ValueError):
             V.delete_voice('supertonic', V.DEFAULT['peri']['voice'])

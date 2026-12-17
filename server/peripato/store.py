@@ -17,7 +17,7 @@ def read(path, default):
         text = path.read_text(encoding='utf-8')
     except FileNotFoundError:
         return default
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:   # UnicodeDecodeError is a ValueError: callers must not take it for theirs
         raise BrokenFile('%s cannot be read: %s' % (path, e)) from e
     try:
         value = json.loads(text)
