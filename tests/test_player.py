@@ -7,7 +7,8 @@ app on a free local port, driven in headless Chrome with the player's own keys (
 On a phone in landscape the controls never cover the slide and a tap brings them back (PlayerControls), also beside a
 notch (a simulated safe-area inset). In phone portrait the stage is shown at a readable scale and pans to what the
 current step brings in (PlayerPortrait). The takeaway card waits until the finished picture has been seen clear, and a
-link that changes only the hash goes to its page and step (PlayerLinks, a second two-page lesson).
+link that changes only the hash goes to its page and step, or opens another lesson; reopening resumes unless the lesson
+was finished (PlayerLinks, a second two-page lesson and a third, wide).
 Skipped when Playwright or Google Chrome is not installed.
 
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
@@ -82,6 +83,11 @@ BOX = '<div data-in="{k}" style="position:absolute;left:{x}px;top:300px;width:20
 TWO = ['<section class="slide"><h2>one</h2>' + BOX.format(k=1, x=900) + BOX.format(k=2, x=100) + '</section>',
        '<section class="slide"><h2>two</h2>' + BOX.format(k=1, x=100) + BOX.format(k=2, x=500) + '</section>']
 TWO_CUES = [[(0, 0), (2, 1), (5, 2)], [(15, 0), (20, 1), (26, 2)]]
+# a third lesson. Page 1: step 1 brings in a line and, by the scene's per-step CSS ([data-step="1"]), colours the title.
+# Page 2 has no steps; its takeaway was packaged at 16 s and shows from then.
+WIDE = ['<section class="slide"><style>[data-sid=s01][data-step="1"] h2{color:rgb(200,0,0)}</style><h2>wide</h2>'
+        '<div data-in="1" style="position:absolute;left:140px;top:300px;width:1000px;height:60px">a long line</div></section>',
+        '<section class="slide"><h2>plain</h2><p>no steps</p></section>']
 LONG = '이 줄은 자막이 세 줄이 넘을 만큼 아주 길게 이어지는 문장인데, 휴대폰 세로 화면에서도 아래의 강의 제목을 덮지 않아야 합니다.'
 
 
@@ -109,6 +115,13 @@ def make_lesson(d):
                                      'takeaway': f'기억할 것 {i + 1}', 'takeaway_t': TWO_CUES[i][-1][0],
                                      'lines': [{'who': 'peri', 'text': LONG, 't0': 15.0 * i, 't1': 15.0 * i + 14}]}
                                     for i in range(2)])
+    write_lesson(d / 'wide', 'wide', [
+        {'id': 's01', 'title': 'wide', 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg', 't0': 0.0, 't1': 15.0,
+         'html': WIDE[0], 'cues': [{'t': 0.0, 'step': 0}, {'t': 2.0, 'step': 1}],
+         'lines': [{'who': 'peri', 'text': '긴 줄', 't0': 0.0, 't1': 14.0}]},
+        {'id': 's02', 'title': 'plain', 'file': 'scenes/s02/scene.html', 'thumb': 'build/none.jpg', 't0': 15.0, 't1': 30.0,
+         'html': WIDE[1], 'cues': [{'t': 15.0, 'step': 0}], 'takeaway': '단계 없는 쪽', 'takeaway_t': 16.0,
+         'lines': [{'who': 'peri', 'text': '단계 없음', 't0': 15.0, 't1': 29.0}]}])
 
 
 SRV = {}
@@ -269,22 +282,25 @@ class PlayerControls(unittest.TestCase):
         return pg.evaluate(LAYOUT)
 
     def test_phone_landscape_controls_beside_the_slide(self):
-        # Galaxy S23+ landscape, and a narrower side bar (57 px) where the 52 px page arrows used to reach the slide
-        for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}):
+        # Galaxy S23+ landscape, a narrower side bar (57 px) where the 52 px page arrows used to reach the slide, and a
+        # bar of exactly 52 px (a 44 px button, a 4 px gap on each side): still room for the controls beside the slide
+        for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}, {'width': 744, 'height': 360}):
             with self.subTest(vp=vp):
                 self.landscape(vp)
 
     def test_phone_landscape_beside_a_notch(self):
-        # a 40 px safe-area inset on the left (simulated with --sa-l, app.css .saprobe): the side buttons stay off the
-        # stage; at 790 px the bars are too narrow for it, so the stage shrinks
-        for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}):
-            with self.subTest(vp=vp):
-                self.landscape(vp, inset=40)
+        # a 40 px safe-area inset (simulated with --sa-l / --sa-r, app.css .saprobe) on the left, or on the right when
+        # the phone is turned the other way: the side buttons stay off the stage and out of the inset; at 790 px the
+        # bars are too narrow for it, so the stage shrinks
+        for side in ('l', 'r'):
+            for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}):
+                with self.subTest(vp=vp, side=side):
+                    self.landscape(vp, inset=40, side=side)
 
-    def landscape(self, vp, inset=0):
+    def landscape(self, vp, inset=0, side='l'):
         pg = self.page(viewport=vp, device_scale_factor=2, is_mobile=True, has_touch=True)
         if inset:
-            pg.evaluate(f'() => document.documentElement.style.setProperty("--sa-l", "{inset}px")')
+            pg.evaluate(f'() => document.documentElement.style.setProperty("--sa-{side}", "{inset}px")')
             pg.set_viewport_size({'width': vp['width'] + 1, 'height': vp['height']}); pg.wait_for_timeout(100)
             pg.set_viewport_size(vp); pg.wait_for_timeout(100)
         g = self.tap_middle(pg)
@@ -301,7 +317,10 @@ class PlayerControls(unittest.TestCase):
             self.assertFalse(overlap, f'{n} {(cl, ct, cr, cb)} covers the slide {(l, t, r, content_b)}')
             if n not in ('prog', 'time'):                 # the side buttons: also clear of the stage's band, and of the inset
                 self.assertFalse(min(cr, r) - max(cl, l) > 0.5, f'{n} {(cl, cr)} reaches the stage {(l, r)}')
-                self.assertGreaterEqual(cl, inset - 0.5, f'{n} {(cl, cr)} under the {inset} px inset')
+                if side == 'l':
+                    self.assertGreaterEqual(cl, inset - 0.5, f'{n} {(cl, cr)} under the {inset} px inset')
+                else:
+                    self.assertLessEqual(cr, vp['width'] - inset + 0.5, f'{n} {(cl, cr)} under the {inset} px inset')
         pg.wait_for_function('() => document.querySelector("#watch").classList.contains("idle")', timeout=5000)
 
     def test_pc_keeps_the_overlay(self):
@@ -329,12 +348,12 @@ class PlayerLinks(unittest.TestCase):
     def tearDown(self):
         self.pg.close()
 
-    def at(self, q, fresh=True):
+    def at(self, q, fresh=True, lid='two'):
         if fresh:
             self.pg.goto('about:blank')
-            self.pg.goto(f"{SRV['base']}#/w/two?{q}&autoplay=0")
+            self.pg.goto(f"{SRV['base']}#/w/{lid}?{q}&autoplay=0")
         else:
-            self.pg.evaluate(f'() => {{ location.hash = "#/w/two?{q}&autoplay=0"; }}')
+            self.pg.evaluate(f'() => {{ location.hash = "#/w/{lid}?{q}&autoplay=0"; }}')
         ready(self.pg)
         return self.pg.evaluate(STATE)
 
@@ -348,6 +367,29 @@ class PlayerLinks(unittest.TestCase):
         self.assertEqual((g['page'], g['step']), (0, '1'))
         self.assertAlmostEqual(g['t'], 3, places=2)
 
+    def test_a_hash_link_to_another_lesson_opens_it(self):
+        self.at('s=1&step=1')
+        self.pg.evaluate('() => { location.hash = "#/w/wide?t=4&autoplay=0"; }')
+        self.pg.wait_for_function('() => document.querySelector(".slide.cur h2")?.textContent === "wide"', timeout=5000)
+        ready(self.pg)
+        g = self.pg.evaluate(STATE)
+        self.assertEqual((g['page'], g['step']), (0, '1'))
+        self.assertAlmostEqual(g['t'], 4, places=2)
+
+    def test_reopening_resumes_unless_finished(self):
+        # what this device saved before (pp:prog:<lesson>, written when the viewer leaves): nothing -> the start;
+        # stopped at 10 s -> 2 s before it; watched to the end -> the start again
+        def reopen(p):
+            self.pg.goto('about:blank')
+            self.pg.goto(SRV['base'])
+            self.pg.evaluate('p => p ? localStorage.setItem("pp:prog:two", JSON.stringify(p)) : localStorage.removeItem("pp:prog:two")', p)
+            self.pg.goto(f"{SRV['base']}#/w/two?autoplay=0")
+            ready(self.pg)
+            return self.pg.evaluate(STATE)['t']
+        self.assertAlmostEqual(reopen(None), 0, places=2)
+        self.assertAlmostEqual(reopen({'t': 10, 'dur': 30, 'done': False}), 8, places=2)
+        self.assertAlmostEqual(reopen({'t': 29, 'dur': 30, 'done': True}), 0, places=2)
+
     def test_takeaway_waits_for_the_clear_picture(self):
         # page 1: the last step at 5 s, takeaway_t 5 s -> the card from 8.5 s
         for t, on in ((5.2, False), (8.3, False), (8.7, True)):
@@ -357,6 +399,10 @@ class PlayerLinks(unittest.TestCase):
         for t, on in ((26.8, False), (27.2, True)):
             with self.subTest(t=t):
                 self.assertEqual(self.at(f't={t}')['tk'], on)
+        # a page without steps has no picture to wait for: the card shows at its packaged time (16 s)
+        for t, on in ((15.5, False), (16.5, True)):
+            with self.subTest(t=t):
+                self.assertEqual(self.at(f't={t}', lid='wide')['tk'], on)
 
 
 PORTRAIT = """() => {
@@ -379,9 +425,9 @@ class PlayerPortrait(unittest.TestCase):
     def tearDown(self):
         self.ctx.close()
 
-    def at(self, q):
+    def at(self, q, lid='two'):
         self.pg.goto('about:blank')
-        self.pg.goto(f"{SRV['base']}#/w/two?{q}&autoplay=0")
+        self.pg.goto(f"{SRV['base']}#/w/{lid}?{q}&autoplay=0")
         ready(self.pg)
         return self.pg.evaluate(PORTRAIT)
 
@@ -400,6 +446,21 @@ class PlayerPortrait(unittest.TestCase):
         self.assertAlmostEqual(g['x'], 0, delta=0.5)
         g = self.at('t=27')                               # page 2, step 2 (500-700): centred, 600 - 384
         self.assertAlmostEqual(g['x'], -216 * 0.5, delta=0.5)
+
+    def test_a_review_shot_of_a_step_shows_where_the_window_goes(self):
+        g = self.at('s=0&step=1&shot')                    # at the start of step 1, the move done: the right end
+        self.assertAlmostEqual(g['x'], -512 * 0.5, delta=0.5)
+
+    def test_the_scenes_per_step_css_holds_while_zoomed(self):
+        self.at('t=4', lid='wide')                        # step 1 colours the title (measuring the pan must not undo it)
+        self.assertEqual(self.pg.evaluate('() => getComputedStyle(document.querySelector(".slide.cur h2")).color'), 'rgb(200, 0, 0)')
+
+    def test_a_small_landscape_window_shows_the_whole_stage(self):
+        self.pg.set_viewport_size({'width': 600, 'height': 340})   # narrower than 1280 x 0.5, but not portrait
+        g = self.at('t=4')
+        self.assertNotIn('pz', g['watch'].split())
+        self.assertLessEqual(1280 * g['scale'], 600 + 0.5)
+        self.assertAlmostEqual(g['box'][2] - g['box'][0], 600, delta=1)
 
     def test_toggle_fits_the_width_and_is_remembered(self):
         self.at('t=4')
@@ -423,6 +484,15 @@ class PlayerPortrait(unittest.TestCase):
             self.assertGreaterEqual(b[1], g['box'][3] - 0.5, f'{b} is not below the stage {g["box"]}')
         self.assertIsNotNone(g['cc'])
         self.assertLessEqual(g['cc'][3], g['title'][1] + 0.5, f'subtitle {g["cc"]} over the title {g["title"]}')
+
+    def test_row_arrows_turn_the_page_and_stop_at_the_ends(self):
+        self.at('t=4')
+        ends = lambda: self.pg.evaluate('() => [document.querySelector("#cPrev").disabled, document.querySelector("#cNext").disabled]')
+        self.assertEqual(ends(), [True, False])           # first page: nothing before it
+        self.pg.click('#cNext')
+        self.pg.wait_for_timeout(100)
+        self.assertEqual(self.pg.evaluate(STATE)['page'], 1)
+        self.assertEqual(ends(), [False, True])           # last page: nothing after it
 
 
     def test_turning_subtitles_off_and_on_frees_and_restores_their_room(self):

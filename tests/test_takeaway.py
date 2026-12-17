@@ -91,6 +91,18 @@ class TakeawayAfterTheFinishedPicture(unittest.TestCase):
         early = only_start + [{'t': 6.0, 'step': 1}]
         self.assertEqual(P.page_extras({'takeaway': 'x'}, 5.0, 14.0, lines, early)['takeaway_t'], 10.0)
 
+    def test_a_thinking_pause_after_the_last_line_does_not_hold_the_card(self):
+        lines = [{'who': 'peri', 't0': 10.0, 't1': 12.0}, {'who': 'pause', 't0': 12.3, 't1': 20.0}]
+        self.assertEqual(P.page_extras({'takeaway': 'x'}, 5.0, 20.0, lines, [{'t': 5.0, 'step': 0}])['takeaway_t'], 10.0)
+
+    def test_only_step_cues_hold_the_card(self):
+        lines = [{'who': 'peri', 't0': 5.5, 't1': 13.0}]
+        # the page's start (step 0) is no picture to wait for: the card at the last line, 5.5 s
+        self.assertEqual(P.page_extras({'takeaway': 'x'}, 5.0, 14.0, lines, [{'t': 5.0, 'step': 0}])['takeaway_t'], 5.5)
+        # a single step 1 at 7 s is the finished picture: the card from 7 + 3.5 s
+        one = [{'t': 5.0, 'step': 0}, {'t': 7.0, 'step': 1}]
+        self.assertEqual(P.page_extras({'takeaway': 'x'}, 5.0, 14.0, lines, one)['takeaway_t'], 10.5)
+
     def test_extras_only_uses_the_cues_already_packaged(self):
         d, L = self.package({'s01': script('옛 한 줄.')}, 0.2)
         f = d / 'build' / 'lesson.json'
@@ -103,6 +115,43 @@ class TakeawayAfterTheFinishedPicture(unittest.TestCase):
             P.refresh_extras(d)
         sc = json.loads(f.read_text(encoding='utf-8'))['scenes'][0]
         self.assertEqual((sc['takeaway'], sc['takeaway_t']), ('새 한 줄.', 7.74))
+
+
+
+def packaged(case, pages):
+    """An episode folder with build/lesson.json made of pages (t0, t1, cues, lines, takeaway or None: no script.json,
+    '' : a script.json without one) and their script.json."""
+    tmp = tempfile.TemporaryDirectory()
+    case.addCleanup(tmp.cleanup)
+    d = pathlib.Path(tmp.name)
+    (d / 'build').mkdir()
+    scenes = []
+    for i, (t0, t1, cues, lines, tk) in enumerate(pages):
+        sid = 's%02d' % (i + 1)
+        (d / 'scenes' / sid).mkdir(parents=True)
+        if tk is not None:
+            (d / 'scenes' / sid / 'script.json').write_text(json.dumps({'takeaway': tk}), encoding='utf-8')
+        sc = {'id': sid, 't0': t0, 't1': t1, 'cues': [{'t': t, 'step': k} for t, k in cues], 'lines': lines}
+        if tk:
+            sc.update(takeaway=tk, takeaway_t=lessontool.takeaway_start(t0, t1, lines, sc['cues']))
+        scenes.append(sc)
+    (d / 'build' / 'lesson.json').write_text(json.dumps({'scenes': scenes}), encoding='utf-8')
+    return d
+
+
+class TakeawayLint(unittest.TestCase):
+    """lint warns on a page with a takeaway whose last step (step > 0) comes too late for the TAKEAWAY_CLEAR hold."""
+    LINES = [{'who': 'peri', 't0': 0.5, 't1': 9.0}]
+
+    def test_a_single_late_step_is_warned(self):
+        d = packaged(self, [(0.0, 10.0, [(0.0, 0), (6.0, 1)], self.LINES, '한 줄.')])
+        self.assertEqual(len(lessontool.takeaway_problems(d)), 1)
+
+    def test_pages_without_steps_or_without_a_takeaway_are_not_warned(self):
+        d = packaged(self, [(0.0, 10.0, [(0.0, 0)], self.LINES, '한 줄.'),           # the card at 0.5 s: no picture to wait for
+                            (10.0, 20.0, [(10.0, 0), (16.0, 1)], self.LINES, ''),    # a late step but no takeaway
+                            (20.0, 30.0, [(20.0, 0), (26.0, 1)], self.LINES, None)])  # no script.json at all
+        self.assertEqual(lessontool.takeaway_problems(d), [])
 
 
 if __name__ == '__main__':
