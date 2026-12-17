@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 
 import lesson as lessontool  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
+from starlette.requests import Request  # noqa: E402
 from peripato import app as A, package as P, resynth as RS, share as SH, store, voices as V  # noqa: E402
 
 VOICES = {'peri': {'engine': 'supertonic', 'voice': 'F1'}, 'pato': {'engine': 'supertonic', 'voice': 'M1'}}
@@ -476,9 +477,15 @@ class Share(unittest.TestCase):
         self.assertEqual(SH.FILE.read_text(), broken)           # the old links are still there to repair
         with self.assertRaises(store.BrokenFile) as e:
             SH.links()
-        r = A.app.exception_handlers[store.BrokenFile](None, e.exception)   # what the page is told
-        self.assertEqual(r.status_code, 500)
-        self.assertIn('shares.json is not valid JSON', json.loads(r.body)['detail'])
+        def told(path):                                         # what the page is told
+            req = Request({'type': 'http', 'method': 'GET', 'path': path, 'query_string': b'', 'headers': [],
+                           'scheme': 'http', 'server': ('test', 80)})
+            with self.assertLogs('peripato', 'ERROR'):
+                r = A.app.exception_handlers[store.BrokenFile](req, e.exception)
+            self.assertEqual(r.status_code, 500)
+            return json.loads(r.body)['detail']
+        self.assertIn('shares.json is not valid JSON', told('/api/shares'))
+        self.assertEqual(told('/share/%s/api/library' % ('A' * 16)), 'server data file is broken')   # no paths out
 
     def test_unknown_or_malformed_keys_open_nothing(self):
         A.share_create({'series': 'rl'})

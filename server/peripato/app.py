@@ -12,7 +12,7 @@ Run: server/.venv/bin/uvicorn peripato.app:app --app-dir server --host 127.0.0.1
 Deployed by Murmur at https://<ID>.<tailnet>/peripato/ behind the Hub login (murmur-app.toml, SPEC 5.7);
 only share/ passes the login (GET/HEAD, SPEC 7.1). Never bind a public interface.
 """
-import hashlib, json, mimetypes, os, pathlib
+import hashlib, json, logging, mimetypes, os, pathlib
 
 from fastapi import FastAPI, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
@@ -33,12 +33,16 @@ PLAYER = ROOT / 'player'
 THEMES = ROOT / 'design' / 'themes'
 
 app = FastAPI(title='Peripato', docs_url=None, redoc_url=None)
+log = logging.getLogger('peripato')
 
 
 @app.exception_handler(store.BrokenFile)
 def broken_file(request, e):
-    """A broken data file (shares.json, settings.json) is shown, not read as empty and written over."""
-    return JSONResponse({'detail': str(e)}, status_code=500)
+    """A broken data file (shares.json, settings.json) is shown, not read as empty and written over. The owner's pages
+    get the file and the reason; a share link (no login) only learns that the server cannot answer: the log has it."""
+    log.error('%s %s: %s', request.method, request.url.path, e)
+    shared = request.url.path.startswith('/share/')
+    return JSONResponse({'detail': 'server data file is broken' if shared else str(e)}, status_code=500)
 
 
 def lessons():
