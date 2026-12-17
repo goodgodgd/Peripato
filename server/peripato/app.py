@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from . import share as SH
 from . import voices as V
 from . import resynth as RS
+from . import store
 from fastapi.staticfiles import StaticFiles
 
 mimetypes.add_type('application/manifest+json', '.webmanifest')   # home-screen shortcut: name and icon
@@ -32,6 +33,12 @@ PLAYER = ROOT / 'player'
 THEMES = ROOT / 'design' / 'themes'
 
 app = FastAPI(title='Peripato', docs_url=None, redoc_url=None)
+
+
+@app.exception_handler(store.BrokenFile)
+def broken_file(request, e):
+    """A broken data file (shares.json, settings.json) is shown, not read as empty and written over."""
+    return JSONResponse({'detail': str(e)}, status_code=500)
 
 
 def lessons():

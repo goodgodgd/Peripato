@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 
 import lesson as lessontool  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
-from peripato import app as A, package as P, resynth as RS, share as SH, voices as V  # noqa: E402
+from peripato import app as A, package as P, resynth as RS, share as SH, store, voices as V  # noqa: E402
 
 VOICES = {'peri': {'engine': 'supertonic', 'voice': 'F1'}, 'pato': {'engine': 'supertonic', 'voice': 'M1'}}
 QUIZ = {'q': '무엇이 정하나?', 'choices': ['가', '나', '다'], 'answer': 1, 'why': '이유'}
@@ -465,6 +465,21 @@ class Share(unittest.TestCase):
                 self.assertTrue((A.PLAYER / 'pwa' / src).is_file())
                 self.assertEqual(pathlib.Path(self.get(k, 'pwa/' + src).path).name, src)
 
+    def test_a_broken_links_file_is_reported_and_never_written_over(self):
+        A.share_create({'series': 'rl'})
+        broken = SH.FILE.read_text()[:-3]                       # cut off: no longer JSON
+        SH.FILE.write_text(broken)
+        with self.assertRaises(store.BrokenFile):
+            A.share_create({'series': 'slam'})
+        with self.assertRaises(store.BrokenFile):
+            A.share_get('A' * 16, 'api/library')
+        self.assertEqual(SH.FILE.read_text(), broken)           # the old links are still there to repair
+        with self.assertRaises(store.BrokenFile) as e:
+            SH.links()
+        r = A.app.exception_handlers[store.BrokenFile](None, e.exception)   # what the page is told
+        self.assertEqual(r.status_code, 500)
+        self.assertIn('shares.json is not valid JSON', json.loads(r.body)['detail'])
+
     def test_unknown_or_malformed_keys_open_nothing(self):
         A.share_create({'series': 'rl'})
         for key in ('', 'short', 'x' * 20, '../../etc', 'a' * 65):
@@ -503,6 +518,18 @@ class VoiceSettings(unittest.TestCase):
         self.assertFalse(self.file.exists())
         saved = A.put_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'F1'}}})
         self.assertEqual(saved['voices']['pato'], {'engine': 'supertonic', 'voice': 'F1'})
+
+    def test_a_broken_settings_file_is_reported_and_never_written_over(self):
+        V.delete_voice('supertonic', 'F1')                      # settings.json now holds the hidden list
+        self.file.write_text('{"hidden": ["supertonic/F1"], ')
+        for call in (V.settings, lambda: V.save_settings({'voices': {'pato': {'engine': 'supertonic', 'voice': 'F2'}}}),
+                     lambda: V.delete_voice('supertonic', 'F2')):
+            with self.assertRaises(store.BrokenFile):
+                call()
+        self.assertEqual(self.file.read_text(), '{"hidden": ["supertonic/F1"], ')
+        self.file.write_text('[]')                              # JSON, but not the settings object
+        with self.assertRaises(store.BrokenFile):
+            V.settings()
 
     def test_a_voice_in_use_cannot_be_deleted(self):
         with self.assertRaises(ValueError):
