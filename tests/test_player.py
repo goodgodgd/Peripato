@@ -425,5 +425,18 @@ class PlayerPortrait(unittest.TestCase):
         self.assertLessEqual(g['cc'][3], g['title'][1] + 0.5, f'subtitle {g["cc"]} over the title {g["title"]}')
 
 
+    def test_turning_subtitles_off_and_on_frees_and_restores_their_room(self):
+        self.at('t=4')
+        box = lambda: self.pg.evaluate('() => { const r = document.querySelector(".ccbox").getBoundingClientRect(); '
+                                       'return [r.height, document.querySelector("#ccln2").textContent]; }')
+        h, txt = box()
+        self.assertGreater(h, 40)
+        self.pg.keyboard.press('c')                       # subtitles off: no blank room left behind
+        self.pg.wait_for_timeout(100)
+        self.assertEqual(box()[0], 0)
+        self.pg.keyboard.press('c')                       # and on again: the room and the line come back
+        self.pg.wait_for_timeout(100)
+        self.assertEqual(box(), [h, txt])
+
 if __name__ == '__main__':
     unittest.main()

@@ -887,7 +887,7 @@ async function watchView(lid, qs){
   function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bMore')) closeMenu(); }
   function setSpeed(v){ v = clampSpeed(v); audio.playbackRate = v; store.set('speed', v); toast('재생 속도 ' + (v === 1 ? '보통' : speedLabel(v))); return v; }
   const stepSpeed = d => setSpeed(audio.playbackRate + d * SPEED_STEP);
-  function setCCOn(on){ store.set('cc', on); state.li = -1; render(true); }
+  function setCCOn(on){ store.set('cc', on); state.li = -1; fit(); render(true); }
   const ccSizeRow = () => `<div class="row">${Object.entries(CC_SIZES).map(([k, v]) => `<button data-sz="${k}" class="${k===ccSize()?'on':''}">${v[0]}</button>`).join('')}</div>`;
   const bindCCSize = m => $$('[data-sz]', m).forEach(b => b.onclick = () => { store.set('ccSize', b.dataset.sz); $$('[data-sz]', m).forEach(x => x.classList.toggle('on', x === b)); fit(); });
 
