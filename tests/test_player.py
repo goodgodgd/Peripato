@@ -4,7 +4,11 @@ The camera (.cam, concept-viz 4.8) follows the audio clock: right after a seek, 
 camera is where natural playback has it at that audio time (the previous step's transform eased towards this step's
 over the .cam transition's duration). A synthetic lesson (one scene, silent WAV) in a temporary folder, served by the
 app on a free local port, driven in headless Chrome with the player's own keys (l/j = 10 s, space = play/pause).
-On a phone in landscape the controls never cover the slide and a tap brings them back (PlayerControls).
+On a phone in landscape the controls never cover the slide and a tap brings them back (PlayerControls), also beside a
+notch (a simulated safe-area inset). In phone portrait the stage is shown at a readable scale and pans to what the
+current step brings in (PlayerPortrait). The takeaway card waits until the finished picture has been seen clear, and a
+link that changes only the hash goes to its page and step, or opens another lesson; reopening resumes unless the lesson
+was finished (PlayerLinks, a second two-page lesson and a third, wide).
 Skipped when Playwright or Google Chrome is not installed.
 
 Run from the repo root:  .venv/bin/python -m unittest discover -s tests
@@ -72,21 +76,52 @@ def mat(s):
     return I if s == 'none' else tuple(float(x) for x in re.findall(r'-?[\d.e+-]+', s))
 
 
-def make_lesson(d):
-    les = d / 'cam'
-    (les / 'scenes' / 's01').mkdir(parents=True)
+# a two-page lesson. Page 1: what step 1 brings in sits at stage x 900-1100, step 2's at 100-300; its takeaway was
+# packaged at the last step's start (5 s), so the card waits until 5 + 3.5 s. Page 2: its last step (26 s) comes too
+# late for the 3.5 s hold, so the card still keeps 3 s before the page end (30 s): from 27 s.
+BOX = '<div data-in="{k}" style="position:absolute;left:{x}px;top:300px;width:200px;height:100px">step {k}</div>'
+TWO = ['<section class="slide"><h2>one</h2>' + BOX.format(k=1, x=900) + BOX.format(k=2, x=100) + '</section>',
+       '<section class="slide"><h2>two</h2>' + BOX.format(k=1, x=100) + BOX.format(k=2, x=500) + '</section>']
+TWO_CUES = [[(0, 0), (2, 1), (5, 2)], [(15, 0), (20, 1), (26, 2)]]
+# a third lesson. Page 1: step 1 brings in a line and, by the scene's per-step CSS ([data-step="1"]), colours the title.
+# Page 2 has no steps; its takeaway was packaged at 16 s and shows from then.
+WIDE = ['<section class="slide"><style>[data-sid=s01][data-step="1"] h2{color:rgb(200,0,0)}</style><h2>wide</h2>'
+        '<div data-in="1" style="position:absolute;left:140px;top:300px;width:1000px;height:60px">a long line</div></section>',
+        '<section class="slide"><h2>plain</h2><p>no steps</p></section>']
+LONG = '이 줄은 자막이 세 줄이 넘을 만큼 아주 길게 이어지는 문장인데, 휴대폰 세로 화면에서도 아래의 강의 제목을 덮지 않아야 합니다.'
+
+
+def write_lesson(les, lid, scenes):
+    for sc in scenes:
+        (les / 'scenes' / sc['id']).mkdir(parents=True)
+        (les / 'scenes' / sc['id'] / 'scene.html').write_text(sc.pop('html'), encoding='utf-8')
     (les / 'build').mkdir()
-    (les / 'scenes' / 's01' / 'scene.html').write_text(SCENE, encoding='utf-8')
     with wave.open(str(les / 'build' / 'audio.wav'), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
         w.writeframes(b'\0\0' * 8000 * 30)
-    L = {'id': 'cam', 'kind': 'theory', 'theme': 'linen', 'title': 'camera', 'short': 'camera', 'desc': '',
-         'series': {'id': 'cam', 'title': 'camera', 'index': 1, 'total': 1}, 'created': '2026-12-17',
-         'speakers': {'peri': {'name': '페리'}}, 'audio': 'build/audio.wav', 'duration': 30.0,
-         'scenes': [{'id': 's01', 'title': 'camera', 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg',
-                     't0': 0.0, 't1': 30.0, 'cues': [{'t': t, 'step': k} for t, k in CUES],
-                     'lines': [{'who': 'peri', 'text': '카메라', 't0': 0.0, 't1': 29.0}]}]}
+    L = {'id': lid, 'kind': 'theory', 'theme': 'linen', 'title': lid, 'short': lid, 'desc': '',
+         'series': {'id': lid, 'title': lid, 'index': 1, 'total': 1}, 'created': '2026-12-17',
+         'speakers': {'peri': {'name': '페리'}}, 'audio': 'build/audio.wav', 'duration': 30.0, 'scenes': scenes}
     (les / 'build' / 'lesson.json').write_text(json.dumps(L, ensure_ascii=False), encoding='utf-8')
+
+
+def make_lesson(d):
+    write_lesson(d / 'cam', 'cam', [{'id': 's01', 'title': 'camera', 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg',
+                                     't0': 0.0, 't1': 30.0, 'cues': [{'t': t, 'step': k} for t, k in CUES], 'html': SCENE,
+                                     'lines': [{'who': 'peri', 'text': '카메라', 't0': 0.0, 't1': 29.0}]}])
+    write_lesson(d / 'two', 'two', [{'id': f's0{i + 1}', 'title': f'page {i + 1}', 'file': f'scenes/s0{i + 1}/scene.html',
+                                     'thumb': 'build/none.jpg', 't0': 15.0 * i, 't1': 15.0 * (i + 1), 'html': TWO[i],
+                                     'cues': [{'t': t, 'step': k} for t, k in TWO_CUES[i]],
+                                     'takeaway': f'기억할 것 {i + 1}', 'takeaway_t': TWO_CUES[i][-1][0],
+                                     'lines': [{'who': 'peri', 'text': LONG, 't0': 15.0 * i, 't1': 15.0 * i + 14}]}
+                                    for i in range(2)])
+    write_lesson(d / 'wide', 'wide', [
+        {'id': 's01', 'title': 'wide', 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg', 't0': 0.0, 't1': 15.0,
+         'html': WIDE[0], 'cues': [{'t': 0.0, 'step': 0}, {'t': 2.0, 'step': 1}],
+         'lines': [{'who': 'peri', 'text': '긴 줄', 't0': 0.0, 't1': 14.0}]},
+        {'id': 's02', 'title': 'plain', 'file': 'scenes/s02/scene.html', 'thumb': 'build/none.jpg', 't0': 15.0, 't1': 30.0,
+         'html': WIDE[1], 'cues': [{'t': 15.0, 'step': 0}], 'takeaway': '단계 없는 쪽', 'takeaway_t': 16.0,
+         'lines': [{'who': 'peri', 'text': '단계 없음', 't0': 15.0, 't1': 29.0}]}])
 
 
 SRV = {}
@@ -192,7 +227,12 @@ class PlayerCamera(unittest.TestCase):
         self.assertLess(t, 5.1)                           # at the start of step 1, where the move only begins
         for a, b in zip(m, S1):
             self.assertAlmostEqual(a, b, delta=.01, msg=m)
-        # the same link without &shot is for watching: the camera then moves on the audio clock as ever
+        # the same link without &shot is for watching: the camera then moves on the audio clock as ever, whether only
+        # the hash changes (same page) or the link opens in a fresh page
+        self.pg.evaluate('() => { location.hash = "#/w/cam?s=0&step=1&autoplay=0"; }')
+        self.pg.wait_for_timeout(200)
+        t, _ = self.assertAt()
+        self.assertLess(t, 5.1)
         self.pg.close()
         self.pg = SRV['br'].new_page(viewport={'width': 1440, 'height': 900})
         self.pg.goto(f'{self.base}#/w/cam?s=0&step=1&autoplay=0')
@@ -242,13 +282,27 @@ class PlayerControls(unittest.TestCase):
         return pg.evaluate(LAYOUT)
 
     def test_phone_landscape_controls_beside_the_slide(self):
-        # Galaxy S23+ landscape, and a narrower side bar (57 px) where the 52 px page arrows used to reach the slide
-        for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}):
+        # Galaxy S23+ landscape, a narrower side bar (57 px) where the 52 px page arrows used to reach the slide, and a
+        # bar of exactly 52 px (a 44 px button, a 4 px gap on each side): still room for the controls beside the slide
+        for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}, {'width': 744, 'height': 360}):
             with self.subTest(vp=vp):
                 self.landscape(vp)
 
-    def landscape(self, vp):
+    def test_phone_landscape_beside_a_notch(self):
+        # a 40 px safe-area inset (simulated with --sa-l / --sa-r, app.css .saprobe) on the left, or on the right when
+        # the phone is turned the other way: the side buttons stay off the stage and out of the inset; at 790 px the
+        # bars are too narrow for it, so the stage shrinks
+        for side in ('l', 'r'):
+            for vp in ({'width': 832, 'height': 384}, {'width': 790, 'height': 380}):
+                with self.subTest(vp=vp, side=side):
+                    self.landscape(vp, inset=40, side=side)
+
+    def landscape(self, vp, inset=0, side='l'):
         pg = self.page(viewport=vp, device_scale_factor=2, is_mobile=True, has_touch=True)
+        if inset:
+            pg.evaluate(f'() => document.documentElement.style.setProperty("--sa-{side}", "{inset}px")')
+            pg.set_viewport_size({'width': vp['width'] + 1, 'height': vp['height']}); pg.wait_for_timeout(100)
+            pg.set_viewport_size(vp); pg.wait_for_timeout(100)
         g = self.tap_middle(pg)
         self.assertFalse(g['paused'], 'a tap on the slide must not pause')
         self.assertNotIn('idle', g['watch'].split(), 'a tap brings the controls back')
@@ -261,6 +315,12 @@ class PlayerControls(unittest.TestCase):
         for n, cl, ct, cr, cb in g['ctl']:
             overlap = min(cr, r) - max(cl, l) > 0.5 and min(cb, content_b) - max(ct, t) > 0.5
             self.assertFalse(overlap, f'{n} {(cl, ct, cr, cb)} covers the slide {(l, t, r, content_b)}')
+            if n not in ('prog', 'time'):                 # the side buttons: also clear of the stage's band, and of the inset
+                self.assertFalse(min(cr, r) - max(cl, l) > 0.5, f'{n} {(cl, cr)} reaches the stage {(l, r)}')
+                if side == 'l':
+                    self.assertGreaterEqual(cl, inset - 0.5, f'{n} {(cl, cr)} under the {inset} px inset')
+                else:
+                    self.assertLessEqual(cr, vp['width'] - inset + 0.5, f'{n} {(cl, cr)} under the {inset} px inset')
         pg.wait_for_function('() => document.querySelector("#watch").classList.contains("idle")', timeout=5000)
 
     def test_pc_keeps_the_overlay(self):
@@ -271,6 +331,182 @@ class PlayerControls(unittest.TestCase):
         self.assertNotIn('idle', g['watch'].split(), 'moving the mouse shows the controls')
         self.assertIn('ttl', {c[0] for c in g['ctl']})
 
+
+def ready(pg):
+    pg.wait_for_function('() => { const a = document.querySelector("audio"); return a && a.readyState >= 2 && document.querySelector(".slide.cur"); }')
+    pg.evaluate('() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+
+
+STATE = """() => ({t: document.querySelector('audio').currentTime, page: [...document.querySelectorAll('#stage > .slide')].findIndex(s => s.classList.contains('cur')),
+  step: document.querySelector('.slide.cur').dataset.step, tk: !document.querySelector('#tk').hidden})"""
+
+
+class PlayerLinks(unittest.TestCase):
+    def setUp(self):
+        self.pg = SRV['br'].new_page(viewport={'width': 1440, 'height': 900})
+
+    def tearDown(self):
+        self.pg.close()
+
+    def at(self, q, fresh=True, lid='two'):
+        if fresh:
+            self.pg.goto('about:blank')
+            self.pg.goto(f"{SRV['base']}#/w/{lid}?{q}&autoplay=0")
+        else:
+            self.pg.evaluate(f'() => {{ location.hash = "#/w/{lid}?{q}&autoplay=0"; }}')
+        ready(self.pg)
+        return self.pg.evaluate(STATE)
+
+    def test_a_hash_change_goes_to_its_page_and_step(self):
+        g = self.at('s=0&step=1')
+        self.assertEqual((g['page'], g['step']), (0, '1'))
+        g = self.at('s=1&step=2', fresh=False)            # same lesson, only the hash changes
+        self.assertEqual((g['page'], g['step']), (1, '2'))
+        self.assertAlmostEqual(g['t'], 26.01, places=2)
+        g = self.at('t=3', fresh=False)
+        self.assertEqual((g['page'], g['step']), (0, '1'))
+        self.assertAlmostEqual(g['t'], 3, places=2)
+
+    def test_a_hash_link_to_another_lesson_opens_it(self):
+        self.at('s=1&step=1')
+        self.pg.evaluate('() => { location.hash = "#/w/wide?t=4&autoplay=0"; }')
+        self.pg.wait_for_function('() => document.querySelector(".slide.cur h2")?.textContent === "wide"', timeout=5000)
+        ready(self.pg)
+        g = self.pg.evaluate(STATE)
+        self.assertEqual((g['page'], g['step']), (0, '1'))
+        self.assertAlmostEqual(g['t'], 4, places=2)
+
+    def test_reopening_resumes_unless_finished(self):
+        # what this device saved before (pp:prog:<lesson>, written when the viewer leaves): nothing -> the start;
+        # stopped at 10 s -> 2 s before it; watched to the end -> the start again
+        def reopen(p):
+            self.pg.goto('about:blank')
+            self.pg.goto(SRV['base'])
+            self.pg.evaluate('p => p ? localStorage.setItem("pp:prog:two", JSON.stringify(p)) : localStorage.removeItem("pp:prog:two")', p)
+            self.pg.goto(f"{SRV['base']}#/w/two?autoplay=0")
+            ready(self.pg)
+            return self.pg.evaluate(STATE)['t']
+        self.assertAlmostEqual(reopen(None), 0, places=2)
+        self.assertAlmostEqual(reopen({'t': 10, 'dur': 30, 'done': False}), 8, places=2)
+        self.assertAlmostEqual(reopen({'t': 29, 'dur': 30, 'done': True}), 0, places=2)
+
+    def test_takeaway_waits_for_the_clear_picture(self):
+        # page 1: the last step at 5 s, takeaway_t 5 s -> the card from 8.5 s
+        for t, on in ((5.2, False), (8.3, False), (8.7, True)):
+            with self.subTest(t=t):
+                self.assertEqual(self.at(f't={t}')['tk'], on)
+        # page 2: the last step at 26 s, page end 30 s -> the card keeps 3 s: from 27 s
+        for t, on in ((26.8, False), (27.2, True)):
+            with self.subTest(t=t):
+                self.assertEqual(self.at(f't={t}')['tk'], on)
+        # a page without steps has no picture to wait for: the card shows at its packaged time (16 s)
+        for t, on in ((15.5, False), (16.5, True)):
+            with self.subTest(t=t):
+                self.assertEqual(self.at(f't={t}', lid='wide')['tk'], on)
+
+
+PORTRAIT = """() => {
+  const st = document.querySelector('#stage'), m = new DOMMatrix(getComputedStyle(st).transform), box = document.querySelector('#stagebox').getBoundingClientRect();
+  const r = s => { const e = document.querySelector(s); if(!e || e.offsetParent === null) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+  return {scale: m.a, x: m.e, box: [box.left, box.top, box.right, box.bottom], arrows: [r('#pPrev'), r('#pNext')], row: [r('#cPrev'), r('#cNext'), r('#bZoom')],
+          cc: r('#ccln2'), title: r('.below .lt'), watch: document.querySelector('#watch').className};
+}"""
+
+
+class PlayerPortrait(unittest.TestCase):
+    """Phone portrait (Galaxy S23+, 384x832): 확대 보기 shows the stage at scale 0.5 (the themes' smallest text, 22 stage
+    px, at 11 CSS px) and pans to what the step brings in, on the audio clock; the toggle goes back to fit-to-width.
+    Page arrows sit in the controls row and the subtitle never covers the title below it."""
+
+    def setUp(self):
+        self.ctx = SRV['br'].new_context(viewport={'width': 384, 'height': 832}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        self.pg = self.ctx.new_page()
+
+    def tearDown(self):
+        self.ctx.close()
+
+    def at(self, q, lid='two'):
+        self.pg.goto('about:blank')
+        self.pg.goto(f"{SRV['base']}#/w/{lid}?{q}&autoplay=0")
+        ready(self.pg)
+        return self.pg.evaluate(PORTRAIT)
+
+    def test_zoom_pans_to_the_step(self):
+        g = self.at('t=1')                                # step 0: the left edge
+        self.assertAlmostEqual(g['scale'], 0.5, places=3)
+        self.assertAlmostEqual(g['x'], 0, delta=0.5)
+        self.assertAlmostEqual(g['box'][3] - g['box'][1], 360, delta=1)   # full stage height
+        g = self.at('t=4')                                # step 1 (900-1100): the window (768 stage px) at its right end
+        self.assertAlmostEqual(g['x'], -512 * 0.5, delta=0.5)
+        g = self.at('t=2.25')                             # 0.25 s into the 0.5 s move: half way (eased)
+        self.assertAlmostEqual(g['x'], -256 * 0.5, delta=1)
+        g = self.at('t=6')                                # step 2 (100-300): back to the left edge
+        self.assertAlmostEqual(g['x'], 0, delta=0.5)
+        g = self.at('t=21')                               # page 2, step 1 (100-300)
+        self.assertAlmostEqual(g['x'], 0, delta=0.5)
+        g = self.at('t=27')                               # page 2, step 2 (500-700): centred, 600 - 384
+        self.assertAlmostEqual(g['x'], -216 * 0.5, delta=0.5)
+
+    def test_a_review_shot_of_a_step_shows_where_the_window_goes(self):
+        g = self.at('s=0&step=1&shot')                    # at the start of step 1, the move done: the right end
+        self.assertAlmostEqual(g['x'], -512 * 0.5, delta=0.5)
+
+    def test_the_scenes_per_step_css_holds_while_zoomed(self):
+        self.at('t=4', lid='wide')                        # step 1 colours the title (measuring the pan must not undo it)
+        self.assertEqual(self.pg.evaluate('() => getComputedStyle(document.querySelector(".slide.cur h2")).color'), 'rgb(200, 0, 0)')
+
+    def test_a_small_landscape_window_shows_the_whole_stage(self):
+        self.pg.set_viewport_size({'width': 600, 'height': 340})   # narrower than 1280 x 0.5, but not portrait
+        g = self.at('t=4')
+        self.assertNotIn('pz', g['watch'].split())
+        self.assertLessEqual(1280 * g['scale'], 600 + 0.5)
+        self.assertAlmostEqual(g['box'][2] - g['box'][0], 600, delta=1)
+
+    def test_toggle_fits_the_width_and_is_remembered(self):
+        self.at('t=4')
+        self.pg.click('#bZoom')
+        self.pg.wait_for_timeout(200)
+        g = self.pg.evaluate(PORTRAIT)
+        self.assertAlmostEqual(g['scale'], 0.3, places=3)
+        self.assertAlmostEqual(g['x'], 0, delta=0.5)
+        self.assertNotIn('pz', g['watch'].split())
+        g = self.at('t=4')                                # remembered on this device
+        self.assertAlmostEqual(g['scale'], 0.3, places=3)
+        self.pg.click('#bZoom')
+        self.pg.wait_for_timeout(200)
+        self.assertAlmostEqual(self.pg.evaluate(PORTRAIT)['scale'], 0.5, places=3)
+
+    def test_arrows_in_the_row_and_subtitle_above_the_title(self):
+        g = self.at('t=4')
+        self.assertEqual(g['arrows'], [None, None], 'no page arrows over the stage')
+        self.assertTrue(all(g['row']), g['row'])
+        for b in g['row']:
+            self.assertGreaterEqual(b[1], g['box'][3] - 0.5, f'{b} is not below the stage {g["box"]}')
+        self.assertIsNotNone(g['cc'])
+        self.assertLessEqual(g['cc'][3], g['title'][1] + 0.5, f'subtitle {g["cc"]} over the title {g["title"]}')
+
+    def test_row_arrows_turn_the_page_and_stop_at_the_ends(self):
+        self.at('t=4')
+        ends = lambda: self.pg.evaluate('() => [document.querySelector("#cPrev").disabled, document.querySelector("#cNext").disabled]')
+        self.assertEqual(ends(), [True, False])           # first page: nothing before it
+        self.pg.click('#cNext')
+        self.pg.wait_for_timeout(100)
+        self.assertEqual(self.pg.evaluate(STATE)['page'], 1)
+        self.assertEqual(ends(), [False, True])           # last page: nothing after it
+
+
+    def test_turning_subtitles_off_and_on_frees_and_restores_their_room(self):
+        self.at('t=4')
+        box = lambda: self.pg.evaluate('() => { const r = document.querySelector(".ccbox").getBoundingClientRect(); '
+                                       'return [r.height, document.querySelector("#ccln2").textContent]; }')
+        h, txt = box()
+        self.assertGreater(h, 40)
+        self.pg.keyboard.press('c')                       # subtitles off: no blank room left behind
+        self.pg.wait_for_timeout(100)
+        self.assertEqual(box()[0], 0)
+        self.pg.keyboard.press('c')                       # and on again: the room and the line come back
+        self.pg.wait_for_timeout(100)
+        self.assertEqual(box(), [h, txt])
 
 if __name__ == '__main__':
     unittest.main()

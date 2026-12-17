@@ -394,6 +394,25 @@ class LintMoments(unittest.TestCase):
         out = ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}, {'who': 'peri', 'text': '다라', 'cue': 2}]}, two))
         self.assertIn('warn s01: --d over 3s (3.6s)', out)
 
+    def test_a_label_among_a_stagger_is_still_a_late_moment(self):
+        # R8a: a chain of dots 0.3 s apart (0.3 .. 3.9 s) does not carry a lone label whose seconds fall among its
+        # values (3.5 s) or in its 0.6 s tail (4.4 s): those are timed by guess, element by element
+        dots = ''.join('<circle class="mv-in" style="--d:%gs"/>' % (0.3 * k) for k in range(1, 14))
+        lines = {'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}
+        among = ('<section class="slide"><svg data-play="1">%s<text class="mv-in" style="--d:3.5s">x</text>'
+                 '<text class="mv-in" style="--d:4.4s">y</text></svg></section>' % dots)
+        self.assertIn('warn s01: --d over 3s (3.5s, 4.4s)', ' '.join(self.lint(lines, among)))
+        self.assertEqual(lessontool.late_delays(among), [3.5, 4.4])
+        # dots wrapped one by one in <g transform> are still one chain of their kind
+        wrapped = ('<section class="slide"><svg data-play="1">%s</svg></section>'
+                   % ''.join('<g transform="translate(%d 0)"><ellipse class="mv-in" style="--d:%gs"/></g>' % (k, 0.3 * k)
+                             for k in range(1, 14)))
+        self.assertEqual(lessontool.late_delays(wrapped), [])
+        # arrows and their labels coming in by turns (0.4 s apart, 0.8 s within each kind) are a stagger
+        turns = ''.join('<path class="mv-draw" style="--d:%gs"/><text class="mv-in" style="--d:%gs">t</text>'
+                        % (0.8 * k, 0.8 * k + 0.4) for k in range(7))
+        self.assertEqual(lessontool.late_delays('<svg data-play="1">%s</svg>' % turns), [])
+
     def test_a_three_second_delay_is_not_late(self):
         scene = ('<section class="slide"><svg data-play="1"><circle class="mv-in" style="--d:3s"/></svg></section>')
         self.assertNotIn('--d over 3s', ' '.join(self.lint({'lines': [{'who': 'peri', 'text': '가나', 'cue': 1}]}, scene)))

@@ -19,6 +19,10 @@ const clampSpeed = v => Math.min(SPEED_MAX, Math.max(SPEED_MIN, +(Math.round((+v
 const speedLabel = v => v.toFixed(2).replace(/\.?0+$/, '') + '×';
 const CC_SIZES = {s:['작게', 24], m:['보통', 30], l:['크게', 38]};   // stage px
 const DOUBLE_MS = 300, REWIND = 10;
+const TAKEAWAY_CLEAR = 3.5;   // s: the finished picture stays clear this long after the page's last step before the takeaway card
+const TAKEAWAY_MIN = 3.0;     // s: the takeaway card stays at least this long before the page ends
+// phone portrait 확대 보기: the themes' smallest stage text (22 px: kicker, source line, tags, SVG labels) at 11 CSS px
+const ZOOM = 11 / 22, PAN_S = 0.5;
 
 const IC = {
   up:'<svg class="ic" viewBox="0 0 24 24"><path d="M11 5 4 12l7 7M4 12h16"/></svg>',
@@ -35,6 +39,8 @@ const IC = {
   gear:'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
   share:'<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 18 11h-2"/></svg>',
   spk:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  zin:'<svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20M7.5 10.5h6M10.5 7.5v6"/></svg>',
+  zout:'<svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20M7.5 10.5h6"/></svg>',
 };
 
 const SHARED = /\/share\/[A-Za-z0-9_-]+\//.test(location.pathname);
@@ -398,7 +404,7 @@ function renderTex(root){
 }
 
 async function watchView(lid, qs){
-  if(W && W.id === lid){ return; }
+  if(W && W.id === lid){ W.go(qs); return; }
   leaveWatch();
   const base = `lessons/${encodeURIComponent(lid)}/`;
   const [L] = await Promise.all([fetch(`api/lessons/${encodeURIComponent(lid)}`, {cache:'no-store'}).then(r => { if(!r.ok) throw new Error('강의를 찾지 못했습니다: ' + lid); return r.json(); }), library()]);
@@ -420,6 +426,7 @@ async function watchView(lid, qs){
       <button class="parrow l" id="pPrev" aria-label="이전 페이지">${IC.prev}</button>
       <button class="parrow r" id="pNext" aria-label="다음 페이지">${IC.next}</button>
       <button class="bigplay" id="bigplay" aria-label="재생">${IC.play}</button>
+      <i class="saprobe" id="saprobe"></i>
     </div>
     <div class="chrome" id="chrome">
       <div class="topb fade" id="topb">
@@ -436,6 +443,9 @@ async function watchView(lid, qs){
           <button class="rb" id="bFwd" title="10초 앞으로 (L)">${IC.fwd}</button>
           <span class="time" id="time"></span>
           <span class="chap" id="chap"></span><span class="sp"></span>
+          <button class="rb pnav" id="cPrev" aria-label="이전 페이지">${IC.prev}</button>
+          <button class="rb pnav" id="cNext" aria-label="다음 페이지">${IC.next}</button>
+          <button class="rb" id="bZoom"></button>
         </div>
       </div>
       <div class="ccbox"><div class="cc" id="cc2"><div class="ln" id="ccln2" hidden></div></div></div>
@@ -470,20 +480,50 @@ async function watchView(lid, qs){
   const wv = $('#wv'), cc = $('#cc'), watch = $('#watch');
   const maxScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-max')) || 1;
   const landTouch = matchMedia('(orientation: landscape) and (pointer: coarse)');
+  const portrait = matchMedia('(orientation: portrait)');
+  /* phone portrait, 확대 보기 (default; the toggle in the controls row switches to 전체 보기 = fit to width): the stage is
+     shown at ZOOM so its small text stays readable, full height, clipped at the sides. The visible window pans to what
+     the current step brings in (runPan). */
+  const zoomPref = () => store.get('pzoom', true);
+  let zoom = false, view = 1280, ox = 0, oy = 0, panX = -1;
+  function place(px){ panX = px; stage.style.transform = `translate(${ox - px*scale}px,${oy}px) scale(${scale})`; }
   function fit(){
     const r = wv.getBoundingClientRect();
-    scale = Math.min(r.width/1280, r.height/720, maxScale);
-    const x = (r.width - 1280*scale)/2, y = (r.height - 720*scale)/2;
-    stage.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
-    // phone landscape: the stage fills the height and leaves bars at the sides. The controls move into those bars and
-    // the stage's subtitle band (app.css .gut), so they never cover the slide.
-    watch.classList.toggle('gut', landTouch.matches && x >= 52);
-    watch.style.setProperty('--gx', x + 'px'); watch.style.setProperty('--band', 80*scale + 'px');
-    const px = Math.max(14, CC_SIZES[ccSize()][1] * scale);
+    const zoomable = portrait.matches && r.width/1280 < ZOOM;
+    zoom = zoomable && zoomPref();
+    watch.classList.toggle('pzable', zoomable); watch.classList.toggle('pz', zoom);
+    watch.style.setProperty('--pzh', 720*ZOOM + 'px');
+    const bz = $('#bZoom'); bz.innerHTML = zoom ? IC.zout : IC.zin;
+    bz.title = zoom ? '전체 보기 (무대 전체를 폭에 맞춤)' : '확대 보기 (작은 글씨를 크게)'; bz.setAttribute('aria-label', zoom ? '전체 보기' : '확대 보기');
+    let gut = false;
+    if(zoom){ scale = ZOOM; ox = 0; oy = 0; view = Math.min(1280, r.width/scale); }
+    else {
+      scale = Math.min(r.width/1280, r.height/720, maxScale);
+      ox = (r.width - 1280*scale)/2; oy = (r.height - 720*scale)/2; view = 1280;
+      // phone landscape: the stage fills the height and leaves bars at the sides. The controls move into those bars and
+      // the stage's subtitle band (app.css .gut), so they never cover the slide. Each bar holds a 44 px button and a
+      // 4 px gap beside its safe-area inset (a notch or camera cut-out): the stage moves off-centre, or shrinks, for it.
+      gut = landTouch.matches && ox >= 52;
+      if(gut){
+        const sa = getComputedStyle($('#saprobe')), sl = parseFloat(sa.paddingLeft) || 0, sr = parseFloat(sa.paddingRight) || 0;
+        const L = sl + 48, R = sr + 48;
+        if(r.width - 1280*scale < L + R){ scale = (r.width - L - R)/1280; oy = (r.height - 720*scale)/2; }
+        ox = Math.min(Math.max((r.width - 1280*scale)/2, L), r.width - R - 1280*scale);
+        const gxl = ox, gxr = r.width - ox - 1280*scale;
+        watch.style.setProperty('--gxl', gxl + 'px'); watch.style.setProperty('--gxr', gxr + 'px'); watch.style.setProperty('--gy', oy + 'px');
+        watch.style.setProperty('--bxl', Math.max(sl, (sl + gxl)/2 - 22) + 'px'); watch.style.setProperty('--bxr', Math.max(sr, (sr + gxr)/2 - 22) + 'px');
+      }
+    }
+    watch.classList.toggle('gut', gut);
+    watch.style.setProperty('--band', 80*scale + 'px');
+    place(0);
+    if(zoom && state.si >= 0) runPan(slides[state.si], scenes[state.si], now());
+    const y = oy, px = Math.max(14, CC_SIZES[ccSize()][1] * scale);
     cc.style.fontSize = px + 'px';
     cc.style.bottom = (y + Math.max(4, (80*scale - px*1.5)/2)) + 'px';
     $('#tk').style.fontSize = Math.max(16, 30*scale) + 'px';
     $('#cc2').style.fontSize = Math.max(15, Math.min(19, CC_SIZES[ccSize()][1]*0.6)) + 'px';
+    $('.ccbox').classList.toggle('off', !ccOn());
   }
   const ro = new ResizeObserver(fit); ro.observe(wv); fit();
   const topRo = new ResizeObserver(() => watch.style.setProperty('--topH', $('#topb').offsetHeight + 'px')); topRo.observe($('#topb'));
@@ -540,7 +580,7 @@ async function watchView(lid, qs){
     sl._cam = c;
   }
   function camStop(sl){ const c = sl && sl._cam; if(c){ c.anims.forEach(a => a && a.cancel()); c.anims = []; c.key = null; } }
-  const camDone = qs.has('shot') && qs.has('step');
+  let camDone = qs.has('shot') && qs.has('step');
   function runCam(sl, sc, t){
     const c = sl._cam; if(!c) return;
     const q = sc.cues; let i = -1;
@@ -562,6 +602,65 @@ async function watchView(lid, qs){
     // a review screenshot of a step (?s=&step=&shot) shows the step's framing: the camera's move is finished
     const at = camDone ? 1e9 : Math.max(0, t - t0) * 1000;
     for(const a of c.anims){ if(a && a.currentTime !== at) a.currentTime = at; }
+  }
+  /* portrait 확대 보기: the visible window pans to what the current step brings in ([data-in] and [data-play] of that
+     step, measured with the scene's .cam at that step's framing): centred on them when they fit, else placed to show
+     the most of them (area-weighted, so a new card wins over a small label far away; a long line shows its start).
+     A step that brings in nothing keeps the last one's place; the page's start shows the left edge (title). Like the
+     camera the move runs on the audio clock (PAN_S, eased from the previous step's place), so a seek or a page change
+     lands on the right place. */
+  function panPrep(sl, sc){
+    if(sl._pan) return sl._pan;
+    camStop(sl);                     // measure the plain per-step framing, not a camera move in progress
+    const P = sl._pan = {}, was = sl.dataset.step, sr = stage.getBoundingClientRect(), k = sr.width/1280;
+    const els = $$('[data-in],[data-play]', sl);
+    stage.classList.add('quick');
+    for(const s of new Set(sc.cues.map(q => q.step))){
+      if(!(s > 0)) continue;
+      sl.dataset.step = s;
+      const rs = [];
+      for(const e of els){
+        if(+e.dataset.in !== s && +e.dataset.play !== s) continue;
+        const b = e.getBoundingClientRect(), l = Math.max(0, (b.left - sr.left)/k), r = Math.min(1280, (b.right - sr.left)/k);
+        if(r - l >= 1) rs.push([l, r, (r - l) * Math.max(1, b.height/k)]);
+      }
+      if(rs.length) P[s] = rs;
+    }
+    if(was === undefined) delete sl.dataset.step; else sl.dataset.step = was;
+    requestAnimationFrame(() => stage.classList.remove('quick'));
+    return P;
+  }
+  const PAN_PAD = 24;                // stage px kept free beside what the window is placed on
+  function panAt(P, step){
+    if(P._view !== view){ P._view = view; P._at = {}; }
+    if(step in P._at) return P._at[step];
+    let x = 0;
+    for(let k = step; k > 0; k--){
+      const rs = P[k]; if(!rs) continue;
+      const clamp = v => Math.max(0, Math.min(1280 - view, v));
+      const l = Math.min(...rs.map(u => u[0])), r = Math.max(...rs.map(u => u[1]));
+      if(r - l + 2*PAN_PAD <= view){ x = clamp((l + r - view)/2); break; }
+      let best = -1;
+      for(const c of [l - PAN_PAD, ...rs.map(u => u[0] - PAN_PAD), ...rs.map(u => u[1] + PAN_PAD - view)].map(clamp)){
+        const sc = rs.reduce((a, u) => a + u[2] * Math.max(0, Math.min(u[1], c + view) - Math.max(u[0], c)) / (u[1] - u[0]), 0);
+        if(sc > best + 1e-6){ best = sc; x = c; }
+      }
+      break;
+    }
+    return (P._at[step] = x);
+  }
+  const ease = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3)/2;
+  function runPan(sl, sc, t){
+    if(!zoom || !sl) return;
+    const P = panPrep(sl, sc), q = sc.cues, at = s => panAt(P, s);
+    let i = -1;
+    for(let k = 0; k < q.length; k++){ if(q[k].t <= t + 1e-3) i = k; else break; }
+    const to = at(i < 0 ? 0 : q[i].step);
+    while(i > 0 && at(q[i-1].step) === to) i--;   // a step that keeps the place does not restart the move
+    const from = i > 0 ? at(q[i-1].step) : to;
+    const p = camDone || i < 0 ? 1 : Math.min(1, Math.max(0, (t - q[i].t)/PAN_S));
+    const x = from + (to - from)*ease(p);
+    if(Math.abs(x - panX) > 0.01) place(x);
   }
   function chunks(text){            // subtitles show ~2 lines at a time; long lines are split at clause ends
     const max = 46; if(text.length <= max) return [text];
@@ -614,6 +713,16 @@ async function watchView(lid, qs){
     const sc = scenes[state.si];
     if(sc && sc.quiz && prev >= 0 && prev < sc.quiz_t && t >= sc.quiz_t && sceneAt(prev) === state.si) showQuiz(sc);
   }
+  // the card waits until the finished picture has been seen clear (TAKEAWAY_CLEAR s past the page's last step), but
+  // always keeps TAKEAWAY_MIN s on screen before the page ends. Same rule as the packager (studio/tools/lesson.py
+  // takeaway_start); here it keeps lessons packaged before that rule right too.
+  function takeawayAt(sc){
+    if(sc._tkAt === undefined){
+      const last = sc.cues.filter(c => c.step > 0).pop();
+      sc._tkAt = last ? Math.max(sc.takeaway_t, Math.min(last.t + TAKEAWAY_CLEAR, sc.t1 - TAKEAWAY_MIN)) : sc.takeaway_t;
+    }
+    return sc._tkAt;
+  }
   function render(jump){
     const t = now();
     const si = sceneAt(t), sc = scenes[si];
@@ -624,18 +733,19 @@ async function watchView(lid, qs){
       state.si = si; state.step = -1; state.li = -1; jump = true;
       $('#where').textContent = `${si+1} / ${N} · ${sc.title}`;
       $('#chap').textContent = sc.title;
-      $('#pPrev').disabled = si === 0; $('#pNext').disabled = si === N - 1;
+      $('#pPrev').disabled = $('#cPrev').disabled = si === 0; $('#pNext').disabled = $('#cNext').disabled = si === N - 1;
       $$('.seg', $('#segs')).forEach((e, i) => e.classList.toggle('cur', i === si));
       $$('.pli').forEach((e, i) => e.classList.toggle('cur', i === si));
       if(navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: `${si+1}. ${sc.title}`, artist: L.title, album: ser ? ser.title : 'Peripato'});
     }
-    const tkOn = !!sc.takeaway && t >= sc.takeaway_t && !quizOpen;
+    const tkOn = !!sc.takeaway && t >= takeawayAt(sc) && !quizOpen;
     if(tkOn !== !$('#tk').hidden){ $('#tk').hidden = !tkOn; stage.classList.toggle('tkon', tkOn); }
     if(tkOn && $('#tkt').textContent !== sc.takeaway) $('#tkt').textContent = sc.takeaway;
     const step = stepAt(sc, t);
     if(step !== state.step){ applyStep(slides[si], step, jump || state.step === -1); state.step = step; }
     if(jump) state.mv = motions(slides[si], sc);
     runMotion(state.mv, t);
+    runPan(slides[si], sc, t);      // before runCam: its first measure of a page stops the camera's move
     runCam(slides[si], sc, t);
     const li = lineAt(sc, t);
     if(li < 0 || t > sc.lines[li].t1 + 0.6){ if(state.li !== -2){ setCC(''); state.li = -2; } }
@@ -721,6 +831,9 @@ async function watchView(lid, qs){
   $('#bFwd').onclick = () => seek(now() + REWIND);
   $('#pPrev').onclick = e => { e.stopPropagation(); page(state.si - 1); };
   $('#pNext').onclick = e => { e.stopPropagation(); page(state.si + 1); };
+  $('#cPrev').onclick = () => page(state.si - 1);
+  $('#cNext').onclick = () => page(state.si + 1);
+  $('#bZoom').onclick = () => { store.set('pzoom', !zoomPref()); fit(); toast(zoomPref() ? '확대 보기' : '전체 보기'); poke(); };
   const upHash = ser ? '#/s/' + encodeURIComponent(ser.id) : '#/';
   $('#bUp').onclick = () => up(upHash);
   // fullscreen. The button also locks landscape (Android Chrome). Browsers only allow entering fullscreen
@@ -774,7 +887,7 @@ async function watchView(lid, qs){
   function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bMore')) closeMenu(); }
   function setSpeed(v){ v = clampSpeed(v); audio.playbackRate = v; store.set('speed', v); toast('재생 속도 ' + (v === 1 ? '보통' : speedLabel(v))); return v; }
   const stepSpeed = d => setSpeed(audio.playbackRate + d * SPEED_STEP);
-  function setCCOn(on){ store.set('cc', on); state.li = -1; render(true); }
+  function setCCOn(on){ store.set('cc', on); state.li = -1; fit(); render(true); }
   const ccSizeRow = () => `<div class="row">${Object.entries(CC_SIZES).map(([k, v]) => `<button data-sz="${k}" class="${k===ccSize()?'on':''}">${v[0]}</button>`).join('')}</div>`;
   const bindCCSize = m => $$('[data-sz]', m).forEach(b => b.onclick = () => { store.set('ccSize', b.dataset.sz); $$('[data-sz]', m).forEach(x => x.classList.toggle('on', x === b)); fit(); });
 
@@ -855,24 +968,36 @@ async function watchView(lid, qs){
 
   function toggleQuiz(){ store.set('quiz', !quizOn()); toast(quizOn() ? '퀴즈 켬' : '퀴즈 끔'); }
 
+  // ?t= / ?s=&step= (review screenshots): the time a link asks for, or null
+  function linkT(q){
+    if(q.has('t')) return +q.get('t');
+    if(!q.has('s')) return null;
+    const sc = scenes[+q.get('s')] || scenes[0]; let t = sc.t0 + 0.01;
+    if(q.has('step')){ const c = sc.cues.find(c => c.step >= +q.get('step')); if(c) t = c.t + 0.01; }
+    return t;
+  }
+  function shotMode(q){
+    watch.classList.toggle('shot', q.has('shot')); $('#bigplay').hidden = q.has('shot');
+    if(q.has('shot')) watch.classList.add('idle');
+  }
   W = {
     id: lid,
+    // the same lesson's link with another ?s=&step= / ?t= (only the hash changed): go there, playing or paused as it was
+    go(q){ camDone = q.has('shot') && q.has('step'); shotMode(q); const t = linkT(q); if(t !== null) seek(t); else render(true); },
     save(done){ const t = done ? TOTAL : now(); if(t > 1) prog.set(lid, t, TOTAL); },
     dispose(){ if(lock){ lock.release().catch(() => {}); lock = null; } cancelAnimationFrame(raf); ro.disconnect(); clearInterval(saveTimer); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); document.removeEventListener('pointerdown', W_outside, true); document.removeEventListener('fullscreenchange', onFsChange); landTouch.removeEventListener('change', onTurn); topRo.disconnect(); audio.onplay = audio.onpause = audio.onended = audio.onseeked = audio.onloadedmetadata = null; audio.removeAttribute('src'); audio.load(); },
   };
 
   // start: ?t= / ?s=&step= (review screenshots) / saved progress
-  let t0 = 0;
-  const p = prog.get(lid);
-  if(qs.has('t')) t0 = +qs.get('t');
-  else if(qs.has('s')){ const sc = scenes[+qs.get('s')] || scenes[0]; t0 = sc.t0 + 0.01; if(qs.has('step')){ const c = sc.cues.find(c => c.step >= +qs.get('step')); if(c) t0 = c.t + 0.01; } }
-  else if(p && !p.done && p.t > 3) { t0 = p.t - 2; }
+  const p = prog.get(lid), asked = linkT(qs);
+  const t0 = asked ?? (p && !p.done && p.t > 3 ? p.t - 2 : 0);
   pendingT = t0;
-  const startAt = () => { audio.currentTime = t0; pendingT = null; render(true); };
+  // pendingT, not t0: a hash change (W.go) before the metadata loaded has moved it
+  const startAt = () => { if(pendingT !== null){ audio.currentTime = pendingT; pendingT = null; } render(true); };
   if(audio.readyState >= 1) startAt(); else audio.addEventListener('loadedmetadata', startAt, {once:true});
   render(true); setPlayIcon(); poke(); loop();
-  if(qs.has('shot')){ watch.classList.add('idle','shot'); $('#bigplay').hidden = true; }
-  else if(qs.get('autoplay') !== '0') play();
+  shotMode(qs);
+  if(!qs.has('shot') && qs.get('autoplay') !== '0') play();
   if(p && !p.done && p.t > 3 && !qs.has('t') && !qs.has('s')) toast('이어서 재생 · ' + fmt(t0));
 }
 

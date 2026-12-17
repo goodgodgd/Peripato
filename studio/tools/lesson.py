@@ -460,18 +460,21 @@ MOTION_RULES_FROM = '2026.12.17'   # lectures started from this day are held to 
 
 
 LATE_D = 3.0     # seconds: a --d beyond this is a moment inside a sentence (concept-viz 6.2), lint warns
-STAGGER_GAP, STAGGER_MIN = 0.6, 3   # ... unless it ends a run of >= 3 delays of one step at most 0.6 s apart
+STAGGER_GAP, STAGGER_MIN = 0.6, 3   # ... unless its element is one of >= 3 like elements of a chain at most 0.6 s apart
 
 
 def late_delays(frag):
-    """--d values over LATE_D that guess a moment inside a sentence. Things coming in one after another (a stagger:
-    STAGGER_MIN or more delays of the same step, each at most STAGGER_GAP after the one before, starting by LATE_D)
-    may pass LATE_D at their tail; those are not guesses. The step of a delay is that of its element or nearest ancestor with data-in or
-    data-play; delays in <style> rules form a group of their own."""
+    """--d values over LATE_D that guess a moment inside a sentence. Things coming in one after another (a stagger)
+    may pass LATE_D at their tail; those are not guesses. Per element: the delays of one step, sorted, make chains
+    (each at most STAGGER_GAP after the one before, the first by LATE_D); an element belongs to a stagger when its
+    chain holds STAGGER_MIN or more elements of its own kind (tag). So arrows and their labels coming in by turns
+    are a stagger, while a lone <text> label whose seconds happen to fall among a chain of dots is still a guess.
+    The step of a delay is that of its element or nearest ancestor with data-in or data-play (dots wrapped one by one
+    in <g transform> stay in one step); delays in <style> rules form a step of their own."""
     from html.parser import HTMLParser
     VOID = ('area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr')
     num = re.compile(r'--d\s*:\s*(\d*\.?\d+)s')
-    groups = {}
+    groups = {}     # step -> [(delay, tag)], one entry per element (and per value in <style>)
 
     class P(HTMLParser):
         def handle_starttag(self, tag, attrs):
@@ -479,7 +482,7 @@ def late_delays(frag):
             k = a.get('data-in') or a.get('data-play')
             step = k if k is not None else (self.stack[-1][1] if self.stack else '0')
             for x in num.findall(a.get('style') or ''):
-                groups.setdefault(step, set()).add(float(x))
+                groups.setdefault(step, []).append((float(x), tag))
             if tag not in VOID:
                 self.stack.append((tag, step))
 
@@ -492,22 +495,26 @@ def late_delays(frag):
         def handle_data(self, data):
             if self.stack and self.stack[-1][0] == 'style':
                 for x in num.findall(data):
-                    groups.setdefault('<style>', set()).add(float(x))
+                    groups.setdefault('<style>', []).append((float(x), '<style>'))
 
     p = P()
     p.stack = []
     p.feed(frag)
     late = set()
-    for vals in groups.values():
-        runs = []                               # runs of close delays, each judged whole
-        for v in sorted(vals):
-            if runs and v - runs[-1][-1] <= STAGGER_GAP + 1e-9:
-                runs[-1].append(v)
+    for items in groups.values():
+        runs = []                               # chains of close delays, each judged whole
+        for v, tag in sorted(items):
+            if runs and v - runs[-1][-1][0] <= STAGGER_GAP + 1e-9:
+                runs[-1].append((v, tag))
             else:
-                runs.append([v])
+                runs.append([(v, tag)])
         for run in runs:
-            if len(run) < STAGGER_MIN or run[0] > LATE_D:      # not a stagger, or one that starts late: late
-                late.update(v for v in run if v > LATE_D)
+            kinds = {}
+            for _, tag in run:
+                kinds[tag] = kinds.get(tag, 0) + 1
+            for v, tag in run:      # not in a stagger of its kind, or in one that starts late: late
+                if v > LATE_D and (kinds[tag] < STAGGER_MIN or run[0][0] > LATE_D):
+                    late.add(v)
     return sorted(late)
 
 
@@ -683,6 +690,49 @@ def cue_chars(say, cues, glossary):
     return out
 
 
+TAKEAWAY_SHOW = 4.0    # seconds before the end of a page that its one-line takeaway card is on screen at least
+TAKEAWAY_CLEAR = 3.5   # ... but the finished picture (last step) is first seen this long without the dimming card
+TAKEAWAY_MIN = 3.0     # ... and the card is never cut below this: when both do not fit, lint warns
+
+
+def takeaway_start(t0, t1, lines, cues):
+    """When a page's takeaway card shows (recall-aids 1절): from the start of the last spoken line, at least
+    TAKEAWAY_SHOW s before the page end, but not before TAKEAWAY_CLEAR s after the page's last step cue (step > 0),
+    so the finished picture is seen undimmed first. That hold gives way to keep the card TAKEAWAY_MIN s on screen
+    (a page whose last step comes too late is a lint warning, not a lost card). Never outside the page.
+    lines/cues: the page's entries of lesson.json ({who, t0, ...}, {t, step})."""
+    spoken = [ln for ln in lines if ln['who'] != 'pause']
+    start = spoken[-1]['t0'] if spoken else t1
+    steps = [c['t'] for c in cues or [] if int(c['step']) > 0]
+    floor = min(max(steps) + TAKEAWAY_CLEAR, t1 - TAKEAWAY_MIN) if steps else t0
+    return round(min(t1, max(t0, min(start, t1 - TAKEAWAY_SHOW), floor)), 3)
+
+
+def takeaway_problems(d):
+    """Pages of a packaged episode (build/lesson.json) whose finished picture is seen undimmed less than
+    TAKEAWAY_CLEAR s before the takeaway card (the card kept its TAKEAWAY_MIN s). Uses the takeaways of script.json
+    and the packaged times."""
+    f = d / 'build' / 'lesson.json'
+    if not f.exists():
+        return []
+    out = []
+    for sc in json.loads(f.read_text(encoding='utf-8')).get('scenes', []):
+        sp = d / 'scenes' / sc['id'] / 'script.json'
+        if not sp.exists() or not str(json.loads(sp.read_text(encoding='utf-8')).get('takeaway', '')).strip():
+            continue
+        steps = [c['t'] for c in sc.get('cues', []) if int(c['step']) > 0]
+        if not steps:
+            continue
+        t, last = takeaway_start(sc['t0'], sc['t1'], sc.get('lines', []), sc['cues']), max(steps)
+        if t - last < TAKEAWAY_CLEAR - 1e-6:
+            out.append('%s: the finished picture is seen only %.1fs before the takeaway card dims it (last step cue '
+                       'at %.1fs into the page, card %.1fs, page ends at %.1fs; want %gs): move the last cue earlier '
+                       'or end the page with a short line'
+                       % (sc['id'], max(0.0, t - last), last - sc['t0'], sc['t1'] - t, sc['t1'] - sc['t0'],
+                          TAKEAWAY_CLEAR))
+    return out
+
+
 def quiz_ok(q):
     """A quiz is {q, choices:[2-4 strings], answer:index, why}. Returns a list of problems (empty = fine)."""
     probs = []
@@ -798,6 +848,7 @@ def lint(d):
         extra = sorted(used - have)
         if extra:
             probs.append('%s: cues %s have nothing in scene.html' % (sd.name, extra))
+    warns.extend(takeaway_problems(d))
     if outline.get('scenes'):
         n_con = n_mov = 0
         for sc in outline['scenes']:
