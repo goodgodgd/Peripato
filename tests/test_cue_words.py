@@ -435,8 +435,8 @@ class OwnDecks(unittest.TestCase):
             (d / 'scenes' / 's00').mkdir(exist_ok=True)
             (d / 'scenes' / 's00' / 'scene.html').write_text('<section class="slide"><p>zero</p></section>')
             lessontool.deck(d)
-            sections = page.read_text(encoding='utf-8').split('<section')[1:]
-            seen.append((page.name, sections[n - 1].split('data-sid="')[1][:3]))
+            pages = page.read_text(encoding='utf-8').split('<script type="text/x-scene"')[1:]   # page n = n-th scene
+            seen.append((page.name, pages[n - 1].split('data-sid="')[1][:3]))
         with mock.patch.object(lessontool, 'chrome', chrome):
             lessontool.shots(d, ['s02'], quiet=True)
         self.assertEqual([sid for _, sid in seen], ['s02'])
@@ -444,8 +444,11 @@ class OwnDecks(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (d / 'build').glob('deck*.html')), ['deck.html'])   # own deck removed
 
     def test_sections_carry_their_scene_id(self):
+        # the page puts each scene in place with design/themes/shell/steps.js, which adds data-sid (like the player)
         d = lesson_dir(self, {'s01': {'lines': []}}, scenes={'s01': '<section class="slide"><p>one</p></section>'})
-        self.assertIn('<section data-sid="s01" class="slide">', lessontool.deck(d).read_text(encoding='utf-8'))
+        src = lessontool.deck(d).read_text(encoding='utf-8')
+        self.assertIn('<script type="text/x-scene" data-sid="s01"><section class="slide">', src)
+        self.assertIn('PeripatoScene.prep(', src)
 
 
 class ExitKeepsEntrance(unittest.TestCase):

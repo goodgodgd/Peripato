@@ -8,6 +8,7 @@
 
 - 시각은 `<audio>`가 쥐고 있다. `render()`가 `audio.currentTime`에서 장면·단계·자막을 계산한다(`app.js` 4–5행, 415–425행, 495–496행).
 - `applyStep(slide, step, quick)`는 단계가 **바뀔 때만** 다음 클래스를 토글한다. `data-in`은 step ≥ k이면 `.on`, `data-out`은 `.off`, `data-dim`은 `.dim`, `data-hl`은 `.hl`. 요소별 클래스일 뿐이다.
+- (2026-12-18) 단계가 요소에 하는 일(`PeripatoScene.state`), 움직임이 시작하는 단계(`playStep`), 장면 준비(`prep`: `data-sid`, 화살표 표식, 장면 폴더의 파일)는 `design/themes/shell/steps.js` 한 곳에 있다. 플레이어와 미리보기 덱(shots·썸네일·strip)이 같은 파일을 쓴다. 새 단계 속성은 여기에 더한다.
 - **단계 번호는 slide에 클래스나 속성으로 노출되지 않는다.** CSS가 "지금 몇 단계인가"를 직접 알 수 없다. 장면 안 시간(초)도 CSS에 없다. 단계는 이산값이고 단계 안의 연속 시간은 CSS에 전달되지 않는다.
 - 탐색(seek)이나 장면 전환 때는 `quick`로 `#stage`에 `.quick`을 잠깐 달아 전환을 끈다(제자리로 점프). 그 CSS는 `app.css`에 있다(확인 필요: `.quick` 규칙의 정확한 범위).
 - 전환은 `#stage .slide [data-in]{transition: opacity .45s, translate .45s}`(`app.css` 82행)다. 벽시계(wall-clock) 시간이라 오디오 배속과 무관하다.
