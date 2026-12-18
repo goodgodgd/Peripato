@@ -287,8 +287,10 @@ class LessonJson(unittest.TestCase):
         self.assertEqual((L['workspace'], L['session']), (None, None))
 
     def test_owner_only_fields_are_lesson_json_fields(self):
-        self.assertLessEqual(set(A.OWNER_ONLY), set(P.LESSON_JSON['']))
-        self.assertEqual(set(A.OWNER_ONLY), {'workspace', 'session'})
+        for name in A.OWNER_ONLY:
+            table, _, field = name.rpartition('.')
+            self.assertIn(field, P.LESSON_JSON[table])
+        self.assertEqual(set(A.OWNER_ONLY), {'workspace', 'session', 'series.plan'})
 
     def test_the_server_reads_only_fields_listed_for_it(self):
         d, L = self.package()
@@ -684,6 +686,7 @@ class Share(unittest.TestCase):
     def test_a_link_leaves_out_where_and_by_whom_a_lesson_was_made(self):
         f = self.data / 'rl-1' / 'build' / 'lesson.json'
         L = json.loads(f.read_text(encoding='utf-8')) | {'workspace': '2026.12.01_rl/episodes/01', 'session': 'sess-1'}
+        L['series'] = L['series'] | {'plan': 'atelier/2026.12.01_rl/series_plan.json'}
         f.write_text(json.dumps(L), encoding='utf-8')
         k = A.share_create({'series': 'rl'})['key']
         for path in ('api/lessons/rl-1', 'lessons/rl-1/build/lesson.json'):
@@ -691,9 +694,23 @@ class Share(unittest.TestCase):
                 shared = self.get(k, path).json()
                 self.assertEqual(shared['id'], 'rl-1')
                 self.assertFalse({'workspace', 'session'} & set(shared))
+                self.assertNotIn('plan', shared['series'])
+                self.assertEqual(shared['series']['id'], 'rl')
                 self.assertNotIn('sess-1', self.get(k, path).text)
+                self.assertNotIn('series_plan', self.get(k, path).text)
                 owner = self.http.get('/' + path).json()                    # the owner's pages: as packaged
                 self.assertEqual((owner['workspace'], owner['session']), ('2026.12.01_rl/episodes/01', 'sess-1'))
+                self.assertEqual(owner['series']['plan'], 'atelier/2026.12.01_rl/series_plan.json')
+
+    def test_a_link_opens_no_json_of_build_but_lesson_json(self):
+        build = self.data / 'rl-1' / 'build'
+        (build / 'lesson.new.json').write_text('{"workspace": "x"}', encoding='utf-8')     # a cut packaging leaves it
+        k = A.share_create({'series': 'rl'})['key']
+        self.assertEqual(self.get(k, 'lessons/rl-1/build/lesson.new.json'), 404)
+        self.assertEqual(self.http.get('/lessons/rl-1/build/lesson.new.json').status_code, 200)   # the owner still can
+        self.assertEqual(self.get(k, 'lessons/rl-1/build/lesson.json').json()['id'], 'rl-1')
+        (build / 'audio.m4a').write_bytes(b'audio')
+        self.assertEqual(self.get(k, 'lessons/rl-1/build/audio.m4a').content, b'audio')
 
     def test_a_link_opens_no_other_route_with_another_series(self):
         # every GET route the owner has, asked under a link of rl with slam's lesson: 404, except what a link is meant
