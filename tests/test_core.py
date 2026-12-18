@@ -15,7 +15,6 @@ sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 
 import lesson as lessontool  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
-from fastapi.routing import APIRoute  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 from peripato import app as A, package as P, resynth as RS, share as SH, store, voices as V  # noqa: E402
 
@@ -474,7 +473,7 @@ class Server(unittest.TestCase):
         self.lesson('slam', 'slam', 1, '2026-12-03')
         (self.data / 'broken' / 'build').mkdir(parents=True)
         (self.data / 'broken' / 'build' / 'lesson.json').write_text('{not json')
-        ser = A.library()['series']
+        ser = TestClient(A.app).get('/api/library').json()['series']
         self.assertEqual([s['id'] for s in ser], ['slam', 'rl'])            # newest first
         rl = ser[1]
         self.assertEqual([x['id'] for x in rl['lessons']], ['rl-b', 'rl-a'])  # by episode number, not by folder name
@@ -485,16 +484,17 @@ class Server(unittest.TestCase):
     def test_only_scenes_and_build_leave_a_lesson_folder(self):
         self.lesson('rl-1', 'rl', 1, '2026-12-01')
         (self.data / 'secret.json').write_text('{}')
-        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/scene.html').path).name, 'scene.html')
-        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'build/lesson.json').path).name, 'lesson.json')
+        http = TestClient(A.app)
+        get = lambda path: http.get('/lessons/rl-1/' + path)
+        self.assertEqual(get('scenes/s01/scene.html').text, '<section class="slide"></section>')
+        self.assertEqual(get('build/lesson.json').json()['id'], 'rl-1')
         (self.data / 'rl-1' / 'scenes' / 's01' / 'shot.png').write_bytes(b'png')     # a scene's own image
-        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/shot.png').path).name, 'shot.png')
-        for path in ('outline.json', '../secret.json', 'scenes/../outline.json', 'build/nope.json'):
-            with self.subTest(path=path), self.assertRaises(HTTPException) as e:
-                A.lesson_file('rl-1', path)
-            self.assertEqual(e.exception.status_code, 404)
-        with self.assertRaises(HTTPException):
-            A.lesson('nope')
+        self.assertEqual(get('scenes/s01/shot.png').content, b'png')
+        for path in ('outline.json', '%2e%2e/secret.json', 'scenes/%2e%2e/outline.json', 'build/nope.json'):
+            with self.subTest(path=path):
+                self.assertEqual(get(path).status_code, 404)
+        self.assertEqual(http.get('/api/lessons/nope').status_code, 404)
+        self.assertEqual(http.get('/api/lessons/rl-1').json()['id'], 'rl-1')
 
 
 class Share(unittest.TestCase):
@@ -562,16 +562,16 @@ class Share(unittest.TestCase):
         fill = {'lid': 'slam-1', 'path': 'build/lesson.json', 'eid': 'supertonic', 'vid': 'F1'}
         meant = {'/', '/index.html', '/api/library'}
         seen = 0
-        for r in A.app.routes:
-            if not isinstance(r, APIRoute) or 'GET' not in r.methods or r.path.startswith('/share'):
+        for route, ops in A.app.openapi()['paths'].items():          # every route, also those of included routers
+            if 'get' not in ops or route.startswith('/share'):
                 continue
-            path = r.path
+            path = route
             for name, v in fill.items():
-                path = path.replace('{%s:path}' % name, v).replace('{%s}' % name, v)
+                path = path.replace('{%s}' % name, v)
             self.assertNotIn('{', path, 'a new path parameter: give it a value in fill')
             got = self.get(k, path.lstrip('/'))
-            with self.subTest(route=r.path):
-                if r.path in meant:
+            with self.subTest(route=route):
+                if route in meant:
                     self.assertEqual(got.status_code, 200)
                     self.assertNotIn('slam', got.text)
                 else:
@@ -616,7 +616,7 @@ class Share(unittest.TestCase):
         self.assertEqual(SH.FILE.read_text(), broken)           # the old links are still there to repair
         # what a page is told: the owner gets the file and the reason; a share link, no paths. Also when the server
         # runs under a root path (uvicorn --root-path): the request path then starts with it, not with /share/
-        for root in ('',):
+        for root in ('', '/peripato'):
             http = TestClient(A.app, root_path=root, raise_server_exceptions=False)
             with self.subTest(root=root), self.assertLogs('peripato', 'ERROR'):
                 r = http.get(root + '/api/shares?series=rl')
