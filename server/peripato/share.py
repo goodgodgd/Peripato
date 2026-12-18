@@ -6,7 +6,9 @@ it is random and unguessable, and revoking a link deletes its key at once.
 
 The links live in data/shares.json:  {"<key>": {"series": "<series id>", "created": "<ISO time>"}}
 """
-import datetime, json, os, pathlib, re, secrets
+import datetime, os, pathlib, re, secrets
+
+from . import store
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FILE = pathlib.Path(os.environ.get('PERIPATO_SHARES') or ROOT / 'data' / 'shares.json')
@@ -14,18 +16,11 @@ KEY_RE = re.compile(r'^[A-Za-z0-9_-]{16,64}$')
 
 
 def _read():
-    try:
-        d = json.loads(FILE.read_text(encoding='utf-8'))
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return store.read(FILE, {})   # a broken file raises store.BrokenFile: never read as "no links" and written over
 
 
 def _write(d):
-    FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = FILE.with_suffix('.part')
-    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
-    tmp.replace(FILE)
+    store.write(FILE, d)
 
 
 def links(series=None):

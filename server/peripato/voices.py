@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / 'server' / 'tts' / 'common'))
 import voicebank as VB  # noqa: E402
 sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 from lesson import speakable  # noqa: E402,F401  (the text the TTS gets; callers here use V.speakable)
+from peripato import store  # noqa: E402
 ENGINES = ROOT / 'server' / 'tts' / 'engines.json'
 SAMPLES = ROOT / 'data' / 'voices'
 SETTINGS = pathlib.Path(os.environ.get('PERIPATO_SETTINGS') or ROOT / 'data' / 'settings.json')
@@ -72,7 +73,7 @@ def _read(p, default):
 def hidden():
     """Voices the owner deleted on the settings page. Only hidden: bank clips and voicebank.json stay as they are,
     so taking an entry out of this list brings the voice back."""
-    return set(_read(SETTINGS, {}).get('hidden') or [])
+    return set(store.read(SETTINGS, {}).get('hidden') or [])
 
 
 def engines():
@@ -114,7 +115,7 @@ def _known(eid, vid):
 
 def settings():
     """Saved narrator voices; a voice that is no longer offered falls back to the default."""
-    s = _read(SETTINGS, {})
+    s = store.read(SETTINGS, {})   # broken: store.BrokenFile, not the default voices (that would re-voice every lesson)
     v = dict(DEFAULT)
     v.update({k: x for k, x in (s.get('voices') or {}).items() if k in DEFAULT and _known(x.get('engine'), x.get('voice'))})
     return {'voices': v}
@@ -128,15 +129,9 @@ def save_settings(body):
                 raise KeyError('unknown voice %s/%s' % (x['engine'], x['voice']))
             ins = x.get('instructions') if not voice_meta(x['engine'], x['voice']).get('bank') else None
             cur['voices'][k] = {'engine': x['engine'], 'voice': x['voice'], **({'instructions': ins} if ins else {})}
-    _write(dict(_read(SETTINGS, {}), voices=cur['voices']))
+    store.write(SETTINGS, dict(store.read(SETTINGS, {}), voices=cur['voices']))
     return cur
 
-
-def _write(s):
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SETTINGS.with_suffix('.part')
-    tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding='utf-8')
-    tmp.replace(SETTINGS)
 
 
 def delete_voice(eid, vid):
@@ -146,9 +141,9 @@ def delete_voice(eid, vid):
     used = [k for k, x in settings()['voices'].items() if x['engine'] == eid and x['voice'] == vid]
     if used:
         raise ValueError(used)
-    s = _read(SETTINGS, {})
+    s = store.read(SETTINGS, {})
     s['hidden'] = sorted(set(s.get('hidden') or []) | {'%s/%s' % (eid, vid)})
-    _write(s)
+    store.write(SETTINGS, s)
 
 
 def voice_meta(eid, vid):

@@ -229,7 +229,7 @@ async function tryUrl(body){
 }
 async function settingsView(){
   document.title = '설정 · Peripato';
-  const data = await fetch('api/voices', {cache:'no-store'}).then(r => r.json());
+  const data = await fetch('api/voices', {cache:'no-store'}).then(async r => { if(!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status); return r.json(); });   // e.g. a broken settings.json: show why
   const sel = JSON.parse(JSON.stringify(data.settings.voices));
   const tries = data.lines || [];
   let tab = store.get('vtab', 'peri'), eng = 'all';
