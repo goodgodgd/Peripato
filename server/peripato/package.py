@@ -37,7 +37,7 @@ SR = 44100
 # 2026-12-18 lack workspace and session.
 # "-" = nobody reads it yet. tests/test_core.py LessonJson checks package() against it and records what the server
 # reads; tests/test_player.py PlayerReads records what the player reads. A new field or a new reader: add it here.
-# Owner only: share links get lesson.json without the fields app.py OWNER_ONLY names (workspace, session).
+# Owner only: share links get lesson.json without the fields app.py OWNER_ONLY names (workspace, session, series.plan).
 LESSON_JSON = {
     '': {
         'id': (True, 'server', 'lesson id: data/lessons/<id>/ (outline.json id, else from the folder name)'),

@@ -81,9 +81,17 @@ def visible(sc, lid):
 # the read routes, mounted twice (below): as they are for the owner, and under /share/{key} for a link
 view = APIRouter()
 
-# lesson.json fields only the owner gets (package.py LESSON_JSON): where the lesson was made and by which session.
-# A share link's lesson.json leaves them out, by either way it is read (api/lessons, lessons/<id>/build/lesson.json).
-OWNER_ONLY = ('workspace', 'session')
+# lesson.json fields only the owner gets (package.py LESSON_JSON): where the lesson was made, by which session, and
+# (in "series") the series plan file's path. A share link's lesson.json leaves them out, by either way it is read
+# (api/lessons, lessons/<id>/build/lesson.json).
+OWNER_ONLY = ('workspace', 'session', 'series.plan')
+
+
+def for_link(L):
+    out = {k: v for k, v in L.items() if k not in OWNER_ONLY}
+    if isinstance(out.get('series'), dict):
+        out['series'] = {k: v for k, v in out['series'].items() if 'series.' + k not in OWNER_ONLY}
+    return out
 
 
 @view.get('/api/library')
@@ -113,7 +121,7 @@ def lesson(lid: str, sc=Depends(scope)):
     if '/' in lid or not f.exists() or not visible(sc, lid):
         raise HTTPException(404)
     L = json.loads(f.read_text(encoding='utf-8'))
-    return JSONResponse(L if sc is None else {k: v for k, v in L.items() if k not in OWNER_ONLY})
+    return JSONResponse(L if sc is None else for_link(L))
 
 
 @view.get('/lessons/{lid}/{path:path}')
@@ -122,7 +130,9 @@ def lesson_file(lid: str, path: str, sc=Depends(scope)):
     f = (base / path).resolve()
     if not (f.is_relative_to(base / 'scenes') or f.is_relative_to(base / 'build')) or not f.is_file() or not visible(sc, lid):
         raise HTTPException(404)
-    if sc is not None and f == (base / 'build' / 'lesson.json').resolve():
+    if sc is not None and f.suffix == '.json':      # a link gets lesson.json (without the owner's fields), no other json
+        if f != (base / 'build' / 'lesson.json').resolve():   # (a cut packaging leaves build/lesson.new.json)
+            raise HTTPException(404)
         return lesson(lid, sc)
     return FileResponse(f, headers={'Cache-Control': 'no-cache'})
 
