@@ -32,7 +32,9 @@ from peripato import align, voices as V  # noqa: E402
 SR = 44100
 
 # lesson.json, the contract between this packager, the server (app.py: library and lesson routes, resynth.py) and the
-# player (player/app.js, clock.js). Per place in the file: field -> (every lesson has it, who reads it, meaning).
+# player (player/app.js, clock.js). Per place in the file: field -> (always written, who reads it, meaning).
+# "Always written": every lesson this packager makes has the key (its value may be null); lessons packaged before
+# 2026-12-18 lack workspace and session.
 # "-" = nobody reads it yet. tests/test_core.py LessonJson checks package() against it and records what the server
 # reads; tests/test_player.py PlayerReads records what the player reads. A new field or a new reader: add it here.
 LESSON_JSON = {
@@ -52,8 +54,8 @@ LESSON_JSON = {
         'audio': (True, 'player', 'the one audio track, relative to the lesson folder (build/audio.m4a)'),
         'duration': (True, 'server player', 'length of the track in seconds'),
         'scenes': (True, 'server player', 'pages in order: see "scenes[]"'),
-        'workspace': (False, '-', 'the episode folder relative to atelier/ (sources, notes, the session), or null'),
-        'session': (False, '-', 'the Claude session that wrote the lesson (outline.json session; claude --resume), or null'),
+        'workspace': (True, '-', 'the episode folder relative to atelier/ (sources, notes, the session), or null'),
+        'session': (True, '-', 'the Claude session that wrote the lesson (outline.json session; claude --resume), or null'),
     },
     'series': {
         'id': (True, 'server', 'series id (series board #/s/<id>)'),

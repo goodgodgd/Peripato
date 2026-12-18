@@ -247,6 +247,23 @@ class LessonJson(unittest.TestCase):
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
             return d, P.package(d, do_thumbs=False)
 
+    def test_always_written_means_every_lesson_has_it(self):
+        # a lesson with nothing optional (no takeaway, quiz, series or session in outline.json, voices without
+        # instructions) has exactly the fields marked always written, place by place
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / 'plain'
+        d.mkdir()
+        write_lesson(d, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        with mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
+            L = P.package(d, do_thumbs=False)
+        got = set(json_paths(L))
+        for at, fs in P.LESSON_JSON.items():
+            if at != 'scenes[].quiz':
+                with self.subTest(at=at):
+                    self.assertEqual({k for a, k in got if a == at}, {k for k, (always, _, _) in fs.items() if always})
+
     def test_the_packager_writes_the_documented_fields(self):
         _, L = self.package()
         got = set(json_paths(L))
