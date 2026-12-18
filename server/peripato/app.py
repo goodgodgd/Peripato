@@ -26,6 +26,7 @@ from fastapi.staticfiles import StaticFiles
 mimetypes.add_type('application/manifest+json', '.webmanifest')   # home-screen shortcut: name and icon
 # The shortcut's manifest and icons. pwa/ is public at the Hub (murmur-app.toml): a phone fetches the manifest without the login cookie.
 PWA = {'pwa/' + n for n in ('manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png')}
+PLAYER_FILES = ('app.js', 'clock.js', 'app.css')   # what index.html loads from player/: content-hashed, also on share links
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))
@@ -141,7 +142,7 @@ def share_get(key: str, path: str):
     s = shared_series(key)
     if path in ('', 'index.html'):
         return index()
-    if path in ('app.js', 'app.css') or path in PWA:
+    if path in PLAYER_FILES or path in PWA:
         return FileResponse(PLAYER / path, headers={'Cache-Control': 'no-cache'})
     if path == 'api/library':
         return {'series': [s], 'shared': True}
@@ -239,8 +240,8 @@ def index():
     """The page names app.js/app.css with a content hash, so a phone that cached the old files must fetch the new ones.
     (Chromium's reload re-checks only the page, not the files it loads.)"""
     html = (PLAYER / 'index.html').read_text(encoding='utf-8')
-    for name, f in (('app.js', PLAYER / 'app.js'), ('app.css', PLAYER / 'app.css'),
-                    ('themes/shell/steps.js', THEMES / 'shell' / 'steps.js')):   # the scene rules, shared with previews
+    for name, f in [(n, PLAYER / n) for n in PLAYER_FILES] + [
+                    ('themes/shell/steps.js', THEMES / 'shell' / 'steps.js')]:   # the scene rules, shared with previews
         v = hashlib.sha1(f.read_bytes()).hexdigest()[:10]
         html = html.replace('"%s"' % name, '"%s?v=%s"' % (name, v))
     return Response(html, media_type='text/html', headers={'Cache-Control': 'no-cache'})

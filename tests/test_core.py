@@ -331,14 +331,78 @@ class SceneSteps(unittest.TestCase):
         self.assertEqual(got, [3, 0, 0, 0])   # its data-play; none: the scene start; one outside the scene does not count
 
 
-def scene_js(expr):
-    """Evaluate expr with S = design/themes/shell/steps.js (the scene rules the player and the previews share)."""
+def node_js(path, expr, name):
+    """Evaluate expr in node with `name` = the browser file at path (it exports itself to node too)."""
     node = shutil.which('node')
     if not node:
         raise unittest.SkipTest('node not installed')
-    code = 'const S = require(%s); console.log(JSON.stringify(%s));' % (
-        json.dumps(str(ROOT / 'design' / 'themes' / 'shell' / 'steps.js')), expr)
+    code = 'const %s = require(%s); console.log(JSON.stringify(%s));' % (name, json.dumps(str(path)), expr)
     return json.loads(subprocess.run([node, '-e', code], capture_output=True, text=True, check=True).stdout)
+
+
+def scene_js(expr):
+    """Evaluate expr with S = design/themes/shell/steps.js (the scene rules the player and the previews share)."""
+    return node_js(ROOT / 'design' / 'themes' / 'shell' / 'steps.js', expr, 'S')
+
+
+def clock_js(expr):
+    """Evaluate expr with C = player/clock.js (audio time -> page, step, line in the watch view)."""
+    return node_js(ROOT / 'player' / 'clock.js', expr, 'C')
+
+
+# two pages: page 1 from 0 s, steps 1 and 2 at 2 s and 5 s, and step 3 at 6 s keeping step 2's framing; page 2 from 15 s
+CLOCK = json.dumps([
+    {'t0': 0, 't1': 15, 'cues': [{'t': 0, 'step': 0}, {'t': 2, 'step': 1}, {'t': 5, 'step': 2}, {'t': 6, 'step': 3}],
+     'lines': [{'t0': 0.5, 't1': 4}, {'t0': 4.5, 't1': 14}]},
+    {'t0': 15, 't1': 30, 'cues': [{'t': 16, 'step': 1}], 'lines': []}])
+
+
+class PlayerClock(unittest.TestCase):
+    """Where the watch view is at audio time t (player/clock.js): the page, the cue and step, the line and its subtitle
+    chunk, when a step's motion starts and where a camera or pan move began. A time a hair (1 ms) before a start counts
+    as started: seeks and the packager's rounding land there."""
+
+    def at(self, expr):
+        return clock_js('(() => { const P = %s; return %s; })()' % (CLOCK, expr))
+
+    def test_page_at_a_time(self):
+        self.assertEqual(self.at('[-1, 0, 14.9, 15 - 1e-3, 15, 99].map(t => C.sceneAt(P, t))'), [0, 0, 0, 1, 1, 1])
+
+    def test_cue_and_step_at_a_time(self):
+        self.assertEqual(self.at('[1.99, 2 - 1e-3, 5 - 1e-3, 7].map(t => [C.cueAt(P[0], t), C.stepAt(P[0], t)])'),
+                         [[0, 0], [1, 1], [2, 2], [3, 3]])
+        self.assertEqual(self.at('[C.cueAt(P[1], 15), C.stepAt(P[1], 15), C.stepAt(P[1], 16)]'), [-1, 0, 1])  # before its first cue: step 0
+
+    def test_line_at_a_time(self):
+        self.assertEqual(self.at('[0.49, 0.5 - 1e-3, 4.2, 4.5, 14.5].map(t => C.lineAt(P[0], t))'), [-1, 0, 0, 1, 1])
+        self.assertEqual(self.at('C.lineAt(P[1], 20)'), -1)
+
+    def test_when_a_steps_motion_starts(self):
+        # step k starts at the first cue that reaches it; no step (0) is the page start; a step no cue reaches never starts
+        self.assertEqual(self.at('[0, 1, 2, 3, 4].map(k => C.playStart(P[0], k))'), [0, 2, 5, 6, None])  # Infinity -> null in JSON
+        self.assertEqual(self.at('C.playStart(P[1], 0)'), 15)
+
+    def test_a_move_starts_where_the_framing_last_changed(self):
+        # steps 2 and 3 share a framing: at step 3 the move still runs from step 2's cue; a new framing starts its own
+        self.assertEqual(self.at('[3, 2, 1, -1].map(i => C.runStart(P[0], i, (a, b) => a >= 2 && b >= 2))'), [2, 2, 1, -1])
+        self.assertEqual(self.at('C.runStart(P[0], 3, () => true)'), 0)    # nothing changes: back to the first cue
+
+    def test_subtitle_chunks(self):
+        short = 'a short line'
+        self.assertEqual(clock_js('C.chunks(%s)' % json.dumps(short)), [short])
+        long = '첫째 마디는 여기까지 이어지는 말입니다, 둘째 마디도 꽤 길게 이어지는 말입니다. 셋째 마디는 짧습니다.'
+        got = clock_js('C.chunks(%s)' % json.dumps(long))
+        self.assertGreater(len(got), 1)
+        self.assertTrue(all(len(c) <= 46 for c in got), got)
+        self.assertEqual(' '.join(got), long)                              # split at clause ends, nothing lost
+        # clauses are joined while the chunk stays within 46 characters (exactly 46 still fits), then a new one starts
+        a, b = 'a' * 20 + ', ', 'b' * 22 + ', '
+        self.assertEqual(clock_js('C.chunks(%s)' % json.dumps(a + b + 'ccccc')), [(a + b).strip(), 'ccccc'])
+
+    def test_subtitle_chunk_shown_at_a_time(self):
+        # a line's time is split evenly between its chunks; before the line or past its end it stays on the first or last
+        self.assertEqual(clock_js('[9.999, 10, 12.4, 12.5, 14.99, 20].map(t => C.chunkAt({t0: 10, t1: 15}, 2, t))'),
+                         [0, 0, 0, 1, 1, 1])
 
 
 ASSET_CASES = [
@@ -522,6 +586,17 @@ class Share(unittest.TestCase):
         key = A.share_create({'series': 'rl'})['key']
         self.assertTrue(str(A.share_get(key, 'themes/shell/steps.js').path).endswith('steps.js'))
         self.assertRegex(A.index().body.decode(), r'"themes/shell/steps\.js\?v=[0-9a-f]{10}"')   # a deploy reaches phones
+
+    def test_a_link_gets_every_player_file_the_page_loads(self):
+        # each local script and stylesheet index.html names is content-hashed and served under the share link too
+        key = A.share_create({'series': 'rl'})['key']
+        page = A.index().body.decode()
+        local = re.findall(r'(?:src|href)="(?!https?:|pwa/)([^"?]+)\?v=[0-9a-f]{10}"', page)
+        self.assertIn('clock.js', local)
+        self.assertEqual(re.findall(r'(?:src|href)="(?!https?:|pwa/)([^"?]+)"', page), [])   # none left unhashed
+        for f in local:
+            with self.subTest(f=f):
+                self.assertEqual(pathlib.Path(A.share_get(key, f).path).name, f.split('/')[-1])
 
     def test_unknown_or_malformed_keys_open_nothing(self):
         A.share_create({'series': 'rl'})
