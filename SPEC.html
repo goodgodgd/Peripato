@@ -944,7 +944,7 @@ footer{margin-top:60px;color:var(--faint);font-size:12.5px;border-top:1px solid 
       <ul style="margin:0;padding-left:18px;font-size:14px">
         <li><b>Hub 문</b> (Murmur V2-125): <code>murmur-app.toml</code>의 <code>public = ["share/"]</code>에 따라 Hub가 <code>/peripato/share/…</code>의 GET·HEAD만 로그인 없이 넘깁니다. <code>.</code>·<code>..</code> 조각이 든 경로는 막습니다. 다른 경로(설정, 목소리, 재합성, 공유 관리 API)는 계속 토큰 로그인이 필요합니다.</li>
         <li><b>키</b>: <code>secrets.token_urlsafe(12)</code>(96비트, 16자). <code>data/shares.json</code>에 <code>{key: {series, created}}</code>로 둡니다. 강의마다 하나이고, "링크 끊기"는 키를 지워 곧바로 404가 되게 합니다. 다시 만들면 새 키가 나옵니다.</li>
-        <li><b>서버</b> (<code>server/peripato/share.py</code>, <code>app.py</code>의 <code>/share/{key}/…</code>): 그 키의 시리즈만 담은 <code>api/library</code>, 그 시리즈 편들의 <code>api/lessons/…</code>와 <code>scenes/</code>·<code>build/</code> 파일, 플레이어(<code>index.html</code>과 그것이 부르는 <code>app.js</code>·<code>clock.js</code>·<code>app.css</code>, <code>app.py</code>의 <code>PLAYER_FILES</code>), 테마 CSS만 내줍니다. 나머지는 404입니다.</li>
+        <li><b>서버</b> (<code>server/peripato/share.py</code>, <code>app.py</code>의 <code>/share/{key}/…</code>): 주인 화면의 읽기 라우트(<code>view</code>)를 <code>/share/{key}</code> 아래에 한 번 더 붙이고, 의존성 <code>scope</code>가 키로 볼 수 있는 시리즈를 정합니다(2026-12-18). 그래서 그 키의 시리즈만 담은 <code>api/library</code>, 그 시리즈 편들의 <code>api/lessons/…</code>와 <code>scenes/</code>·<code>build/</code> 파일, 플레이어(<code>index.html</code>과 그것이 부르는 <code>app.js</code>·<code>clock.js</code>·<code>app.css</code>, <code>app.py</code>의 <code>PLAYER_FILES</code>), 테마 CSS만 내줍니다. 나머지는 404입니다.</li>
       </ul></div>
     <div class="panel"><h4 style="margin-top:0">화면</h4>
       <ul style="margin:0;padding-left:18px;font-size:14px">

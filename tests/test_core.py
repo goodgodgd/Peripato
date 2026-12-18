@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 
 import lesson as lessontool  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
-from starlette.requests import Request  # noqa: E402
+from starlette.testclient import TestClient  # noqa: E402
 from peripato import app as A, package as P, resynth as RS, share as SH, store, voices as V  # noqa: E402
 
 VOICES = {'peri': {'engine': 'supertonic', 'voice': 'F1'}, 'pato': {'engine': 'supertonic', 'voice': 'M1'}}
@@ -473,7 +473,7 @@ class Server(unittest.TestCase):
         self.lesson('slam', 'slam', 1, '2026-12-03')
         (self.data / 'broken' / 'build').mkdir(parents=True)
         (self.data / 'broken' / 'build' / 'lesson.json').write_text('{not json')
-        ser = A.library()['series']
+        ser = TestClient(A.app).get('/api/library').json()['series']
         self.assertEqual([s['id'] for s in ser], ['slam', 'rl'])            # newest first
         rl = ser[1]
         self.assertEqual([x['id'] for x in rl['lessons']], ['rl-b', 'rl-a'])  # by episode number, not by folder name
@@ -484,36 +484,39 @@ class Server(unittest.TestCase):
     def test_only_scenes_and_build_leave_a_lesson_folder(self):
         self.lesson('rl-1', 'rl', 1, '2026-12-01')
         (self.data / 'secret.json').write_text('{}')
-        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/scene.html').path).name, 'scene.html')
-        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'build/lesson.json').path).name, 'lesson.json')
+        http = TestClient(A.app)
+        get = lambda path: http.get('/lessons/rl-1/' + path)
+        self.assertEqual(get('scenes/s01/scene.html').text, '<section class="slide"></section>')
+        self.assertEqual(get('build/lesson.json').json()['id'], 'rl-1')
         (self.data / 'rl-1' / 'scenes' / 's01' / 'shot.png').write_bytes(b'png')     # a scene's own image
-        self.assertEqual(pathlib.Path(A.lesson_file('rl-1', 'scenes/s01/shot.png').path).name, 'shot.png')
-        for path in ('outline.json', '../secret.json', 'scenes/../outline.json', 'build/nope.json'):
-            with self.subTest(path=path), self.assertRaises(HTTPException) as e:
-                A.lesson_file('rl-1', path)
-            self.assertEqual(e.exception.status_code, 404)
-        with self.assertRaises(HTTPException):
-            A.lesson('nope')
+        self.assertEqual(get('scenes/s01/shot.png').content, b'png')
+        for path in ('outline.json', '%2e%2e/secret.json', 'scenes/%2e%2e/outline.json', 'build/nope.json'):
+            with self.subTest(path=path):
+                self.assertEqual(get(path).status_code, 404)
+        self.assertEqual(http.get('/api/lessons/nope').status_code, 404)
+        self.assertEqual(http.get('/api/lessons/rl-1').json()['id'], 'rl-1')
 
 
 class Share(unittest.TestCase):
-    """A share link opens one 강의 read-only: its series, its lessons' scenes and build, the player and themes."""
+    """A share link opens one 강의 read-only: its series, its lessons' scenes and build, the player and themes.
+    Seen over HTTP, as the Hub passes it on (GET under /share/<key>/), so the checks hold however the routes are made."""
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.data = pathlib.Path(tmp.name) / 'lessons'
         self.data.mkdir()
-        for p in (mock.patch.object(A, 'DATA', self.data), mock.patch.object(SH, 'FILE', pathlib.Path(tmp.name) / 'shares.json')):
+        for p in (mock.patch.object(A, 'DATA', self.data), mock.patch.object(SH, 'FILE', pathlib.Path(tmp.name) / 'shares.json'),
+                  mock.patch.object(V, 'SETTINGS', pathlib.Path(tmp.name) / 'settings.json')):
             p.start()
             self.addCleanup(p.stop)
         for lid, ser, i in (('rl-1', 'rl', 1), ('rl-2', 'rl', 2), ('slam-1', 'slam', 1)):
             Server.lesson(self, lid, ser, i, '2026-12-0%d' % i)
+        self.http = TestClient(A.app)
 
     def get(self, key, path):
-        try:
-            return A.share_get(key, path)
-        except HTTPException as e:
-            return e.status_code
+        """GET /share/<key>/<path>: the response (status 200), else its status code."""
+        r = self.http.get('/share/%s/%s' % (key, path))
+        return r if r.status_code == 200 else r.status_code
 
     def test_one_link_per_series_and_revoking_closes_it(self):
         a = A.share_create({'series': 'rl'})
@@ -523,28 +526,70 @@ class Share(unittest.TestCase):
         self.assertEqual([x['key'] for x in A.shares('rl')['links']], [a['key']])
         with self.assertRaises(HTTPException):
             A.share_create({'series': 'nope'})
-        self.assertEqual(self.get(a['key'], 'api/library')['series'][0]['id'], 'rl')
+        self.assertEqual(self.get(a['key'], 'api/library').json()['series'][0]['id'], 'rl')
         A.share_revoke(a['key'])
         self.assertEqual(self.get(a['key'], 'api/library'), 404)
+        self.assertEqual(self.get(a['key'], ''), 404)
         self.assertEqual(A.shares('rl')['links'], [])
         with self.assertRaises(HTTPException):
             A.share_revoke(a['key'])
 
     def test_a_link_lets_out_only_its_own_series(self):
         k = A.share_create({'series': 'rl'})['key']
-        lib = self.get(k, 'api/library')
+        lib = self.get(k, 'api/library').json()
         self.assertEqual([s['id'] for s in lib['series']], ['rl'])
+        self.assertEqual(lib['shared'], True)
         self.assertEqual([x['id'] for x in lib['series'][0]['lessons']], ['rl-1', 'rl-2'])
-        self.assertEqual(self.get(k, 'api/lessons/rl-2').status_code, 200)
-        self.assertEqual(pathlib.Path(self.get(k, 'lessons/rl-1/scenes/s01/scene.html').path).name, 'scene.html')
-        self.assertEqual(self.get(k, 'index.html').media_type, 'text/html')
-        self.assertEqual(pathlib.Path(self.get(k, 'app.js').path).name, 'app.js')
-        self.assertEqual(pathlib.Path(self.get(k, 'themes/base.css').path).name, 'base.css')
-        for path in ('api/lessons/slam-1', 'lessons/slam-1/build/lesson.json', 'lessons/rl-1/outline.json',
-                     'lessons/rl-1/../slam-1/build/lesson.json', 'themes/../../CLAUDE.md', 'api/voices',
-                     'api/settings', 'api/shares', 'voices/x.wav', 'api/lessons/rl-1/x'):
+        self.assertEqual(self.get(k, 'api/lessons/rl-2').json()['id'], 'rl-2')
+        self.assertEqual(self.get(k, 'lessons/rl-1/scenes/s01/scene.html').text, '<section class="slide"></section>')
+        for path in ('', 'index.html'):
+            with self.subTest(path=path):
+                self.assertIn('<script src="app.js?v=', self.get(k, path).text)
+        self.assertIn('Peripato', self.get(k, 'app.js').text)
+        self.assertIn('--', self.get(k, 'themes/base.css').text)
+        self.assertEqual(self.http.get('/share/%s' % k, follow_redirects=False).headers['location'], '/share/%s/' % k)
+        for path in ('api/lessons/slam-1', 'lessons/slam-1/build/lesson.json', 'lessons/slam-1/scenes/s01/scene.html',
+                     'lessons/rl-1/outline.json', 'lessons/rl-1/%2e%2e/slam-1/build/lesson.json', 'themes/%2e%2e/%2e%2e/CLAUDE.md',
+                     'api/voices', 'api/settings', 'api/shares?series=slam', 'api/resynth', 'voices/x.wav',
+                     'api/lessons/rl-1/x', 'settings', 'nope.js', 'pwa/nope.png'):
             with self.subTest(path=path):
                 self.assertEqual(self.get(k, path), 404)
+
+    def test_a_link_opens_no_other_route_with_another_series(self):
+        # every GET route the owner has, asked under a link of rl with slam's lesson: 404, except what a link is meant
+        # to open (the page, its series, the player files, themes, home-screen icons); a route added later is covered too
+        k = A.share_create({'series': 'rl'})['key']
+        fill = {'lid': 'slam-1', 'path': 'build/lesson.json', 'eid': 'supertonic', 'vid': 'F1'}
+        meant = {'/', '/index.html', '/api/library'}
+        seen = 0
+        for route, ops in A.app.openapi()['paths'].items():          # every route, also those of included routers
+            if 'get' not in ops or route.startswith('/share'):
+                continue
+            path = route
+            for name, v in fill.items():
+                path = path.replace('{%s}' % name, v)
+            self.assertNotIn('{', path, 'a new path parameter: give it a value in fill')
+            got = self.get(k, path.lstrip('/'))
+            with self.subTest(route=route):
+                if route in meant:
+                    self.assertEqual(got.status_code, 200)
+                    self.assertNotIn('slam', got.text)
+                else:
+                    self.assertEqual(got, 404)
+            seen += 1
+        self.assertGreater(seen, 8)
+
+    def test_a_link_writes_nothing(self):
+        # the Hub passes only GET and HEAD under share/; the server itself has no other method there either
+        k = A.share_create({'series': 'rl'})['key']
+        before = SH.FILE.read_text()
+        for method, path, body in (('POST', 'api/shares', {'series': 'slam'}), ('DELETE', 'api/shares/' + k, None),
+                                   ('PUT', 'api/settings', {}), ('POST', 'api/resynth', {}), ('POST', 'api/tts/try', {'text': 'a'})):
+            with self.subTest(method=method, path=path):
+                r = self.http.request(method, '/share/%s/%s' % (k, path), json=body)
+                self.assertIn(r.status_code, (404, 405))
+        self.assertEqual(SH.FILE.read_text(), before)
+        self.assertFalse(V.SETTINGS.exists())
 
     def test_home_screen_icon_is_served_on_both_paths(self):
         """A phone's "add to home screen" reads the manifest (pwa/, public at the Hub); every icon it names must load, also under a share link."""
@@ -558,8 +603,9 @@ class Share(unittest.TestCase):
         for src in ['manifest.webmanifest'] + [i['src'] for i in man['icons']]:
             with self.subTest(src=src):
                 self.assertFalse(src.startswith('/'))                    # the Hub puts /peripato in front
-                self.assertTrue((A.PLAYER / 'pwa' / src).is_file())
-                self.assertEqual(pathlib.Path(self.get(k, 'pwa/' + src).path).name, src)
+                want = (A.PLAYER / 'pwa' / src).read_bytes()
+                self.assertEqual(self.http.get('/pwa/' + src).content, want)
+                self.assertEqual(self.get(k, 'pwa/' + src).content, want)
 
     def test_a_broken_links_file_is_reported_and_never_written_over(self):
         A.share_create({'series': 'rl'})
@@ -567,42 +613,45 @@ class Share(unittest.TestCase):
         SH.FILE.write_text(broken)
         with self.assertRaises(store.BrokenFile):
             A.share_create({'series': 'slam'})
-        with self.assertRaises(store.BrokenFile):
-            A.share_get('A' * 16, 'api/library')
         self.assertEqual(SH.FILE.read_text(), broken)           # the old links are still there to repair
-        with self.assertRaises(store.BrokenFile) as e:
-            SH.links()
-        def told(path):                                         # what the page is told
-            req = Request({'type': 'http', 'method': 'GET', 'path': path, 'query_string': b'', 'headers': [],
-                           'scheme': 'http', 'server': ('test', 80)})
-            with self.assertLogs('peripato', 'ERROR'):
-                r = A.app.exception_handlers[store.BrokenFile](req, e.exception)
-            self.assertEqual(r.status_code, 500)
-            return json.loads(r.body)['detail']
-        self.assertIn('shares.json is not valid JSON', told('/api/shares'))
-        self.assertEqual(told('/share/%s/api/library' % ('A' * 16)), 'server data file is broken')   # no paths out
+        # what a page is told: the owner gets the file and the reason; a share link, no paths. Also when the server
+        # runs under a root path (uvicorn --root-path): the request path then starts with it, not with /share/
+        for root in ('', '/peripato'):
+            http = TestClient(A.app, root_path=root, raise_server_exceptions=False)
+            with self.subTest(root=root), self.assertLogs('peripato', 'ERROR'):
+                r = http.get(root + '/api/shares?series=rl')
+                self.assertEqual(r.status_code, 500)
+                self.assertIn('shares.json is not valid JSON', r.json()['detail'])
+            for path in ('api/library', '', 'lessons/rl-1/build/lesson.json'):
+                with self.subTest(root=root, path=path), self.assertLogs('peripato', 'ERROR'):
+                    r = http.get('%s/share/%s/%s' % (root, 'A' * 16, path))
+                    self.assertEqual((r.status_code, r.json()['detail']), (500, 'server data file is broken'))
+        self.assertEqual(SH.FILE.read_text(), broken)
 
     def test_a_link_gets_the_scene_rules_the_player_needs(self):
         key = A.share_create({'series': 'rl'})['key']
-        self.assertTrue(str(A.share_get(key, 'themes/shell/steps.js').path).endswith('steps.js'))
-        self.assertRegex(A.index().body.decode(), r'"themes/shell/steps\.js\?v=[0-9a-f]{10}"')   # a deploy reaches phones
+        self.assertEqual(self.get(key, 'themes/shell/steps.js').content, (A.THEMES / 'shell' / 'steps.js').read_bytes())
+        self.assertRegex(self.get(key, '').text, r'"themes/shell/steps\.js\?v=[0-9a-f]{10}"')   # a deploy reaches phones
 
     def test_a_link_gets_every_player_file_the_page_loads(self):
         # each local script and stylesheet index.html names is content-hashed and served under the share link too
         key = A.share_create({'series': 'rl'})['key']
-        page = A.index().body.decode()
+        page = self.get(key, '').text
         local = re.findall(r'(?:src|href)="(?!https?:|pwa/)([^"?]+)\?v=[0-9a-f]{10}"', page)
         self.assertIn('clock.js', local)
         self.assertEqual(re.findall(r'(?:src|href)="(?!https?:|pwa/)([^"?]+)"', page), [])   # none left unhashed
         for f in local:
             with self.subTest(f=f):
-                self.assertEqual(pathlib.Path(A.share_get(key, f).path).name, f.split('/')[-1])
+                r = self.get(key, f)
+                self.assertEqual(r.content, ((A.THEMES / f[7:]) if f.startswith('themes/') else (A.PLAYER / f)).read_bytes())
+                self.assertEqual(r.headers['cache-control'], 'no-cache')
 
     def test_unknown_or_malformed_keys_open_nothing(self):
         A.share_create({'series': 'rl'})
-        for key in ('', 'short', 'x' * 20, '../../etc', 'a' * 65):
-            with self.subTest(key=key):
-                self.assertEqual(self.get(key, 'api/library'), 404)
+        for key in ('short', 'x' * 20, '..%2F..%2Fetc', 'a' * 65, 'A' * 16):
+            for path in ('', 'api/library', 'app.js', 'themes/base.css', 'lessons/rl-1/build/lesson.json'):
+                with self.subTest(key=key, path=path):
+                    self.assertEqual(self.get(key, path), 404)
 
 
 class VoiceSettings(unittest.TestCase):

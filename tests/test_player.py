@@ -655,6 +655,13 @@ class PlayerLayers(unittest.TestCase):
         self.assertEqual((g['end'], g['paused']), (False, False))
         self.assertLess(g['t'], 2)
 
+    def test_playing_again_by_key_drops_the_end_card(self):
+        self.open('t=29.3')
+        self.pg.evaluate('() => document.querySelector("#audio").play()')
+        self.pg.wait_for_function('() => !!document.querySelector("#endcard")', timeout=5000)
+        g = self.key(' ')                                     # space plays (from the start): the end card goes
+        self.assertEqual((g['end'], g['paused']), (False, False))
+
 
 class PlayerMotion(unittest.TestCase):
     """A scene's CSS animation runs on the audio clock from the cue of its [data-play] step."""
