@@ -43,6 +43,8 @@ const IC = {
   zout:'<svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20M7.5 10.5h6"/></svg>',
 };
 
+const C = PeripatoClock;   // audio time -> page, step, line (player/clock.js)
+
 const SHARED = /\/share\/[A-Za-z0-9_-]+\//.test(location.pathname);
 
 /* ---------- per-device storage (SPEC 7.2: progress key = person + device) ---------- */
@@ -516,10 +518,8 @@ async function watchView(lid, qs){
   const ro = new ResizeObserver(fit); ro.observe(wv); fit();
   const topRo = new ResizeObserver(() => watch.style.setProperty('--topH', $('#topb').offsetHeight + 'px')); topRo.observe($('#topb'));
 
-  /* time -> scene, step, line */
-  const sceneAt = t => { let i = 0; for(let k = 0; k < N; k++){ if(scenes[k].t0 <= t + 1e-3) i = k; else break; } return i; };
-  function stepAt(sc, t){ let s = 0; for(const c of sc.cues){ if(c.t <= t + 1e-3) s = c.step; else break; } return s; }
-  function lineAt(sc, t){ let li = -1; sc.lines.forEach((l, i) => { if(l.t0 <= t + 1e-3) li = i; }); return li; }
+  /* time -> page, step, line: player/clock.js */
+  const sceneAt = t => C.sceneAt(scenes, t);
   function applyStep(sl, step, quick){
     if(quick) stage.classList.add('quick');
     sl.dataset.step = step;         // camera and other per-step scene CSS: [data-step="k"] (concept-viz 4.8)
@@ -532,11 +532,10 @@ async function watchView(lid, qs){
   }
   /* scene motion (concept-viz 4.7): a scene's CSS animations run on the audio clock, not the wall clock. Each starts
      when the step of its nearest [data-play="k"] begins (none: the scene's start), so pause, seek and speed follow the audio. */
-  function playStart(sc, k){ if(!(k > 0)) return sc.t0; for(const c of sc.cues){ if(c.step >= k) return c.t; } return Infinity; }
   function motions(sl, sc){
     if(!sl.getAnimations) return [];
     return sl.getAnimations({subtree:true}).filter(a => a.animationName).map(a => {
-      a.pause(); return [a, playStart(sc, PeripatoScene.playStep(a.effect && a.effect.target, sl))];
+      a.pause(); return [a, C.playStart(sc, PeripatoScene.playStep(a.effect && a.effect.target, sl))];
     });
   }
   function runMotion(list, t){
@@ -571,13 +570,11 @@ async function watchView(lid, qs){
   let camDone = qs.has('shot') && qs.has('step');
   function runCam(sl, sc, t){
     const c = sl._cam; if(!c) return;
-    const q = sc.cues; let i = -1;
-    for(let k = 0; k < q.length; k++){ if(q[k].t <= t + 1e-3) i = k; else break; }
-    const step = i < 0 ? 0 : q[i].step;
+    const q = sc.cues;
     // the move began at the first cue of the run with this framing (a step whose .cam is the same as the step
     // before does not restart or cut short the move into it)
-    const same = (x, y) => c.els.every((_, j) => c.at[x]?.[j] === c.at[y]?.[j]);
-    while(i > 0 && same(q[i-1].step, step)) i--;
+    const i0 = C.cueAt(sc, t), step = i0 < 0 ? 0 : q[i0].step;
+    const i = C.runStart(sc, i0, (x, y) => c.els.every((_, j) => c.at[x]?.[j] === c.at[y]?.[j]));
     const from = i > 0 ? q[i-1].step : 0, t0 = i >= 0 ? q[i].t : sc.t0, key = `${from}>${step}@${t0}`;
     if(key !== c.key){
       camStop(sl); c.key = key;
@@ -641,31 +638,33 @@ async function watchView(lid, qs){
   function runPan(sl, sc, t){
     if(!zoom || !sl) return;
     const P = panPrep(sl, sc), q = sc.cues, at = s => panAt(P, s);
-    let i = -1;
-    for(let k = 0; k < q.length; k++){ if(q[k].t <= t + 1e-3) i = k; else break; }
-    const to = at(i < 0 ? 0 : q[i].step);
-    while(i > 0 && at(q[i-1].step) === to) i--;   // a step that keeps the place does not restart the move
+    const i0 = C.cueAt(sc, t), to = at(i0 < 0 ? 0 : q[i0].step);
+    const i = C.runStart(sc, i0, (x, y) => at(x) === at(y));   // a step that keeps the place does not restart the move
     const from = i > 0 ? at(q[i-1].step) : to;
     const p = camDone || i < 0 ? 1 : Math.min(1, Math.max(0, (t - q[i].t)/PAN_S));
     const x = from + (to - from)*ease(p);
     if(Math.abs(x - panX) > 0.01) place(x);
   }
-  function chunks(text){            // subtitles show ~2 lines at a time; long lines are split at clause ends
-    const max = 46; if(text.length <= max) return [text];
-    const parts = text.match(/[^.?!,]+[.?!,]?\s*/g) || [text], out = []; let cur = '';
-    parts.forEach(p => { if((cur + p).length > max && cur){ out.push(cur.trim()); cur = p; } else cur += p; });
-    if(cur.trim()) out.push(cur.trim()); return out;
-  }
   function setCC(html){
     for(const id of ['ccln', 'ccln2']){ const e = $('#' + id); e.hidden = !html || !ccOn(); if(html) e.innerHTML = html; }
   }
+  /* what opens over the watch view, one of each at a time: the top-bar menu, the page list (ov), a quiz, the end card.
+     Every open and close goes through here, and the rules read it: keys go to an open quiz; Escape closes the menu,
+     then the page list, then leaves; the controls do not hide while the menu or the page list is open; the takeaway
+     card makes way for a quiz; play() drops the end card. */
+  const layers = {
+    el: {},
+    open(name, e){ this.close(name); this.el[name] = e; watch.appendChild(e); return e; },
+    close(name){ const e = this.el[name]; delete this.el[name]; if(e) e.remove(); return !!e; },
+    isOpen(name){ return !!this.el[name]; },
+  };
   /* one-line takeaway (page.takeaway) and multiple-choice quiz (page.quiz, asked when the page ends) */
   const quizOn = () => store.get('quiz', true);
   const quizzes = scenes.filter(s => s.quiz);
   const qkey = 'quiz:' + lid;
-  let quizOpen = false, lastT = -1, quizSc = null;
+  let lastT = -1, quizSc = null;
   function showQuiz(sc){
-    quizOpen = true; quizSc = sc; audio.pause();
+    quizSc = sc; audio.pause();
     const q = sc.quiz, no = quizzes.indexOf(sc) + 1;
     const e = document.createElement('div'); e.className = 'quiz'; e.id = 'quiz';
     e.innerHTML = `<div class="qbox" role="dialog" aria-label="퀴즈">
@@ -675,7 +674,7 @@ async function watchView(lid, qs){
       <div class="qfb" hidden><b></b><p>${esc(q.why)}</p></div>
       <div class="qact"><button class="pill" id="qSkip">건너뛰기</button><button class="pill pri" id="qGo" hidden>계속 ▶</button></div>
     </div>`;
-    watch.appendChild(e);
+    layers.open('quiz', e);
     let done = false;
     const pick = i => {
       if(done || !(i >= 0 && i < q.choices.length)) return; done = true;
@@ -685,7 +684,7 @@ async function watchView(lid, qs){
       const res = store.get(qkey, {}); res[sc.id] = ok ? 1 : 0; store.set(qkey, res);
       $('#qSkip').hidden = true; $('#qGo').hidden = false; $('#qGo').focus();
     };
-    const close = () => { quizOpen = false; e.remove(); play(); };
+    const close = () => { layers.close('quiz'); play(); };
     $$('.qo', e).forEach(b => b.onclick = () => pick(+b.dataset.i));
     $('#qSkip').onclick = close; $('#qGo').onclick = close;
     e._key = k => {
@@ -696,8 +695,8 @@ async function watchView(lid, qs){
   }
   function maybeQuiz(){
     const t = now(), prev = lastT; lastT = t;
-    if(quizOpen && scenes[state.si] !== quizSc){ quizOpen = false; $('#quiz')?.remove(); }   // paged or sought away: drop the quiz
-    if(quizOpen || audio.paused || document.hidden || !quizOn()) return;
+    if(layers.isOpen('quiz') && scenes[state.si] !== quizSc) layers.close('quiz');   // paged or sought away: drop the quiz
+    if(layers.isOpen('quiz') || audio.paused || document.hidden || !quizOn()) return;
     const sc = scenes[state.si];
     if(sc && sc.quiz && prev >= 0 && prev < sc.quiz_t && t >= sc.quiz_t && sceneAt(prev) === state.si) showQuiz(sc);
   }
@@ -726,25 +725,25 @@ async function watchView(lid, qs){
       $$('.pli').forEach((e, i) => e.classList.toggle('cur', i === si));
       if(navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title: `${si+1}. ${sc.title}`, artist: L.title, album: ser ? ser.title : 'Peripato'});
     }
-    const tkOn = !!sc.takeaway && t >= takeawayAt(sc) && !quizOpen;
+    const tkOn = !!sc.takeaway && t >= takeawayAt(sc) && !layers.isOpen('quiz');
     if(tkOn !== !$('#tk').hidden){ $('#tk').hidden = !tkOn; stage.classList.toggle('tkon', tkOn); }
     if(tkOn && $('#tkt').textContent !== sc.takeaway) $('#tkt').textContent = sc.takeaway;
-    const step = stepAt(sc, t);
+    const step = C.stepAt(sc, t);
     if(step !== state.step){ applyStep(slides[si], step, jump || state.step === -1); state.step = step; }
     if(jump) state.mv = motions(slides[si], sc);
     runMotion(state.mv, t);
     runPan(slides[si], sc, t);      // before runCam: its first measure of a page stops the camera's move
     runCam(slides[si], sc, t);
-    const li = lineAt(sc, t);
+    const li = C.lineAt(sc, t);
     if(li < 0 || t > sc.lines[li].t1 + 0.6){ if(state.li !== -2){ setCC(''); state.li = -2; } }
     else {
-      const ln = sc.lines[li], ch = ln._c || (ln._c = chunks(ln.text));
-      const ci = Math.min(ch.length - 1, Math.floor((t - ln.t0) / Math.max(0.01, ln.t1 - ln.t0) * ch.length));
+      const ln = sc.lines[li], ch = ln._c || (ln._c = C.chunks(ln.text));
+      const ci = C.chunkAt(ln, ch.length, t);
       const key = li * 100 + ci;
       if(key !== state.li){
         state.li = key;
         const who = ln.who === 'pause' ? '생각해 보기' : (L.speakers[ln.who]?.name || ln.who);
-        setCC(`<span class="who ${ln.who}">${esc(who)}</span>${esc(ch[Math.max(0, ci)])}`);
+        setCC(`<span class="who ${ln.who}">${esc(who)}</span>${esc(ch[ci])}`);
       }
     }
     $$('.seg i', $('#segs')).forEach((e, i) => { const s = scenes[i]; e.style.width = (Math.min(1, Math.max(0, (t - s.t0)/(s.t1 - s.t0)))*100) + '%'; });
@@ -755,7 +754,7 @@ async function watchView(lid, qs){
 
   /* controls */
   const setPlayIcon = () => { const p = !audio.paused; watch.classList.toggle('playing', p); for(const id of ['bPlay', 'bigplay']){ $('#' + id).innerHTML = p ? IC.pause : IC.play; $('#' + id).setAttribute('aria-label', p ? '일시정지' : '재생'); } wake(); };
-  async function play(){ $('#endcard')?.remove(); try{ await audio.play(); }catch(e){ toast('재생하려면 ▶를 누르세요'); } }
+  async function play(){ layers.close('end'); try{ await audio.play(); }catch(e){ toast('재생하려면 ▶를 누르세요'); } }
   const toggle = () => audio.paused ? play() : audio.pause();
   function seek(t){ t = Math.max(0, Math.min(TOTAL - 0.05, t)); if(audio.readyState >= 1){ audio.currentTime = t; pendingT = null; } else pendingT = t; render(true); }
   const page = i => { i = Math.max(0, Math.min(N - 1, i)); seek(scenes[i].t0 + 0.01); poke(); };
@@ -769,7 +768,7 @@ async function watchView(lid, qs){
   function forward(){ seek(now() + REWIND); ripple(true); }
   function toast(msg){ const e = $('#toast'); e.textContent = msg; e.classList.add('on'); clearTimeout(e._h); e._h = setTimeout(() => e.classList.remove('on'), 1600); }
   let idleH;
-  function poke(){ watch.classList.remove('idle'); clearTimeout(idleH); idleH = setTimeout(() => { if(!audio.paused && !$('.menu') && !$('.ov')) watch.classList.add('idle'); }, 2800); }
+  function poke(){ watch.classList.remove('idle'); clearTimeout(idleH); idleH = setTimeout(() => { if(!audio.paused && !layers.isOpen('menu') && !layers.isOpen('ov')) watch.classList.add('idle'); }, 2800); }
   function hideChrome(){ clearTimeout(idleH); if(!audio.paused) watch.classList.add('idle'); }
 
   audio.onplay = audio.onpause = () => { setPlayIcon(); poke(); W && W.save(); };
@@ -861,18 +860,18 @@ async function watchView(lid, qs){
   pr.addEventListener('pointercancel', () => pr.classList.remove('drag'));
 
   // menus
-  function closeMenu(){ $('.menu')?.remove(); }
+  const closeMenu = () => layers.close('menu');
   function openMenu(btn, html, bind){
-    const had = $('.menu')?.dataset.for === btn.id; closeMenu(); if(had) return;
+    const had = layers.el.menu?.dataset.for === btn.id; closeMenu(); if(had) return;
     const m = document.createElement('div'); m.className = 'menu'; m.dataset.for = btn.id; m.innerHTML = html;
-    watch.appendChild(m);
+    layers.open('menu', m);
     const b = btn.getBoundingClientRect(), wr = watch.getBoundingClientRect();
     m.style.right = Math.max(8, wr.right - b.right) + 'px';
     m.style.top = Math.min(b.bottom + 6, wr.bottom - m.offsetHeight - 8) + 'px';
     bind(m); poke();
   }
   document.addEventListener('pointerdown', W_outside, true);
-  function W_outside(e){ if($('.menu') && !e.target.closest('.menu') && !e.target.closest('#bMore')) closeMenu(); }
+  function W_outside(e){ if(layers.isOpen('menu') && !e.target.closest('.menu') && !e.target.closest('#bMore')) closeMenu(); }
   function setSpeed(v){ v = clampSpeed(v); audio.playbackRate = v; store.set('speed', v); toast('재생 속도 ' + (v === 1 ? '보통' : speedLabel(v))); return v; }
   const stepSpeed = d => setSpeed(audio.playbackRate + d * SPEED_STEP);
   function setCCOn(on){ store.set('cc', on); state.li = -1; fit(); render(true); }
@@ -898,15 +897,15 @@ async function watchView(lid, qs){
 
   // page overview (slide sorter)
   function overview(){
-    if($('.ov')){ $('.ov').remove(); return; }
+    if(layers.close('ov')) return;
     closeMenu();
     const t = now(), cur = sceneAt(t);
     const ov = document.createElement('div'); ov.className = 'ov';
     ov.innerHTML = `<div class="ovh"><b>페이지 목록</b><span>${N}장 · ${fmt(TOTAL)}</span><button class="rb" aria-label="닫기">${IC.close}</button></div>
       <div class="grid">${scenes.map((s, i) => `<button class="pgc ${i===cur?'cur':''} ${s.t1 <= t ? 'done' : ''}" data-i="${i}"><div class="thumb" style="background-image:url('${base}${s.thumb}')"><span class="n">${i+1}</span></div><div class="cap"><b>${esc(s.title)}</b><span>${fmt(s.t0)}</span></div></button>`).join('')}</div>`;
-    watch.appendChild(ov);
-    $('.ovh .rb', ov).onclick = () => ov.remove();
-    $$('.pgc', ov).forEach(b => b.onclick = () => { ov.remove(); page(+b.dataset.i); play(); });
+    layers.open('ov', ov);
+    $('.ovh .rb', ov).onclick = () => layers.close('ov');
+    $$('.pgc', ov).forEach(b => b.onclick = () => { layers.close('ov'); page(+b.dataset.i); play(); });
     $('.pgc.cur', ov)?.scrollIntoView({block:'center'});
   }
 
@@ -915,9 +914,9 @@ async function watchView(lid, qs){
     const res = store.get(qkey, {}), asked = quizzes.filter(s => s.id in res), right = asked.filter(s => res[s.id]).length;
     e.innerHTML = `<div class="in">${asked.length ? `<span class="qscore">퀴즈 ${asked.length}개 중 ${right}개 정답</span>` : ''}<b>${nextL ? '다음 회차' : '강의를 다 들었습니다'}</b>${nextL ? `<span>${nextL.index}편 · ${esc(nextL.title)}</span>` : ''}
       <div class="btns"><button class="pill" id="eAgain">처음부터</button><button class="pill" id="eOv">페이지 목록</button>${nextL ? `<button class="pill pri" id="eNext">다음 회차 ▶</button>` : `<button class="pill pri" id="eUp">목록으로</button>`}</div></div>`;
-    watch.appendChild(e);
-    $('#eAgain').onclick = () => { e.remove(); seek(0); play(); };
-    $('#eOv').onclick = () => { e.remove(); overview(); };
+    layers.open('end', e);
+    $('#eAgain').onclick = () => { layers.close('end'); seek(0); play(); };
+    $('#eOv').onclick = () => { layers.close('end'); overview(); };
     if(nextL) $('#eNext').onclick = () => { inAppNav = Math.max(0, inAppNav); location.replace('#/w/' + encodeURIComponent(nextL.id)); };
     else $('#eUp').onclick = () => up(upHash);
   }
@@ -926,7 +925,7 @@ async function watchView(lid, qs){
   function onKey(e){
     if(e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
-    if(quizOpen){ $('#quiz')?._key(k); e.preventDefault(); return; }
+    if(layers.isOpen('quiz')){ layers.el.quiz._key(k); e.preventDefault(); return; }
     if(k === 'q'){ toggleQuiz(); e.preventDefault(); return; }
     if(k === ' ' || k === 'k'){ toggle(); }
     else if(k === 'ArrowRight' || k === 'PageDown') page(state.si + 1);
@@ -937,7 +936,7 @@ async function watchView(lid, qs){
     else if(k === 'g' || k === 'o') overview();
     else if(k === 'f') $('#bFull').click();
     else if(k === '>' || k === '<') stepSpeed(k === '>' ? 1 : -1);
-    else if(k === 'Escape'){ if($('.menu')) closeMenu(); else if($('.ov')) $('.ov').remove(); else if(!document.fullscreenElement) up(upHash); }
+    else if(k === 'Escape'){ if(!layers.close('menu') && !layers.close('ov') && !document.fullscreenElement) up(upHash); }
     else return;
     e.preventDefault(); poke();
   }
