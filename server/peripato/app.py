@@ -239,8 +239,9 @@ def index():
     """The page names app.js/app.css with a content hash, so a phone that cached the old files must fetch the new ones.
     (Chromium's reload re-checks only the page, not the files it loads.)"""
     html = (PLAYER / 'index.html').read_text(encoding='utf-8')
-    for name in ('app.js', 'app.css'):
-        v = hashlib.sha1((PLAYER / name).read_bytes()).hexdigest()[:10]
+    for name, f in (('app.js', PLAYER / 'app.js'), ('app.css', PLAYER / 'app.css'),
+                    ('themes/shell/steps.js', THEMES / 'shell' / 'steps.js')):   # the scene rules, shared with previews
+        v = hashlib.sha1(f.read_bytes()).hexdigest()[:10]
         html = html.replace('"%s"' % name, '"%s?v=%s"' % (name, v))
     return Response(html, media_type='text/html', headers={'Cache-Control': 'no-cache'})
 

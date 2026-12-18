@@ -305,10 +305,40 @@ class SceneSteps(unittest.TestCase):
         self.assertEqual(lessontool.motion_steps('<p data-in="1">still</p>'), [])
 
     def test_arrow_markers_get_the_scene_prefix(self):
-        out = lessontool.with_markers('<svg viewBox="0 0 1 1"><path marker-end="url(#m)"/></svg><svg><path/></svg>', 's03')
+        out, same = scene_js('[S.prep(\'<section class="slide"><svg viewBox="0 0 1 1"><path marker-end="url(#m)"/></svg><svg><path/></svg></section>\', "s03"),'
+                             ' S.prep(\'<section><svg></svg></section>\', "s03")]')
         self.assertIn('marker-end="url(#s03-m)"', out)
         self.assertEqual(out.count('<marker id="s03-m"'), 2)
-        self.assertEqual(lessontool.with_markers('<svg></svg>', 's03'), '<svg></svg>')
+        self.assertTrue(out.startswith('<section data-sid="s03" class="slide">'))
+        self.assertEqual(same, '<section data-sid="s03"><svg></svg></section>')
+
+    def test_what_a_step_does_to_an_element(self):
+        el = lambda **d: '{dataset: %s}' % json.dumps(d)
+        got = scene_js('[%s].map(e => [1, 2, 3].map(k => S.state(e, k)))' % ','.join(
+            [el(**{'in': '2'}), el(out='2'), el(dim='3'), el(hl='1,3'), el()]))
+        on = lambda *v: [dict(zip(('on', 'off', 'dim', 'hl'), x)) for x in v]
+        F, T = False, True
+        self.assertEqual(got, [on((F, F, F, F), (T, F, F, F), (T, F, F, F)),    # data-in="2": on from step 2
+                               on((T, F, F, F), (T, T, F, F), (T, T, F, F)),    # data-out="2": off from step 2
+                               on((T, F, F, F), (T, F, F, F), (T, F, T, F)),    # data-dim="3"
+                               on((T, F, F, T), (T, F, F, F), (T, F, F, T)),    # data-hl="1,3": only at those steps
+                               on((T, F, F, F), (T, F, F, F), (T, F, F, F))])
+
+    def test_motion_starts_at_the_nearest_data_play_inside_the_scene(self):
+        got = scene_js('(() => { const scene = {contains: p => !p.outside}, at = p => ({closest: () => p});'
+                       ' return [S.playStep(at({dataset: {play: "3"}}), scene), S.playStep(at(null), scene),'
+                       ' S.playStep(null, scene), S.playStep(at({dataset: {play: "2"}, outside: true}), scene)]; })()')
+        self.assertEqual(got, [3, 0, 0, 0])   # its data-play; none: the scene start; one outside the scene does not count
+
+
+def scene_js(expr):
+    """Evaluate expr with S = design/themes/shell/steps.js (the scene rules the player and the previews share)."""
+    node = shutil.which('node')
+    if not node:
+        raise unittest.SkipTest('node not installed')
+    code = 'const S = require(%s); console.log(JSON.stringify(%s));' % (
+        json.dumps(str(ROOT / 'design' / 'themes' / 'shell' / 'steps.js')), expr)
+    return json.loads(subprocess.run([node, '-e', code], capture_output=True, text=True, check=True).stdout)
 
 
 ASSET_CASES = [
@@ -321,22 +351,9 @@ ASSET_CASES = [
 
 
 class SceneAssets(unittest.TestCase):
-    """A scene's own image files are relative to its folder, in the deck and in the player alike."""
+    """A scene's own image files are relative to its folder, in the deck and in the player alike (shell/steps.js)."""
     def test_relative_files_get_the_scene_folder(self):
-        for frag, want in ASSET_CASES:
-            with self.subTest(frag=frag):
-                self.assertEqual(lessontool.with_assets(frag, 'P/'), want or frag)
-
-    def test_the_player_uses_the_same_rule(self):
-        node = shutil.which('node')
-        if not node:
-            self.skipTest('node not installed')
-        js = (ROOT / 'player' / 'app.js').read_text(encoding='utf-8')
-        start = js.index('const ASSET = ')
-        code = js[start:js.index('\nfunction renderTex', start)]
-        code = 'const markers = () => "";\n' + code + '\nconsole.log(JSON.stringify(%s.map(f => prepScene(f, "s01", "P/"))));' % (
-            json.dumps([f for f, _ in ASSET_CASES]))
-        out = json.loads(subprocess.run([node, '-e', code], capture_output=True, text=True, check=True).stdout)
+        out = scene_js('%s.map(f => S.prep(f, "s01", "P/"))' % json.dumps([f for f, _ in ASSET_CASES]))
         self.assertEqual(out, [w or f for f, w in ASSET_CASES])
 
     def test_the_deck_points_back_to_the_scene_folder(self):
@@ -347,9 +364,23 @@ class SceneAssets(unittest.TestCase):
             (d / 'scenes' / 's02' / 'scene.html').write_text('<section class="slide"><img src="shot.png"></section>')
             (d / 'scenes' / 's02' / 'shot.png').write_bytes(b'png')
             deck = lessontool.deck(d)
-            src = re.search(r'<img src="([^"]+)"', deck.read_text(encoding='utf-8')).group(1)
+            if not shutil.which('google-chrome'):
+                self.skipTest('google-chrome not installed')
+            dom = lessontool.chrome('--virtual-time-budget=2000', '--dump-dom', deck.as_uri()).stdout
+            src = re.search(r'<img src="([^"]+)"', dom).group(1)
             self.assertEqual(src, '../scenes/s02/shot.png')
+            self.assertIn('<section data-sid="s02" class="slide', dom)
             self.assertTrue((deck.parent / src).resolve().is_file())
+
+    def test_a_scene_with_a_script_is_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = pathlib.Path(t)
+            (d / 'scenes' / 's01').mkdir(parents=True)
+            (d / 'outline.json').write_text('{}')
+            (d / 'scenes' / 's01' / 'scene.html').write_text('<section class="slide"><script>x()</script></section>')
+            with self.assertRaises(SystemExit) as e:
+                lessontool.deck(d)
+            self.assertIn('no <script>', str(e.exception))
 
 
 class Server(unittest.TestCase):
@@ -486,6 +517,11 @@ class Share(unittest.TestCase):
             return json.loads(r.body)['detail']
         self.assertIn('shares.json is not valid JSON', told('/api/shares'))
         self.assertEqual(told('/share/%s/api/library' % ('A' * 16)), 'server data file is broken')   # no paths out
+
+    def test_a_link_gets_the_scene_rules_the_player_needs(self):
+        key = A.share_create({'series': 'rl'})['key']
+        self.assertTrue(str(A.share_get(key, 'themes/shell/steps.js').path).endswith('steps.js'))
+        self.assertRegex(A.index().body.decode(), r'"themes/shell/steps\.js\?v=[0-9a-f]{10}"')   # a deploy reaches phones
 
     def test_unknown_or_malformed_keys_open_nothing(self):
         A.share_create({'series': 'rl'})
@@ -630,7 +666,7 @@ DRAWN = ('<section class="slide"><style>@keyframes s01-go{from{opacity:0}}</styl
          '<g data-play="1"><path class="dr" pathLength="1" d="M100 500 H1180" style="stroke:#ff0000;stroke-width:24;fill:none"/>'
          '<circle cx="900" cy="640" r="20" style="animation:s01-go 2s both"/></g>'
          '<path class="fl" d="M100 650 H600" marker-end="url(#m)" style="stroke:#ff0000;stroke-width:2"/></svg></section>')
-# Its arrowhead (marker, lesson.with_markers): tip at x=601, base at x=588, y 644-655; the 2px line itself is y 649-650.
+# Its arrowhead (marker, design/themes/shell/steps.js prep): tip at x=601, base at x=588, y 644-655; the 2px line itself is y 649-650.
 HEAD = [(590, 646), (590, 653)]
 
 

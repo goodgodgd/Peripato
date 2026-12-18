@@ -40,36 +40,6 @@ DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
 PUBLISH = ('outline.json', 'glossary.json', 'scenes', 'build/lesson.json', 'build/audio.m4a', 'build/thumbs')
 TYPES = ('paper-review', 'lineage', 'theory', 'stack')
 DEFAULT_THEME = {'paper-review': 'quarterly', 'lineage': 'linen', 'theory': 'sumi', 'stack': 'commit'}
-SHAPES = ('<path class="mh mo" d="M6 3 L17 10 L6 17"/>'
-          '<path class="mh mf" d="M5 4 L18 10 L5 16 Z"/>')
-
-
-def markers(pfx):
-    out = '<defs>'
-    for key in 'mcat':
-        out += ('<marker id="%s-%s" class="m%s" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" '
-                'markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10">%s</marker>') % (pfx, key, key, SHAPES)
-    return out + '</defs>'
-
-
-def with_markers(frag, pfx):
-    """Same marker rewrite as design/themes/build.py: url(#m) -> url(#pfx-m) + <defs> in each svg."""
-    if 'url(#' not in frag:
-        return frag
-    frag = re.sub(r'url\(#([mcat])\)', lambda m: 'url(#%s-%s)' % (pfx, m.group(1)), frag)
-    return re.sub(r'(<svg\b[^>]*>)', lambda m: m.group(1) + markers(pfx), frag)
-
-
-ASSET = re.compile(r'(\s(?:src|href|xlink:href)=")(?![A-Za-z][A-Za-z0-9+.-]*:|/|#)([^"]+)"')
-
-
-def with_assets(frag, prefix):
-    """A scene's own files (<img src="shot.png">, <image href="...">) are relative to its folder. The fragment is
-    pasted into a page elsewhere (deck.html in build/, the player), so put the folder in front: prefix + path.
-    Same rule as prepScene in player/app.js. Absolute, rooted, data: and #fragment links stay."""
-    return ASSET.sub(lambda m: '%s%s%s"' % (m.group(1), prefix, m.group(2)), frag)
-
-
 def load(d):
     d = pathlib.Path(d).resolve()
     outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
@@ -179,19 +149,25 @@ DECK_HEAD = '''<!doctype html><html lang="ko"><head><meta charset="utf-8">
 </head><body><main id="deck">
 '''
 DECK_TAIL = '''</main>
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="{t}/shell/steps.js"></script>
+{prep}<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script>if(window.katex)document.querySelectorAll('.tex[data-tex]').forEach(function(e){{try{{katex.render(e.dataset.tex,e,{{displayMode:!e.classList.contains('inline'),throwOnError:false,trust:true,strict:false}})}}catch(_){{}}}});</script>
 {step}<script src="{t}/shell/deck.js"></script>
 {motion}</body></html>
 '''
+# Each scene sits in the deck as its scene.html text; the page puts it in place the way the player does
+# (design/themes/shell/steps.js prep: data-sid, its own arrow markers, its files under ../scenes/sNN/).
+PREP_JS = '''<script>document.querySelectorAll('#deck>script[type="text/x-scene"]').forEach(function(s){
+s.insertAdjacentHTML('beforebegin',PeripatoScene.prep(s.textContent.trim(),s.dataset.sid,'../scenes/'+s.dataset.sid+'/'));s.remove()});</script>
+'''
 # ?step=k shows every scene as it looks at step k (data-in > k hidden, a ghost entrance at 30%, data-step="k" on the
 # slide for per-step scene CSS such as the camera, a highlighted element stays bright when dimmed). Without it: final state.
-STEP_JS = '''<script>(function(){var m=/[?&]step=(\\d+)/.exec(location.search);if(!m)return;var k=+m[1];
+STEP_JS = '''<script>(function(){var m=/[?&]step=(\\d+)/.exec(location.search);if(!m)return;var k=+m[1],at=function(e){return PeripatoScene.state(e,k)};
 document.querySelectorAll('.slide').forEach(function(e){e.setAttribute('data-step',k)});
-document.querySelectorAll('[data-in]').forEach(function(e){if(+e.dataset.in>k){if(e.dataset.enter==='ghost')e.style.opacity='.3';else e.style.visibility='hidden'}});
-document.querySelectorAll('[data-out]').forEach(function(e){if(+e.dataset.out<=k)e.style.visibility='hidden'});
-document.querySelectorAll('[data-hl]').forEach(function(e){if(e.dataset.hl.split(',').map(Number).indexOf(k)>=0)e.classList.add('hl')});
-document.querySelectorAll('[data-dim]').forEach(function(e){if(+e.dataset.dim<=k&&!e.classList.contains('hl'))e.style.opacity='.35'});
+document.querySelectorAll('[data-in]').forEach(function(e){if(!at(e).on){if(e.dataset.enter==='ghost')e.style.opacity='.3';else e.style.visibility='hidden'}});
+document.querySelectorAll('[data-out]').forEach(function(e){if(at(e).off)e.style.visibility='hidden'});
+document.querySelectorAll('[data-hl]').forEach(function(e){if(at(e).hl)e.classList.add('hl')});
+document.querySelectorAll('[data-dim]').forEach(function(e){if(at(e).dim&&!e.classList.contains('hl'))e.style.opacity='.35'});
 })();</script>
 '''
 # scene motion (concept-viz 4.7) frozen for previews: an animation whose [data-play] step is after ?step=k sits at its start,
@@ -201,7 +177,7 @@ document.querySelectorAll('[data-dim]').forEach(function(e){if(+e.dataset.dim<=k
 # Re-runs on a timer, not requestAnimationFrame, because the deck creates a slide's animations only when it shows
 # that slide, and a rAF loop stalls the animation clock under headless Chrome's --virtual-time-budget (shots, thumbnails).
 MOTION_JS = '''<script>(function(){var q=location.search,m=/[?&]step=(\\d+)/.exec(q),k=m?+m[1]:1e9,at=/[?&]at=([\\d.]+)/.exec(q);
-function f(){document.getAnimations().forEach(function(a){if(!a.animationName)return;var x=/^pp-/.test(a.animationName),e=a.effect&&a.effect.target,p=e&&e.closest('[data-play]'),s=p&&!x?+p.dataset.play:0,
+function f(){document.getAnimations().forEach(function(a){if(!a.animationName)return;var x=/^pp-/.test(a.animationName),e=a.effect&&a.effect.target,s=x?0:PeripatoScene.playStep(e),
 c=a.effect.getComputedTiming(),end=isFinite(c.endTime)?c.endTime:(c.delay||0)+c.duration-1;a.pause();a.currentTime=s>k?0:(at&&!x&&s===k?+at[1]*1000:end)});
 setTimeout(f,40)}f()})();</script>
 '''
@@ -218,11 +194,12 @@ def deck(d, out_file=None, pages=None):
         frag = f.read_text(encoding='utf-8').strip()
         if not frag.startswith('<section'):
             sys.exit('%s: must be one <section class="slide"> fragment' % f)
-        frag = re.sub(r'^<section\b', '<section data-sid="%s"' % sd.name, frag)
-        out += with_assets(with_markers(frag, sd.name), '../scenes/%s/' % sd.name) + '\n'
+        if re.search(r'</script', frag, re.I):
+            sys.exit('%s: a scene has no <script> (the player does not run it)' % f)
+        out += '<script type="text/x-scene" data-sid="%s">%s</script>\n' % (sd.name, frag)
     (d / 'build').mkdir(exist_ok=True)
     p = d / 'build' / (out_file or 'deck.html')
-    p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), step=STEP_JS, motion=MOTION_JS), encoding='utf-8')
+    p.write_text(out + DECK_TAIL.format(t=THEMES.as_uri(), prep=PREP_JS, step=STEP_JS, motion=MOTION_JS), encoding='utf-8')
     return p
 
 
@@ -344,7 +321,7 @@ def strip_rows(frag, sid, at=STRIP_AT, times=None):
 # Reads, for the shown slide, when each of its motions runs: [data-play] step -> [[start, end] ms, ...].
 TIMING_JS = '''<script>setTimeout(function(){var o={};document.getAnimations().forEach(function(a){
 if(!a.animationName||/^pp-/.test(a.animationName))return;var e=a.effect&&a.effect.target,sl=e&&e.closest('.slide');
-if(!sl||!sl.classList.contains('active'))return;var p=e.closest('[data-play]'),k=p?+p.dataset.play:0,c=a.effect.getComputedTiming(),
+if(!sl||!sl.classList.contains('active'))return;var k=PeripatoScene.playStep(e),c=a.effect.getComputedTiming(),
 st=c.delay||0,en=isFinite(c.endTime)?c.endTime:st+c.duration;(o[k]=o[k]||[]).push([st,en])});
 var x=document.createElement('pre');x.id='__tm';x.textContent=JSON.stringify(o);document.body.appendChild(x)},600)</script>'''
 

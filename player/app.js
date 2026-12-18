@@ -386,18 +386,6 @@ function loadThemeCss(theme){
   })));
 }
 
-const SHAPES = '<path class="mh mo" d="M6 3 L17 10 L6 17"/><path class="mh mf" d="M5 4 L18 10 L5 16 Z"/>';
-function markers(p){ return '<defs>' + [...'mcat'].map(k => `<marker id="${p}-${k}" class="m${k}" viewBox="0 0 20 20" markerWidth="20" markerHeight="20" markerUnits="userSpaceOnUse" orient="auto" refX="17" refY="10">${SHAPES}</marker>`).join('') + '</defs>'; }
-// a scene's own files (<img src="shot.png">) are relative to its folder: put the folder in front (lesson.py with_assets)
-const ASSET = /(\s(?:src|href|xlink:href)=")(?![A-Za-z][A-Za-z0-9+.\-]*:|\/|#)([^"]+)"/g;
-function prepScene(html, sid, dir){
-  // data-sid: scene CSS scopes itself with [data-sid=sNN] (camera per step: [data-sid=s05][data-step="3"] .cam{...})
-  html = html.replace(/^<section\b/, `<section data-sid="${sid}"`);
-  if(html.includes('url(#')){
-    html = html.replace(/url\(#([mcat])\)/g, `url(#${sid}-$1)`).replace(/(<svg\b[^>]*>)/g, `$1${markers(sid)}`);
-  }
-  return dir ? html.replace(ASSET, (_, a, p) => `${a}${dir}${p}"`) : html;
-}
 function renderTex(root){
   if(!window.katex) return;
   $$('.tex[data-tex]', root).forEach(e => { try{ katex.render(e.dataset.tex, e, {displayMode: !e.classList.contains('inline'), throwOnError:false, trust:true, strict:false}); }catch(_){} });
@@ -461,7 +449,7 @@ async function watchView(lid, qs){
   // scenes: fetch every fragment once, keep them all in the stage, show one
   const stage = $('#stage');
   const frags = await Promise.all(scenes.map(s => fetch(base + s.file, {cache:'no-store'}).then(r => r.ok ? r.text() : `<section class="slide"><h2>${esc(s.title)}</h2></section>`)));
-  stage.innerHTML = frags.map((h, i) => prepScene(h.trim(), scenes[i].id, base + scenes[i].file.replace(/[^/]*$/, ''))).join('');
+  stage.innerHTML = frags.map((h, i) => PeripatoScene.prep(h.trim(), scenes[i].id, base + scenes[i].file.replace(/[^/]*$/, ''))).join('');
   const slides = $$(':scope>.slide', stage);
   slides.forEach(sl => { renderTex(sl); $$('[data-hl]', sl).forEach(e => e._hl0 = e.classList.contains('hl')); });
 
@@ -535,10 +523,11 @@ async function watchView(lid, qs){
   function applyStep(sl, step, quick){
     if(quick) stage.classList.add('quick');
     sl.dataset.step = step;         // camera and other per-step scene CSS: [data-step="k"] (concept-viz 4.8)
-    $$('[data-in]', sl).forEach(e => e.classList.toggle('on', step >= +e.dataset.in));
-    $$('[data-out]', sl).forEach(e => e.classList.toggle('off', step >= +e.dataset.out));
-    $$('[data-dim]', sl).forEach(e => e.classList.toggle('dim', step >= +e.dataset.dim));
-    $$('[data-hl]', sl).forEach(e => e.classList.toggle('hl', e._hl0 || e.dataset.hl.split(',').map(Number).includes(step)));
+    const at = e => PeripatoScene.state(e, step);     // what the step does: design/themes/shell/steps.js
+    $$('[data-in]', sl).forEach(e => e.classList.toggle('on', at(e).on));
+    $$('[data-out]', sl).forEach(e => e.classList.toggle('off', at(e).off));
+    $$('[data-dim]', sl).forEach(e => e.classList.toggle('dim', at(e).dim));
+    $$('[data-hl]', sl).forEach(e => e.classList.toggle('hl', e._hl0 || at(e).hl));
     if(quick){ void stage.offsetWidth; requestAnimationFrame(() => stage.classList.remove('quick')); }
   }
   /* scene motion (concept-viz 4.7): a scene's CSS animations run on the audio clock, not the wall clock. Each starts
@@ -547,8 +536,7 @@ async function watchView(lid, qs){
   function motions(sl, sc){
     if(!sl.getAnimations) return [];
     return sl.getAnimations({subtree:true}).filter(a => a.animationName).map(a => {
-      const p = a.effect && a.effect.target && a.effect.target.closest('[data-play]');
-      a.pause(); return [a, playStart(sc, p && sl.contains(p) ? +p.dataset.play : 0)];
+      a.pause(); return [a, playStart(sc, PeripatoScene.playStep(a.effect && a.effect.target, sl))];
     });
   }
   function runMotion(list, t){
