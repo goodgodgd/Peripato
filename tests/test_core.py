@@ -182,6 +182,132 @@ class Packaging(unittest.TestCase):
         self.assertEqual(sc['lines'], L['scenes'][0]['lines'])
 
 
+def json_paths(v, at=''):
+    """Every place of a lesson.json value as LESSON_JSON names it: ('scenes[].lines[]', 'who'), ..."""
+    if isinstance(v, dict):
+        for k, x in v.items():
+            yield at, k
+            sub = (at + '.' if at else '') + (k + '.*' if at == '' and k == 'speakers' else k)
+            if at == '' and k == 'speakers':
+                for role in x.values():
+                    yield from json_paths(role, 'speakers.*')
+            elif k in ('series', 'quiz') or isinstance(x, list):
+                yield from json_paths(x, sub)
+    elif isinstance(v, list):
+        for x in v:
+            yield from json_paths(x, at + '[]')
+
+
+def documented(reader=None):
+    """(place, field) pairs in LESSON_JSON, those a reader ('server', 'player') reads when given."""
+    return {(at, k) for at, fs in P.LESSON_JSON.items() for k, (_, who, _) in fs.items() if reader is None or reader in who.split()}
+
+
+class Recorder(dict):
+    """A loaded lesson.json that notes every field read through it, as (place, field) like LESSON_JSON."""
+    def __init__(self, v, at, seen):
+        super().__init__(v)
+        self._at, self._seen = at, seen
+
+    def _wrap(self, k, x):
+        sub = 'speakers.*' if (self._at, k) == ('', 'speakers') else (self._at + '.' if self._at else '') + k
+        if self._at == 'speakers':
+            return Recorder(x, 'speakers.*', self._seen) if isinstance(x, dict) else x
+        if isinstance(x, dict):
+            return Recorder(x, 'speakers' if sub == 'speakers.*' else sub, self._seen)
+        if isinstance(x, list):
+            return [Recorder(e, sub + '[]', self._seen) if isinstance(e, dict) else e for e in x]
+        return x
+
+    def __getitem__(self, k):
+        if self._at != 'speakers':
+            self._seen.add((self._at, k))
+        return self._wrap(k, super().__getitem__(k))
+
+    def get(self, k, d=None):
+        return self[k] if k in self else (self._seen.add((self._at, k)) if self._at != 'speakers' else None) or d
+
+
+class LessonJson(unittest.TestCase):
+    """lesson.json is defined in one place (package.py LESSON_JSON): the packager writes what it says, the server reads
+    only fields it lists as read by the server (the player's side: test_player.py PlayerReads)."""
+
+    def package(self, at=None, outline=None, old=None):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / (at or 'demo')
+        d.mkdir(parents=True)
+        write_lesson(d, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}, {'who': 'pato', 'text': '둘.', 'cue': 1}],
+                                 'takeaway': '기억', 'quiz': QUIZ}, 's02': {'lines': [{'who': 'peri', 'text': '셋.'}]}},
+                     outline)
+        if old:
+            (d / 'build').mkdir()
+            (d / 'build' / 'lesson.json').write_text(json.dumps(old), encoding='utf-8')
+        with mock.patch.object(P, 'synth', one_second_a_line), mock.patch.object(lessontool, 'ATELIER', pathlib.Path(tmp.name) / 'atelier'), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
+            return d, P.package(d, do_thumbs=False)
+
+    def test_always_written_means_every_lesson_has_it(self):
+        # a lesson with nothing optional (no takeaway, quiz, series or session in outline.json, voices without
+        # instructions) has exactly the fields marked always written, place by place
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = pathlib.Path(tmp.name) / 'plain'
+        d.mkdir()
+        write_lesson(d, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}})
+        with mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
+            L = P.package(d, do_thumbs=False)
+        got = set(json_paths(L))
+        for at, fs in P.LESSON_JSON.items():
+            if at != 'scenes[].quiz':
+                with self.subTest(at=at):
+                    self.assertEqual({k for a, k in got if a == at}, {k for k, (always, _, _) in fs.items() if always})
+
+    def test_the_packager_writes_the_documented_fields(self):
+        _, L = self.package()
+        got = set(json_paths(L))
+        self.assertLessEqual({(a, k) for a, k in got if not a.startswith('series')}, documented())   # series: as outline has it
+        required = {(at, k) for at, fs in P.LESSON_JSON.items() for k, (req, _, _) in fs.items() if req}
+        self.assertLessEqual({(a, k) for a, k in required if a not in ('scenes[].quiz',)}, got)
+        self.assertIn(('scenes[]', 'quiz'), got)
+        # a quiz, when a page has one, has exactly the fields marked always written
+        self.assertEqual({k for a, k in got if a == 'scenes[].quiz'},
+                         {k for k, (always, _, _) in P.LESSON_JSON['scenes[].quiz'].items() if always})
+
+    def test_the_way_back_to_the_workspace_and_the_session(self):
+        _, L = self.package('atelier/2026.12.09_rl/episodes/01',
+                            {'type': 'theory', 'theme': 'sumi', 'title': 't', 'session': 'sess-1'})
+        self.assertEqual((L['workspace'], L['session']), ('2026.12.09_rl/episodes/01', 'sess-1'))
+        # a re-voice packages the published copy (outside atelier/): it keeps the workspace the lesson had
+        _, L = self.package('data/lessons/rl-01', {'type': 'theory', 'theme': 'sumi', 'title': 't', 'session': 'sess-1'},
+                            old={'workspace': '2026.12.09_rl/episodes/01'})
+        self.assertEqual((L['workspace'], L['session']), ('2026.12.09_rl/episodes/01', 'sess-1'))
+        _, L = self.package()                                              # neither known: null, not a guess
+        self.assertEqual((L['workspace'], L['session']), (None, None))
+
+    def test_owner_only_fields_are_lesson_json_fields(self):
+        self.assertLessEqual(set(A.OWNER_ONLY), set(P.LESSON_JSON['']))
+        self.assertEqual(set(A.OWNER_ONLY), {'workspace', 'session'})
+
+    def test_the_server_reads_only_fields_listed_for_it(self):
+        d, L = self.package()
+        data = d.parent / 'lessons'
+        (data / 'demo').mkdir(parents=True)
+        shutil.copytree(d / 'build', data / 'demo' / 'build')
+        seen = set()
+        loaded = A.lessons
+        with mock.patch.object(A, 'DATA', data), mock.patch.object(A, 'lessons', lambda: [Recorder(x, '', seen) for x in loaded()]), \
+                mock.patch.object(V, 'SETTINGS', d.parent / 'settings.json'):          # not the real data/settings.json
+            http = TestClient(A.app)
+            self.assertEqual(http.get('/api/library').json()['series'][0]['id'], 'demo')
+            self.assertEqual(http.get('/api/lessons/demo').json()['id'], 'demo')
+            self.assertEqual(http.get('/api/resynth').status_code, 200)
+        RS.is_stale(Recorder(L, '', seen), VOICES)
+        self.assertIn(('', 'speakers'), seen)                              # the recorder sees the reads
+        self.assertLessEqual(seen, documented('server'))
+
+
 class Resynth(unittest.TestCase):
     def test_a_lesson_is_stale_when_any_voice_differs(self):
         made = {'peri': {'name': '페리', 'engine': 'ming', 'voice': 'v01'},
@@ -555,6 +681,20 @@ class Share(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.get(k, path), 404)
 
+    def test_a_link_leaves_out_where_and_by_whom_a_lesson_was_made(self):
+        f = self.data / 'rl-1' / 'build' / 'lesson.json'
+        L = json.loads(f.read_text(encoding='utf-8')) | {'workspace': '2026.12.01_rl/episodes/01', 'session': 'sess-1'}
+        f.write_text(json.dumps(L), encoding='utf-8')
+        k = A.share_create({'series': 'rl'})['key']
+        for path in ('api/lessons/rl-1', 'lessons/rl-1/build/lesson.json'):
+            with self.subTest(path=path):
+                shared = self.get(k, path).json()
+                self.assertEqual(shared['id'], 'rl-1')
+                self.assertFalse({'workspace', 'session'} & set(shared))
+                self.assertNotIn('sess-1', self.get(k, path).text)
+                owner = self.http.get('/' + path).json()                    # the owner's pages: as packaged
+                self.assertEqual((owner['workspace'], owner['session']), ('2026.12.01_rl/episodes/01', 'sess-1'))
+
     def test_a_link_opens_no_other_route_with_another_series(self):
         # every GET route the owner has, asked under a link of rl with slam's lesson: 404, except what a link is meant
         # to open (the page, its series, the player files, themes, home-screen icons); a route added later is covered too
@@ -771,12 +911,15 @@ class Publish(unittest.TestCase):
 
     def test_init_makes_a_lecture_with_shared_sources_and_episodes_and_copies_no_rules(self):
         lec = pathlib.Path(self.tmp.name) / 'atelier' / '2026.12.09_rl-basics'
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.dict('os.environ', {'CLAUDE_CODE_SESSION_ID': 'sess-1'}):
             ep = lessontool.init(lec, 'theory', title='강화학습 기초')
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.dict('os.environ', clear=True):
             lessontool.init(lec, 'theory', title='강화학습 기초', episode='02')
         o = json.loads((ep / 'outline.json').read_text(encoding='utf-8'))
         self.assertEqual((o['id'], o['series']), ('rl-basics-01', {'id': 'rl-basics', 'title': '강화학습 기초', 'index': 1}))
-        self.assertEqual(json.loads((lec / 'episodes/02/outline.json').read_text(encoding='utf-8'))['id'], 'rl-basics-02')
+        self.assertEqual(o['session'], 'sess-1')                        # the session that writes it (claude --resume)
+        o2 = json.loads((lec / 'episodes/02/outline.json').read_text(encoding='utf-8'))
+        self.assertEqual((o2['id'], o2['session']), ('rl-basics-02', None))  # outside Claude Code: unknown
         self.assertTrue((lec / 'sources' / 'pdf').is_dir())
         rules = lec.parent / 'CLAUDE.md'
         self.assertEqual(rules.resolve(), ROOT / 'studio' / 'CLAUDE.md')

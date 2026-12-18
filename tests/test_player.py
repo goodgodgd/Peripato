@@ -678,5 +678,53 @@ class PlayerMotion(unittest.TestCase):
                 self.assertAlmostEqual(got, ms, delta=30)
 
 
+# Wraps the lesson.json the player fetches (api/lessons/<id>) in a Proxy that notes every field read, as
+# "place|field" with the places of LESSON_JSON (scenes[].lines[], speakers.*, ...). The player's own caches (_x) and
+# what JS itself asks (then, length, array methods) are not fields.
+RECORD_READS = """(() => {
+  const reads = window.__reads = new Set(), made = new WeakMap(), skip = new Set(['then', 'toJSON', 'length']);
+  const wrap = (v, at) => {
+    if(v === null || typeof v !== 'object') return v;
+    if(made.has(v)) return made.get(v);
+    const p = new Proxy(v, {get(t, k, r){
+      const x = Reflect.get(t, k, r);
+      if(typeof k !== 'string' || k.startsWith('_') || skip.has(k) || (Array.isArray(t) ? !/^\\d+$/.test(k) : k in Object.prototype)) return x;
+      if(Array.isArray(t)) return wrap(x, at + '[]');
+      if(at === 'speakers') return wrap(x, 'speakers.*');
+      reads.add(at + '|' + k);
+      return wrap(x, at === '' && k === 'speakers' ? 'speakers' : (at ? at + '.' : '') + k);
+    }});
+    made.set(v, p); return p;
+  };
+  const json = Response.prototype.json;
+  Response.prototype.json = async function(){ const v = await json.call(this); return /\\/api\\/lessons\\//.test(this.url) ? wrap(v, '') : v; };
+})()"""
+
+
+class PlayerReads(unittest.TestCase):
+    """The player reads only fields lesson.json's table (server/peripato/package.py LESSON_JSON) lists as read by
+    the player: recorded in a real session through a page, its quiz, the menu, the page list and the end card."""
+
+    def test_the_player_reads_only_fields_listed_for_it(self):
+        sys.path[:0] = [str(ROOT / 'server'), str(ROOT / 'studio' / 'tools')]
+        from peripato import package
+        allowed = {(at, k) for at, fs in package.LESSON_JSON.items() for k, (_, who, _) in fs.items() if 'player' in who.split()}
+        pg = SRV['br'].new_page(viewport={'width': 1440, 'height': 900})
+        self.addCleanup(pg.close)
+        pg.add_init_script(RECORD_READS)
+        pg.goto(f"{SRV['base']}#/w/quiz?t=8.5&autoplay=0")
+        ready(pg)
+        pg.evaluate('() => document.querySelector("#audio").play()')
+        pg.wait_for_function('() => !!document.querySelector("#quiz")', timeout=5000)
+        pg.keyboard.press('2'); pg.keyboard.press('Enter')
+        pg.click('#bMore'); pg.click('.menu [data-act=ov]'); pg.keyboard.press('Escape')
+        pg.evaluate('() => { location.hash = "#/w/quiz?t=29.3"; document.querySelector("#audio").play(); }')
+        pg.wait_for_function('() => !!document.querySelector("#endcard")', timeout=5000)
+        seen = {tuple(x.split('|')) for x in pg.evaluate('() => [...window.__reads]')}
+        self.assertIn(('scenes[].quiz', 'answer'), seen)                  # the recorder saw the quiz being asked
+        self.assertIn(('speakers.*', 'name'), seen)
+        self.assertLessEqual(seen, allowed)
+
+
 if __name__ == '__main__':
     unittest.main()

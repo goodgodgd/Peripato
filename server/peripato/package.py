@@ -18,6 +18,7 @@ The web app's re-voice (resynth) runs package() on that published copy, which ho
 
 Pages may carry "takeaway" (one line the player shows at the page end) and "quiz" (multiple choice the player asks
 after the page; see page_extras). --extras-only refreshes just those fields in an already packaged lesson.
+The fields of lesson.json, and who reads each: LESSON_JSON below.
 """
 import argparse, concurrent.futures as cf, datetime, hashlib, json, pathlib, subprocess, sys, wave
 
@@ -29,6 +30,89 @@ import lesson as lessontool  # noqa: E402
 from peripato import align, voices as V  # noqa: E402
 
 SR = 44100
+
+# lesson.json, the contract between this packager, the server (app.py: library and lesson routes, resynth.py) and the
+# player (player/app.js, clock.js). Per place in the file: field -> (always written, who reads it, meaning).
+# "Always written": every lesson this packager makes has the key (its value may be null); lessons packaged before
+# 2026-12-18 lack workspace and session.
+# "-" = nobody reads it yet. tests/test_core.py LessonJson checks package() against it and records what the server
+# reads; tests/test_player.py PlayerReads records what the player reads. A new field or a new reader: add it here.
+# Owner only: share links get lesson.json without the fields app.py OWNER_ONLY names (workspace, session).
+LESSON_JSON = {
+    '': {
+        'id': (True, 'server', 'lesson id: data/lessons/<id>/ (outline.json id, else from the folder name)'),
+        'kind': (True, 'server player', 'lecture type: paper-review | lineage | theory | stack (outline type)'),
+        'theme': (True, 'server player', 'scene theme (design/themes/<theme>/)'),
+        'title': (True, 'server player', 'lesson title'),
+        'short': (True, 'server', 'short title (library summary; the player does not show it yet)'),
+        'desc': (True, 'server', 'one-paragraph description'),
+        'goals': (True, '-', 'learning goals (outline goals)'),
+        'tags': (True, 'server', 'tags'),
+        'paper': (True, '-', 'the reviewed paper, as outline.json has it (title, authors, venue, arxiv, code), or null'),
+        'series': (True, 'server', 'the 강의 (series) this lesson belongs to: see "series"'),
+        'created': (True, 'server', 'date packaged (YYYY-MM-DD)'),
+        'speakers': (True, 'server player', 'voices it was made with, by role (peri, pato): see "speakers.*"'),
+        'audio': (True, 'player', 'the one audio track, relative to the lesson folder (build/audio.m4a)'),
+        'duration': (True, 'server player', 'length of the track in seconds'),
+        'scenes': (True, 'server player', 'pages in order: see "scenes[]"'),
+        'workspace': (True, '-', 'the episode folder relative to atelier/ (sources, notes, the session), or null'),
+        'session': (True, '-', 'the Claude session that wrote the lesson (outline.json session; claude --resume), or null'),
+    },
+    'series': {
+        'id': (True, 'server', 'series id (series board #/s/<id>)'),
+        'title': (True, 'server', 'series title'),
+        'index': (True, 'server', 'episode number in the series'),
+        'total': (False, '-', 'planned number of episodes'),
+        'desc': (False, 'server', 'series description'),
+        'plan': (False, '-', 'the series plan file in the atelier (series_plan.json)'),
+    },
+    'speakers.*': {
+        'name': (True, 'player', 'shown name (페리, 파토)'),
+        'engine': (True, 'server', 'TTS engine (resynth: made with an earlier voice?)'),
+        'voice': (True, 'server', 'voice of that engine'),
+        'instructions': (False, 'server', 'voice instructions, for engines that take them'),
+    },
+    'scenes[]': {
+        'id': (True, 'player', 'page id sNN (scene folder, data-sid)'),
+        'title': (True, 'server player', 'page title (chapters, page list)'),
+        'sub': (True, '-', 'page subtitle (outline)'),
+        'file': (True, 'player', 'scenes/sNN/scene.html'),
+        'thumb': (True, 'server player', 'build/thumbs/sNN.jpg'),
+        't0': (True, 'server player', 'page start on the track (s)'),
+        't1': (True, 'player', 'page end on the track (s)'),
+        'lines': (True, 'player', 'spoken lines in order: see "scenes[].lines[]"'),
+        'cues': (True, 'player', 'step changes in time order, the first is step 0 at t0: see "scenes[].cues[]"'),
+        'sources': (True, '-', 'where the page comes from (script.json sources)'),
+        'takeaway': (False, 'player', 'one line to remember, shown near the page end'),
+        'takeaway_t': (False, 'player', 'when the takeaway card may show (s)'),
+        'quiz': (False, 'player', 'multiple choice asked at the page end: see "scenes[].quiz"'),
+        'quiz_t': (False, 'player', 'when the quiz is asked: the page end (s)'),
+    },
+    'scenes[].lines[]': {
+        'who': (True, 'player', 'peri | pato | pause'),
+        'text': (True, 'player', 'the line as written (subtitles)'),
+        't0': (True, 'player', 'start (s)'),
+        't1': (True, 'player', 'end (s)'),
+    },
+    'scenes[].cues[]': {
+        't': (True, 'player', 'when the step starts (s)'),
+        'step': (True, 'player', 'the step (data-in etc. in scene.html)'),
+    },
+    'scenes[].quiz': {
+        'q': (True, 'player', 'question'),
+        'choices': (True, 'player', 'choices'),
+        'answer': (True, 'player', 'index of the right choice'),
+        'why': (True, 'player', 'explanation shown after answering'),
+    },
+}
+
+
+def workspace_of(d, old=None):
+    """The episode folder relative to atelier/, or (packaging the published copy for a re-voice) the old lesson.json's."""
+    atelier = lessontool.ATELIER.resolve()
+    if d.is_relative_to(atelier):
+        return d.relative_to(atelier).as_posix()
+    return (old or {}).get('workspace')
 NAMES = {'peri': '페리', 'pato': '파토'}
 LEAD, GAP, TURN, SCENE_GAP, TAIL = 0.4, 0.22, 0.32, 0.9, 1.2  # seconds of silence
 
@@ -241,6 +325,10 @@ def package(d, do_thumbs=True, workers=2, prune=True):
         thumbs(d, [s['id'] for s in out_scenes])
 
     lid = lessontool.lesson_id(d, outline)
+    try:
+        old = json.loads((build / 'lesson.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        old = None
     lesson = {
         'id': lid, 'kind': outline.get('type', 'paper-review'), 'theme': lessontool.theme_of(outline),
         'title': outline.get('title', lid), 'short': outline.get('short', ''), 'desc': outline.get('desc', ''),
@@ -250,6 +338,7 @@ def package(d, do_thumbs=True, workers=2, prune=True):
         'speakers': {k: {'name': NAMES.get(k, k), **v} for k, v in voices.items()},
         'audio': 'build/audio.m4a', 'duration': round(t, 3),
         'scenes': out_scenes,
+        'workspace': workspace_of(d, old), 'session': outline.get('session'),
     }
     new_json = build / 'lesson.new.json'
     new_json.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), encoding='utf-8')

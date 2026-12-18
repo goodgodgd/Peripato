@@ -133,7 +133,10 @@ def init(lecture, typ, theme=None, title=None, episode='01'):
     o = d / 'outline.json'
     if not o.exists():
         sid = DATE_PREFIX.sub('', lecture.name)
+        # session: the Claude session writing the lesson (Claude Code gives its tools CLAUDE_CODE_SESSION_ID); the
+        # packager copies it into lesson.json so a question can go back to it (claude --resume)
         o.write_text(json.dumps({'id': lesson_id(d, {}), 'type': typ, 'theme': theme, 'title': title or sid,
+                                 'session': os.environ.get('CLAUDE_CODE_SESSION_ID'),
                                  'series': {'id': sid, 'title': title or sid, 'index': int(episode)}, 'scenes': []},
                                 ensure_ascii=False, indent=2), encoding='utf-8')
     print('initialised', d, '(type %s, theme %s)' % (typ, theme))

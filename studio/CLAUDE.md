@@ -44,7 +44,7 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(조사했을 때만. 받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
 4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.
-5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·`pattern`(concept-viz 번호)·`motion`(움직임 처방 id, 개념 장면은 필수)·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
+5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·`pattern`(concept-viz 번호)·`motion`(움직임 처방 id, 개념 장면은 필수)·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등), `session`(이 강의를 쓰는 Claude 세션 id. `lesson.py init`이 적어 두니 outline.json을 새로 쓸 때도 지우지 않는다. 다른 세션이 이어 받으면 그 세션의 `$CLAUDE_CODE_SESSION_ID`로 바꾼다. 포장기가 `lesson.json`에 옮겨, 질문이 이 세션으로 돌아갈 수 있다). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
 6. `scenes/sNN/script.json` — 2인 대본 (`dialogue-script`). 꼭 기억할 내용이 있는 페이지에만 `takeaway`(한 줄 요약)를, 개념 2–4페이지마다 `quiz`(터치 객관식)를 더한다 (`recall-aids`). 모든 페이지에 넣지 않는다.
    **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이, 장면마다 `motion` 한 줄 요약을 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
    **보고에는 대표 장면 1–2개의 움직임 시트를 붙인다**: 움직임이 가장 많은 개념 장면 1–2개만 먼저 7번대로 만들고 `lesson.py strip episodes/NN sNN`으로 `build/strips/sNN.png`(움직임마다 시작 직후·도중·끝)를 만든다. 글로 적은 처방이 화면에서 어떻게 움직일지 승인 전에 보인다 (concept-viz 6.5).

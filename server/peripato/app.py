@@ -81,6 +81,10 @@ def visible(sc, lid):
 # the read routes, mounted twice (below): as they are for the owner, and under /share/{key} for a link
 view = APIRouter()
 
+# lesson.json fields only the owner gets (package.py LESSON_JSON): where the lesson was made and by which session.
+# A share link's lesson.json leaves them out, by either way it is read (api/lessons, lessons/<id>/build/lesson.json).
+OWNER_ONLY = ('workspace', 'session')
+
 
 @view.get('/api/library')
 def library(sc=Depends(scope)):
@@ -108,7 +112,8 @@ def lesson(lid: str, sc=Depends(scope)):
     f = DATA / lid / 'build' / 'lesson.json'
     if '/' in lid or not f.exists() or not visible(sc, lid):
         raise HTTPException(404)
-    return JSONResponse(json.loads(f.read_text(encoding='utf-8')))
+    L = json.loads(f.read_text(encoding='utf-8'))
+    return JSONResponse(L if sc is None else {k: v for k, v in L.items() if k not in OWNER_ONLY})
 
 
 @view.get('/lessons/{lid}/{path:path}')
@@ -117,6 +122,8 @@ def lesson_file(lid: str, path: str, sc=Depends(scope)):
     f = (base / path).resolve()
     if not (f.is_relative_to(base / 'scenes') or f.is_relative_to(base / 'build')) or not f.is_file() or not visible(sc, lid):
         raise HTTPException(404)
+    if sc is not None and f == (base / 'build' / 'lesson.json').resolve():
+        return lesson(lid, sc)
     return FileResponse(f, headers={'Cache-Control': 'no-cache'})
 
 
