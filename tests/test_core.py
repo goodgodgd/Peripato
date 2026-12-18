@@ -271,7 +271,9 @@ class LessonJson(unittest.TestCase):
         required = {(at, k) for at, fs in P.LESSON_JSON.items() for k, (req, _, _) in fs.items() if req}
         self.assertLessEqual({(a, k) for a, k in required if a not in ('scenes[].quiz',)}, got)
         self.assertIn(('scenes[]', 'quiz'), got)
-        self.assertLessEqual({('scenes[].quiz', k) for k in P.LESSON_JSON['scenes[].quiz']}, got)
+        # a quiz, when a page has one, has exactly the fields marked always written
+        self.assertEqual({k for a, k in got if a == 'scenes[].quiz'},
+                         {k for k, (always, _, _) in P.LESSON_JSON['scenes[].quiz'].items() if always})
 
     def test_the_way_back_to_the_workspace_and_the_session(self):
         _, L = self.package('atelier/2026.12.09_rl/episodes/01',
