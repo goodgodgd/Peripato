@@ -366,15 +366,15 @@ class PlayerClock(unittest.TestCase):
         return clock_js('(() => { const P = %s; return %s; })()' % (CLOCK, expr))
 
     def test_page_at_a_time(self):
-        self.assertEqual(self.at('[-1, 0, 14.9, 14.9995, 15, 99].map(t => C.sceneAt(P, t))'), [0, 0, 0, 1, 1, 1])
+        self.assertEqual(self.at('[-1, 0, 14.9, 15 - 1e-3, 15, 99].map(t => C.sceneAt(P, t))'), [0, 0, 0, 1, 1, 1])
 
     def test_cue_and_step_at_a_time(self):
-        self.assertEqual(self.at('[1.9, 2, 4.9995, 7].map(t => [C.cueAt(P[0], t), C.stepAt(P[0], t)])'),
+        self.assertEqual(self.at('[1.99, 2 - 1e-3, 5 - 1e-3, 7].map(t => [C.cueAt(P[0], t), C.stepAt(P[0], t)])'),
                          [[0, 0], [1, 1], [2, 2], [3, 3]])
         self.assertEqual(self.at('[C.cueAt(P[1], 15), C.stepAt(P[1], 15), C.stepAt(P[1], 16)]'), [-1, 0, 1])  # before its first cue: step 0
 
     def test_line_at_a_time(self):
-        self.assertEqual(self.at('[0.2, 0.5, 4.2, 4.5, 14.5].map(t => C.lineAt(P[0], t))'), [-1, 0, 0, 1, 1])
+        self.assertEqual(self.at('[0.49, 0.5 - 1e-3, 4.2, 4.5, 14.5].map(t => C.lineAt(P[0], t))'), [-1, 0, 0, 1, 1])
         self.assertEqual(self.at('C.lineAt(P[1], 20)'), -1)
 
     def test_when_a_steps_motion_starts(self):
@@ -395,6 +395,9 @@ class PlayerClock(unittest.TestCase):
         self.assertGreater(len(got), 1)
         self.assertTrue(all(len(c) <= 46 for c in got), got)
         self.assertEqual(' '.join(got), long)                              # split at clause ends, nothing lost
+        # clauses are joined while the chunk stays within 46 characters (exactly 46 still fits), then a new one starts
+        a, b = 'a' * 20 + ', ', 'b' * 22 + ', '
+        self.assertEqual(clock_js('C.chunks(%s)' % json.dumps(a + b + 'ccccc')), [(a + b).strip(), 'ccccc'])
 
     def test_subtitle_chunk_shown_at_a_time(self):
         # a line's time is split evenly between its chunks; before the line or past its end it stays on the first or last

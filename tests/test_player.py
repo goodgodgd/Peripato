@@ -89,6 +89,9 @@ TWO_CUES = [[(0, 0), (2, 1), (5, 2)], [(15, 0), (20, 1), (26, 2)]]
 WIDE = ['<section class="slide"><style>[data-sid=s01][data-step="1"] h2{color:rgb(200,0,0)}</style><h2>wide</h2>'
         '<div data-in="1" style="position:absolute;left:140px;top:300px;width:1000px;height:60px">a long line</div></section>',
         '<section class="slide"><h2>plain</h2><p>no steps</p></section>']
+# a 10 s motion that starts with step 1 ([data-play="1"], concept-viz 4.7)
+MOTION = ('<section class="slide"><style>@keyframes s02-grow{from{width:0}to{width:1000px}}</style><h2>after</h2>'
+          '<div data-play="1"><i id="mv" style="display:block;height:20px;animation:s02-grow 10s linear both"></i></div></section>')
 LONG = '이 줄은 자막이 세 줄이 넘을 만큼 아주 길게 이어지는 문장인데, 휴대폰 세로 화면에서도 아래의 강의 제목을 덮지 않아야 합니다.'
 
 
@@ -124,7 +127,7 @@ def make_lesson(d):
          'html': WIDE[1], 'cues': [{'t': 15.0, 'step': 0}], 'takeaway': '단계 없는 쪽', 'takeaway_t': 16.0,
          'lines': [{'who': 'peri', 'text': '단계 없음', 't0': 15.0, 't1': 29.0}]}])
     # a fourth lesson with a quiz: page 1 (0-10 s) asks it at 9 s (the right choice is the second), its takeaway shows
-    # from 5 s; page 2 runs to the end (30 s)
+    # from 5 s; page 2 runs to the end (30 s), and its step 1 (12 s) starts a motion (MOTION)
     write_lesson(d / 'quiz', 'quiz', [
         {'id': 's01', 'title': 'asked', 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg', 't0': 0.0, 't1': 10.0,
          'html': '<section class="slide"><h2>asked</h2></section>', 'cues': [{'t': 0.0, 'step': 0}],
@@ -132,7 +135,7 @@ def make_lesson(d):
          'quiz': {'q': '어느 것?', 'choices': ['하나', '둘', '셋'], 'answer': 1, 'why': '둘이니까'}, 'quiz_t': 9.0,
          'lines': [{'who': 'peri', 'text': '묻기 전', 't0': 0.0, 't1': 9.0}]},
         {'id': 's02', 'title': 'after', 'file': 'scenes/s02/scene.html', 'thumb': 'build/none.jpg', 't0': 10.0, 't1': 30.0,
-         'html': '<section class="slide"><h2>after</h2></section>', 'cues': [{'t': 10.0, 'step': 0}],
+         'html': MOTION, 'cues': [{'t': 10.0, 'step': 0}, {'t': 12.0, 'step': 1}],
          'lines': [{'who': 'peri', 'text': '묻고 나서', 't0': 10.0, 't1': 29.0}]}])
 
 
@@ -612,6 +615,18 @@ class PlayerLayers(unittest.TestCase):
         g = self.key('Escape')
         self.assertEqual((g['quiz'], g['paused'], g['hash'].startswith('#/w/quiz')), (False, False, True))
 
+    def test_a_quiz_is_asked_only_while_playing_with_quizzes_on(self):
+        self.open('t=8.5')                                    # paused: a seek over the quiz time asks nothing
+        self.pg.evaluate('() => { location.hash = "#/w/quiz?t=9.5&autoplay=0"; }')
+        self.pg.wait_for_timeout(400)
+        self.assertFalse(self.state()['quiz'])
+        self.open('t=8.5')
+        self.key('q')                                         # quizzes off: playing over the quiz time goes on
+        self.pg.evaluate('() => document.querySelector("#audio").play()')
+        self.pg.wait_for_function('() => document.querySelector("#audio").currentTime > 9.4', timeout=5000)
+        g = self.state()
+        self.assertEqual((g['quiz'], g['paused']), (False, False))
+
     def test_turning_the_page_drops_an_open_quiz(self):
         self.open('t=8.5')
         self.pg.evaluate('() => document.querySelector("#audio").play()')
@@ -639,6 +654,21 @@ class PlayerLayers(unittest.TestCase):
         g = self.state()
         self.assertEqual((g['end'], g['paused']), (False, False))
         self.assertLess(g['t'], 2)
+
+
+class PlayerMotion(unittest.TestCase):
+    """A scene's CSS animation runs on the audio clock from the cue of its [data-play] step."""
+
+    def test_a_motion_starts_at_its_steps_cue(self):
+        pg = SRV['br'].new_page(viewport={'width': 1440, 'height': 900})
+        self.addCleanup(pg.close)
+        for t, ms in ((11, 0), (13.5, 1500), (16, 4000)):
+            with self.subTest(t=t):
+                pg.goto('about:blank')
+                pg.goto(f"{SRV['base']}#/w/quiz?t={t}&autoplay=0")
+                ready(pg)
+                got = pg.evaluate('() => document.querySelector("#mv").getAnimations()[0].currentTime')
+                self.assertAlmostEqual(got, ms, delta=30)
 
 
 if __name__ == '__main__':
