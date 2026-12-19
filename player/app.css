@@ -225,8 +225,6 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
   /* 확대 보기 (.pz, app.js fit): the stage at a readable scale, full height, clipped at the sides */
   .watch.pz .wv{aspect-ratio:auto;height:var(--pzh)}
   .bigplay{width:60px;height:60px;margin:-30px 0 0 -30px}
-  /* while playing the controls row has the pause button: the big one would only cover the slide (or the takeaway card) */
-  .watch.playing .bigplay{display:none}
   .below{display:block;padding:4px 14px 30px}
   .below .lt{font-size:18px;font-weight:700;line-height:1.35;margin:6px 0 2px}
   .below .lm{font-size:13px;color:#a8a59c;margin-bottom:12px}
@@ -248,12 +246,14 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 /* phone landscape (.gut, set by fit() on a touch screen when the 16:9 stage leaves side bars of 52px or more): nothing
    covers the slide. Buttons sit in the side bars (up · rewind · play on the left, menu · fullscreen · forward on the
    right, page arrows in the middle), the progress bar and time in the stage's subtitle band (bottom 80 stage px,
-   --band), where the subtitle steps aside while the controls show. The title is the slide's own; no big ▶.
+   --band), where the subtitle steps aside while the controls show. The title is the slide's own. The big ▶/⏸ in the
+   middle shows with the controls (a tap) and goes with them, as on every screen.
    fit() sets the bars' widths (--gxl, --gxr: each holds its safe-area inset plus a 44 px button and a 4 px gap, the stage
    moves off-centre or shrinks for it) and the buttons' places (--bxl, --bxr: centred in the bar beside the inset). The
    bottom buttons sit in .botb (which starts at --gxl), so they are placed relative to it. */
 .watch.gut .topb{left:0;right:0;height:0;padding:0;background:none}
-.watch.gut .topb .ttl,.watch.gut .crow .chap,.watch.gut .crow .sp,.watch.gut .bigplay{display:none}
+.watch.gut .topb .ttl,.watch.gut .crow .chap,.watch.gut .crow .sp{display:none}
+.watch.gut .bigplay{left:calc((100% + var(--gxl) - var(--gxr)) / 2);width:60px;height:60px;margin:-30px 0 0 -30px}
 .watch.gut .chrome .rb{position:absolute;width:44px;min-width:0;padding:0}
 .watch.gut .parrow{width:44px;height:44px;margin-top:-22px}
 .watch.gut .parrow.l{left:var(--bxl)}
