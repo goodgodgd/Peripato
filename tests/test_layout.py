@@ -98,6 +98,14 @@ def setUpModule():
                                     '--host', '127.0.0.1', '--port', str(port)], env=env,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     SRV['base'] = f'http://127.0.0.1:{port}/'
+    try:
+        start_rest()
+    except BaseException:
+        tearDownModule()                                 # unittest does not call it when setUpModule fails
+        raise
+
+
+def start_rest():
     for _ in range(100):
         try:
             urllib.request.urlopen(SRV['base'] + 'api/library', timeout=1); break
@@ -110,7 +118,6 @@ def setUpModule():
     try:
         SRV['br'] = SRV['pw'].chromium.launch(channel='chrome')
     except Exception as e:  # pragma: no cover
-        tearDownModule()
         raise unittest.SkipTest('Google Chrome not available: %s' % str(e).splitlines()[0])
 
 
