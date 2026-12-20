@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 from lesson import speakable  # noqa: E402,F401  (the text the TTS gets; callers here use V.speakable)
 from peripato import store  # noqa: E402
 ENGINES = ROOT / 'server' / 'tts' / 'engines.json'
-SAMPLES = ROOT / 'data' / 'voices'
+SAMPLES = pathlib.Path(os.environ.get('PERIPATO_VOICES') or ROOT / 'data' / 'voices')
 SETTINGS = pathlib.Path(os.environ.get('PERIPATO_SETTINGS') or ROOT / 'data' / 'settings.json')
 TRY_CACHE = SAMPLES / 'cache'
 

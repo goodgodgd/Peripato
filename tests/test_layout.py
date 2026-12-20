@@ -1,0 +1,153 @@
+"""Every page of the web player laid out on the screens it is watched on, with long real-sized titles.
+
+The phone is the owner's Galaxy S23+ in Naver Whale: a 1080 x 2340 screenshot of it (2026-12-21) gives a 384 px wide
+viewport at device pixel ratio 2.8125 (the board's 26 px title had a 90 px line pitch: no text scaling), about 653 px
+high under the address bar in portrait, 832 x 340 in landscape. A 360 px phone is checked as a margin, and a PC.
+
+On each screen, each page (lesson list, episode board, watch view, settings, a share link's board) must have:
+- no sideways scroll (the page is no wider than the screen);
+- no word broken into a column (two or more lines, none wider than about two characters: how "강의" and "공유" came
+  out in the top bar, one syllable per line);
+- no label on two lines: the text in a top or bottom bar, the controls row, a chip, a pill or a menu fits on one line
+  (an ellipsis is fine), unless it is clamped to a set number of lines on purpose (-webkit-line-clamp, the watch view's
+  title: two). Titles of cards and lists may wrap.
+The slide itself (#stage) is left out: the scene checks (studio/tools/lesson.py check) own it.
+
+Skipped when Playwright or Google Chrome is not installed. Run from the repo root: .venv/bin/python -m unittest tests.test_layout
+"""
+import json
+import os
+import pathlib
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tests'))
+from test_player import sync_playwright, write_lesson  # noqa: E402
+
+# the real long titles of 2026-12-21 (the series the bug was seen on), and longer ones
+SERIES = '퀀트 트레이딩 기본기 — 추세를 믿고, 모델을 의심하는 법 그리고 아주 길게 이어지는 부제목'
+DESC = ('추세추종으로 수익을 내고 싶지만, 이어질 추세와 꺾일 추세를 가르기 어렵고 모델이 과거에만 맞춘 것인지 평가하기 어려운 '
+        '사람을 위한 다섯 편. 시리즈 내내 \'4주 규칙\' 하나를 계산하고, 판단하고, 의심하고, 다듬는다.')
+EPISODES = ['퀀트 트레이딩 기본기 ① 엣지의 산수 — 돈은 어디서 오고, 얼마나 작은가',
+            '추세는 왜 생기나 — Time-Series Momentum과 Cross-Sectional Momentum의 차이',
+            '백테스트의 거짓말']
+
+SCREENS = {
+    'S23+ portrait': dict(viewport={'width': 384, 'height': 653}, device_scale_factor=2.8125, is_mobile=True, has_touch=True),
+    'S23+ landscape': dict(viewport={'width': 832, 'height': 340}, device_scale_factor=2.8125, is_mobile=True, has_touch=True),
+    '360 phone': dict(viewport={'width': 360, 'height': 640}, device_scale_factor=3, is_mobile=True, has_touch=True),
+    'PC': dict(viewport={'width': 1440, 'height': 900}),
+}
+
+# what is wrong on the page now: [(kind, text, lines)]
+FIND = """() => {
+  const out = [], vw = innerWidth;
+  const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+  if (sw > vw + 1) out.push(['sideways scroll', `${sw} > ${vw}`, 0]);
+  const LABEL = '.bar, .topb, .botb, .crow, .rb, .kind, .pill, .shared-tag, .sharebtn, .menu button, .ovh, .cfm-b';
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const txt = n.textContent.replace(/\\s+/g, ' ').trim();
+    const el = n.parentElement;
+    if (txt.length < 2 || !el || el.closest('#stage, svg, [hidden], script, style')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || !el.getClientRects().length) continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    const rects = [...r.getClientRects()].filter(q => q.width > 0.5 && q.height > 0.5);
+    if (!rects.length) continue;
+    const lines = new Set(rects.map(q => Math.round(q.top))).size;
+    if (lines < 2) continue;
+    const fs = parseFloat(cs.fontSize);
+    if (Math.max(...rects.map(q => q.width)) < 2.2 * fs) out.push(['word in a column', txt.slice(0, 40), lines, el.className]);
+    else if (el.closest(LABEL) && !(parseInt(cs.webkitLineClamp) > 1)) out.push(['label on two lines', txt.slice(0, 40), lines, el.className]);
+  }
+  return out;
+}"""
+
+SRV = {}
+
+
+def setUpModule():
+    if sync_playwright is None:
+        raise unittest.SkipTest('playwright not installed')
+    SRV['tmp'] = tempfile.TemporaryDirectory()
+    d = pathlib.Path(SRV['tmp'].name)
+    for i, title in enumerate(EPISODES):
+        lid = f'ep{i + 1}'
+        write_lesson(d / 'lessons' / lid, lid, [
+            {'id': 's01', 'title': title, 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg', 't0': 0.0, 't1': 30.0,
+             'html': f'<section class="slide"><h2>{title}</h2></section>', 'cues': [{'t': 0.0, 'step': 0}],
+             'lines': [{'who': 'peri', 'text': DESC, 't0': 0.0, 't1': 29.0}]}])
+        f = d / 'lessons' / lid / 'build' / 'lesson.json'
+        L = json.loads(f.read_text(encoding='utf-8'))
+        L.update(title=title, short=title, desc=DESC,
+                 series={'id': 'quant', 'title': SERIES, 'desc': DESC, 'index': i + 1, 'total': len(EPISODES)})
+        f.write_text(json.dumps(L, ensure_ascii=False), encoding='utf-8')
+    (d / 'voices').mkdir()
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
+    env = dict(os.environ, PERIPATO_DATA=str(d / 'lessons'), PERIPATO_SHARES=str(d / 'shares.json'),
+               PERIPATO_SETTINGS=str(d / 'settings.json'), PERIPATO_VOICES=str(d / 'voices'))
+    SRV['proc'] = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'peripato.app:app', '--app-dir', str(ROOT / 'server'),
+                                    '--host', '127.0.0.1', '--port', str(port)], env=env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    SRV['base'] = f'http://127.0.0.1:{port}/'
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(SRV['base'] + 'api/library', timeout=1); break
+        except OSError:
+            time.sleep(0.1)
+    req = urllib.request.Request(SRV['base'] + 'api/shares', data=b'{"series": "quant"}', method='POST',
+                                 headers={'content-type': 'application/json'})
+    SRV['share'] = json.loads(urllib.request.urlopen(req, timeout=5).read())['key']
+    SRV['pw'] = sync_playwright().start()
+    try:
+        SRV['br'] = SRV['pw'].chromium.launch(channel='chrome')
+    except Exception as e:  # pragma: no cover
+        tearDownModule()
+        raise unittest.SkipTest('Google Chrome not available: %s' % str(e).splitlines()[0])
+
+
+def tearDownModule():
+    if SRV.get('br'):
+        SRV['br'].close()
+    if SRV.get('pw'):
+        SRV['pw'].stop()
+    if SRV.get('proc'):
+        SRV['proc'].terminate(); SRV['proc'].wait(10)
+    if SRV.get('tmp'):
+        SRV['tmp'].cleanup()
+    SRV.clear()
+
+
+class PageLayout(unittest.TestCase):
+    def pages(self):
+        b, k = SRV['base'], SRV['share']
+        # (name, url, what shows when the page is ready)
+        return [('lesson list', b + '#/', '.card, a[href^="#/s/"]'),
+                ('episode board', b + '#/s/quant', '.head h1'),
+                ('watch (paused, controls shown)', b + '#/w/ep1?autoplay=0', '.slide.cur'),
+                ('settings', b + '#/settings', '.bar'),
+                ('share link board', b + f'share/{k}/', '.head h1')]
+
+    def test_no_broken_words_or_sideways_scroll(self):
+        for screen, opt in SCREENS.items():
+            ctx = SRV['br'].new_context(**opt)
+            self.addCleanup(ctx.close)
+            pg = ctx.new_page()
+            for name, url, ready in self.pages():
+                with self.subTest(screen=screen, page=name):
+                    pg.goto('about:blank'); pg.goto(url)
+                    pg.wait_for_selector(ready, timeout=10000)
+                    pg.wait_for_timeout(300)                     # fonts and fit()
+                    self.assertEqual(pg.evaluate(FIND), [])
+
+
+if __name__ == '__main__':
+    unittest.main()
