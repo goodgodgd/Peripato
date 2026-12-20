@@ -136,8 +136,8 @@ async function seriesView(sid){
   $('#app').innerHTML = `<div class="page">
     ${SHARED ? `<div class="bar"><span class="logo"><i>${IC.logo}</i>Peripato</span><span class="sp"></span><span class="shared-tag">공유받은 강의</span></div>`
       : `<div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a>
-      <nav class="crumb"><a href="#/">강의</a><span>›</span><b>${esc(s.title)}</b></nav><span class="sp"></span>
-      <button class="sharebtn" id="bShare" title="이 강의 공유">${IC.share}<span>공유</span></button></div>`}
+      <nav class="crumb"><b>${esc(s.title)}</b></nav><span class="sp"></span>
+      <button class="sharebtn" id="bShare" title="이 강의 공유" aria-label="이 강의 공유">${IC.share}</button></div>`}
     <div class="head"><div><span class="kind" style="--kc:var(--k-${s.kind})">${KIND[s.kind]||s.kind}</span><h1>${esc(s.title)}</h1>${s.desc?`<p>${esc(s.desc)}</p>`:''}</div>
       <span class="meta">${s.count}편 · ${mins(s.duration)}</span></div>
     <div class="board">${s.lessons.map(l => {
@@ -253,7 +253,7 @@ async function settingsView(){
     voices.sort((a, b) => (a.v.bank ? 0 : 1) - (b.v.bank ? 0 : 1) || (a.v.bank && b.v.bank ? parseInt(a.v.label) - parseInt(b.v.label) : 0));  // numbered (fixed) voices first
     const engs = data.engines.filter(e => (e.voices || []).some(v => v.gender === ROLES[tab].gender));
     $('#app').innerHTML = `<div class="page settings">
-      <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a><nav class="crumb"><a href="#/">강의</a><span>›</span><b>설정 · 목소리</b></nav><span class="sp"></span></div>
+      <div class="bar"><a class="back" href="#/" aria-label="강의 목록으로">${IC.up}</a><nav class="crumb"><b>설정 · 목소리</b></nav><span class="sp"></span></div>
       <div class="head"><div><h1>목소리</h1><p>강의 음성을 만들 때 쓰는 두 화자의 목소리입니다. 바꾸면 <b>앞으로 만드는 강의</b>에 적용됩니다. 이미 만든 강의는 아래에서 새 목소리로 다시 만들 수 있습니다.</p></div></div>
       <div class="resynth" id="resynth"></div>
       <div class="duo">${Object.entries(ROLES).map(([k, r]) => `<div class="who-card ${k===tab?'on':''}" data-k="${k}">

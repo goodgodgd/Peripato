@@ -374,7 +374,8 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .cfm-b .pill.danger{background:#c9483e;color:#fff}
 
 /* ---------- share (SPEC 7.1) ---------- */
-.sharebtn{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 12px;border-radius:20px;background:var(--ui-bg3);font-weight:700;font-size:15px}
+/* icon only: the back arrow and the share icon say it, words wrapped into a column on a phone (2026-12-21) */
+.sharebtn{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--ui-bg3)}
 .sharebtn .ic{width:20px;height:20px}
 .sharebtn:hover,.sharebtn:focus-visible{background:var(--ui-line)}
 .shared-tag{font-size:14px;color:var(--ui-tx3)}
