@@ -272,14 +272,15 @@ LAYOUT = """() => {
   const shown = e => e.offsetParent !== null && getComputedStyle(e).display !== 'none';
   const ctl = ['#bUp', '#bMore', '#bFull', '#bPlay', '#bRew', '#bFwd', '#prog', '#time', '#bigplay', '#topb .ttl', '#pPrev', '#pNext']
     .map(s => document.querySelector(s)).filter(shown).map(e => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.left, r.top, r.right, r.bottom]; });
-  return {stage: [st.left, st.top, st.right, st.bottom], ctl, watch: document.querySelector('#watch').className,
+  return {stage: [st.left, st.top, st.right, st.bottom], ctl, vw: innerWidth, watch: document.querySelector('#watch').className,
           paused: document.querySelector('audio').paused};
 }"""
 
 
 class PlayerControls(unittest.TestCase):
     """Phone landscape: the controls sit beside the stage and in its subtitle band, never over the slide's content
-    (stage y 0-640), and a tap on the slide brings them back without pausing. PC keeps the overlay bars."""
+    (stage y 0-640), except the big ▶/⏸ in its middle, and a tap on the slide brings them back without pausing.
+    PC keeps the overlay bars."""
 
     def page(self, **opt):
         ctx = SRV['br'].new_context(**opt)
@@ -326,8 +327,11 @@ class PlayerControls(unittest.TestCase):
         content_b = t + (b - t) * 640 / 720
         names = {c[0] for c in g['ctl']}
         self.assertTrue({'bUp', 'bPlay', 'bRew', 'bFwd', 'bMore', 'bFull', 'prog'} <= names, names)
-        self.assertNotIn('bigplay', names)
+        self.assertIn('bigplay', names, 'a tap shows the big ▶/⏸ in the middle while playing')
+        self.assertBigPlayCentred(g)
         for n, cl, ct, cr, cb in g['ctl']:
+            if n == 'bigplay':                            # over the slide on purpose, and only while the controls show
+                continue
             overlap = min(cr, r) - max(cl, l) > 0.5 and min(cb, content_b) - max(ct, t) > 0.5
             self.assertFalse(overlap, f'{n} {(cl, ct, cr, cb)} covers the slide {(l, t, r, content_b)}')
             if n not in ('prog', 'time'):                 # the side buttons: also clear of the stage's band, and of the inset
@@ -337,6 +341,29 @@ class PlayerControls(unittest.TestCase):
                 else:
                     self.assertLessEqual(cr, vp['width'] - inset + 0.5, f'{n} {(cl, cr)} under the {inset} px inset')
         pg.wait_for_function('() => document.querySelector("#watch").classList.contains("idle")', timeout=5000)
+
+    def assertBigPlayCentred(self, g):
+        l, t, r, b = g['stage']
+        l, r = max(l, 0), min(r, g['vw'])                 # the part on screen (portrait zoom clips the sides)
+        bl, bt, br, bb = next(c[1:] for c in g['ctl'] if c[0] == 'bigplay')
+        self.assertAlmostEqual((bl + br) / 2, (l + r) / 2, delta=1)
+        self.assertAlmostEqual((bt + bb) / 2, (t + b) / 2, delta=1)
+
+    def bigplay_opacity(self, pg):
+        pg.wait_for_timeout(400)                          # past its .25 s fade
+        return float(pg.evaluate('() => getComputedStyle(document.querySelector("#bigplay")).opacity'))
+
+    def test_phone_portrait_big_play_while_playing(self):
+        # Galaxy S23+ portrait: a tap on the slide shows the big ⏸ in its middle without pausing; it goes when the
+        # controls go idle
+        pg = self.page(viewport={'width': 384, 'height': 832}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        g = self.tap_middle(pg)
+        self.assertFalse(g['paused'], 'a tap on the slide must not pause')
+        self.assertIn('bigplay', {c[0] for c in g['ctl']})
+        self.assertBigPlayCentred(g)
+        self.assertEqual(self.bigplay_opacity(pg), 1)
+        pg.wait_for_function('() => document.querySelector("#watch").classList.contains("idle")', timeout=5000)
+        self.assertEqual(self.bigplay_opacity(pg), 0)
 
     def test_pc_keeps_the_overlay(self):
         pg = self.page(viewport={'width': 1440, 'height': 900})
