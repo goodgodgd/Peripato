@@ -78,6 +78,8 @@ const findSeriesOf = lid => (LIB?.series || []).find(s => s.lessons.some(l => l.
 
 /* ---------- router ---------- */
 let inAppNav = 0;          // how many entries we pushed ourselves (so "up" can use history.back)
+let listenLid = null;     // the reading view's 여기부터 듣기 opened the watch view of this lesson (its history entry is right behind)
+let readingAt = null;     // the watch view went back to that reading view: open it at this scene
 let readTok = 0;           // bumped on every route: a reading view still loading its scenes stops when it changed
 function go(hash){ inAppNav++; location.hash = hash; }
 function up(hash){ if(inAppNav > 0){ inAppNav--; history.back(); } else location.replace(hash); }
@@ -843,9 +845,12 @@ async function watchView(lid, qs){
   $('#bUp').onclick = () => up(upHash);
   // to the reading view at this page: stop, keep the place, and put the reading view in this history entry (its ← goes
   // back to the episode board; its 여기부터 듣기 comes here again)
+  // (came from 여기부터 듣기: back to that reading entry instead, so the history keeps one reading view)
+  const backToReading = listenLid === lid && inAppNav > 0; listenLid = null;
   function toReading(){
     audio.pause(); W && W.save();
     const sc = scenes[state.si];
+    if(backToReading){ readingAt = sc ? sc.id : null; inAppNav--; history.back(); return; }
     location.replace('#/r/' + encodeURIComponent(lid) + (sc ? '?s=' + encodeURIComponent(sc.id) : ''));
   }
   $('#bRead').onclick = $('#bRead2').onclick = toReading;
@@ -863,7 +868,7 @@ async function watchView(lid, qs){
     autoFull = false; enterFull(true).catch(() => {});
   };
   function onWatchTap(e){
-    if(document.fullscreenElement || !landTouch.matches || !canFull() || e.target.closest('#bFull,#bUp')) return;
+    if(document.fullscreenElement || !landTouch.matches || !canFull() || e.target.closest('#bFull,#bUp,#bRead')) return;
     enterFull(false).then(() => { autoFull = true; }).catch(() => {});
   }
   watch.addEventListener('click', onWatchTap, true);
@@ -1106,6 +1111,7 @@ async function readingView(lid, qs){
   $$('[data-listen]').forEach(b => b.onclick = () => {
     const s = scenes[+b.dataset.listen];
     here(s.id);                                  // back here lands on it
+    listenLid = lid;
     go('#/w/' + encodeURIComponent(lid) + '?t=' + (s.t0 + 0.01).toFixed(2));
   });
   const list = $('#rlist'), top = $('.rtop');
@@ -1115,6 +1121,7 @@ async function readingView(lid, qs){
   };
   // ?s=<scene id>: open at that card, and keep it there while web fonts, math and pictures change the heights above it,
   // until the reader scrolls (or 3 s)
+  if(readingAt){ here(readingAt); qs.set('s', readingAt); readingAt = null; }    // back from the watch view at its scene
   const at = qs.get('s') && document.getElementById('r-' + qs.get('s'));
   let pin = !!at;
   const unpin = () => { pin = false; };

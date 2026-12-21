@@ -246,6 +246,21 @@ class Reading(unittest.TestCase):
         self.assertGreaterEqual(top, bar)
         self.assertTrue(abs(top - bar - 8) < 3 or (end and top < 653 / 2), (top, bar))
 
+    def test_listen_then_read_again_keeps_one_reading_view_in_the_history(self):
+        pg = self.page(PHONE)
+        pg.goto(SRV['base'] + '#/s/ser')
+        pg.click('.mode [data-m=read]')
+        pg.click('.card[data-lid=ra]')
+        pg.wait_for_function('() => document.querySelector("#r-s01 .rfig.drawn")')
+        pg.click('#r-s01 [data-listen]')                  # listen from page 1 ...
+        pg.wait_for_function('() => location.hash.startsWith("#/w/ra") && document.querySelector("audio")?.readyState >= 1')
+        pg.evaluate('() => { const a = document.querySelector("audio"); a.currentTime = 16; }')   # ... on to page 2
+        pg.wait_for_function('() => document.querySelector(".slide.cur")?.dataset.sid === "s02"')
+        pg.click('#bRead2')                               # ... and read again: at page 2
+        pg.wait_for_function('() => location.hash === "#/r/ra?s=s02" && document.querySelector("#r-s02 .rfig.drawn")')
+        pg.click('.reading .bar .back')                   # one ← to the episode board
+        pg.wait_for_function('() => location.hash === "#/s/ser" && document.querySelector(".board")')
+
     def test_back_arrow_goes_to_the_episode_board(self):
         pg = self.page()
         self.drawn(pg)
@@ -313,7 +328,13 @@ class Reading(unittest.TestCase):
         self.assertAlmostEqual(b[1], rew[1], delta=0.5)   # level with 10 s back on the left
         for s in ('#pNext', '#bFwd', '#bFull', '#bMore'):
             self.assertFalse(overlap(b, pg.eval_on_selector(s, RECT)), s)
+        # out of fullscreen, tapping the book goes to the reading view without entering fullscreen first
+        pg.evaluate('() => document.exitFullscreen()')
+        pg.wait_for_function('() => !document.fullscreenElement')
+        pg.evaluate('() => { window.fsAsked = 0; const f = Element.prototype.requestFullscreen; '
+                    'Element.prototype.requestFullscreen = function(){ window.fsAsked++; return f.apply(this, arguments); }; }')
         self.to_reading(pg, '#bRead')
+        self.assertEqual(pg.evaluate('window.fsAsked'), 0)
 
     def test_pc_button_in_the_controls_row(self):
         pg = self.page(PC)
