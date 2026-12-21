@@ -149,6 +149,7 @@ class Packaging(unittest.TestCase):
             (d / 'scenes' / sid / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
         with mock.patch.object(lessontool, 'chrome') as chrome:
             P.thumbs(d, ['s01', 's02', 's03'])
+            P.thumbs(d, [])                           # again (re-packaging): the folders are already there
         arg = lambda c, k: next(a.split('=', 1)[1] for a in c.args if a.startswith(k))
         shot = [(pathlib.Path(arg(c, '--screenshot=')).stem, c.args[-1].rsplit('?', 1)[1], arg(c, '--force-device-scale-factor='))
                 for c in chrome.call_args_list]

@@ -28,7 +28,10 @@ from test_player import sync_playwright, write_lesson  # noqa: E402
 
 BOX = '<div data-in="{k}" class="b{k}" style="position:absolute;left:{x}px;top:300px;width:200px;height:100px">step {k}</div>'
 SCENES = ['<section class="slide"><h2>one</h2>' + BOX.format(k=1, x=100) + BOX.format(k=2, x=500)
-          + '<span class="tex inline" data-tex="a + \\htmlData{in=2}{b}"></span></section>',     # a step made by KaTeX
+          + '<span class="tex inline" data-tex="a + \\htmlData{in=2}{b}"></span>'      # a step made by KaTeX
+          + '<b class="hl2" data-hl="2">lit at 2</b>'                                       # highlighted at the last step
+          + '<style>@keyframes rgrow{from{opacity:0}to{opacity:1}}</style>'
+          + '<i class="anim" style="animation:rgrow 4s 2s both">grows late</i></section>',  # a motion: shown at its end
           '<section class="slide"><h2>two</h2><p>plain</p></section>']
 READING = {'lesson': 'ra', 'version': 1, 'scenes': [
     {'id': 's01', 'summary': ['첫 문단은 **굵게**와 $x^2$ 수식.', '둘째 문단 `a$b$c` 코드.'],
@@ -40,6 +43,8 @@ def series(les, lid, index):
     L = json.loads(f.read_text(encoding='utf-8'))
     L['series'] = {'id': 'ser', 'title': '읽기 시리즈', 'index': index, 'total': 2}
     L['speakers'] = {'peri': {'name': '페리'}, 'pato': {'name': '파토'}}
+    if lid == 'ra':
+        L['title'], L['short'] = '읽기 첫 편', ''                # no short title: the bar shows the title
     f.write_text(json.dumps(L, ensure_ascii=False), encoding='utf-8')
 
 
@@ -178,12 +183,17 @@ class Reading(unittest.TestCase):
         self.assertEqual(pg.eval_on_selector(s1 + '.rstage .slide', 'e => e.dataset.step'), '2')
         self.assertEqual(pg.eval_on_selector_all(s1 + '.rstage [data-in]', 'l => l.map(e => getComputedStyle(e).opacity)'), ['1', '1', '1'])
         self.assertTrue(pg.eval_on_selector(s1 + '.rstage .tex .hd', 'e => e.classList.contains("on")'))   # the step in the math too
+        self.assertTrue(pg.eval_on_selector(s1 + '.rstage .hl2', 'e => e.classList.contains("hl")'))
+        self.assertEqual(pg.eval_on_selector(s1 + '.rstage .anim', 'e => getComputedStyle(e).opacity'), '1')
+        self.assertTrue(pg.query_selector('link[data-theme-css]'))       # the scene theme, for the drawn pictures
+        self.assertEqual(pg.text_content('.reading .bar .crumb'), '읽기 첫 편 · 읽기')
         w = pg.eval_on_selector(s1 + '.rfig', 'e => e.clientWidth')
         self.assertAlmostEqual(pg.eval_on_selector(s1 + '.rstage', 'e => e.getBoundingClientRect().width'), w, delta=1)
         # summary: one ¶ per paragraph, bold, math, code
         self.assertEqual(pg.eval_on_selector_all(s1 + '.para', 'l => l.map(e => e.querySelector(".pil").textContent)'), ['¶', '¶'])
         self.assertEqual(pg.text_content(s1 + '.para b'), '굵게')
         self.assertEqual(pg.eval_on_selector_all(s1 + '.rsum .katex', 'l => l.length'), 1)
+        self.assertEqual(pg.query_selector(s1 + '.rsum .katex-display'), None)          # inline math stays inline
         self.assertEqual(pg.text_content(s1 + '.rsum code'), 'a$b$c')
         # the card's head: the scene's number badge and n/N
         self.assertEqual(pg.text_content(s1 + '.rtag'), '01')
@@ -270,6 +280,26 @@ class Reading(unittest.TestCase):
         self.drawn(pg)
         pg.click('.reading .bar .back')
         pg.wait_for_function('() => location.hash === "#/s/ser" && document.querySelector(".board")')
+        self.assertEqual(pg.query_selector('link[data-theme-css]'), None)  # the scene theme does not follow to the board
+
+    def test_watch_opened_from_the_board_goes_on_to_reading_not_back(self):
+        pg = self.page(PC)
+        pg.goto(SRV['base'] + '#/s/ser')
+        pg.click('.mode [data-m=watch]')
+        pg.click('.card[data-lid=ra]')
+        pg.wait_for_function('() => location.hash === "#/w/ra" && document.querySelector("audio")?.readyState >= 1')
+        pg.keyboard.press('r')                            # the key R
+        pg.wait_for_function('() => location.hash === "#/r/ra?s=s01" && document.querySelector("#r-s01 .rfig")')
+
+    def test_scrolling_lets_go_of_the_scene_it_opened_at(self):
+        pg = self.page(PHONE)
+        self.drawn(pg, 'ra', '?s=s02')
+        pg.mouse.wheel(0, -2000)                          # the reader scrolls up ...
+        pg.wait_for_function('() => scrollY === 0')
+        pg.click('#r-s01 .rmore summary')                 # ... and opens details above: the page does not jump back
+        pg.wait_for_timeout(300)
+        top = pg.eval_on_selector('#r-s01 .rmore summary', 'e => e.getBoundingClientRect().top')
+        self.assertTrue(0 <= top < 653, top)
 
     def test_board_switch_opens_reading_and_is_kept_also_on_a_share_link(self):
         pg = self.page(PHONE)
