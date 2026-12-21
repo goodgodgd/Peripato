@@ -27,7 +27,8 @@ sys.path.insert(0, str(ROOT / 'tests'))
 from test_player import sync_playwright, write_lesson  # noqa: E402
 
 BOX = '<div data-in="{k}" class="b{k}" style="position:absolute;left:{x}px;top:300px;width:200px;height:100px">step {k}</div>'
-SCENES = ['<section class="slide"><h2>one</h2>' + BOX.format(k=1, x=100) + BOX.format(k=2, x=500) + '</section>',
+SCENES = ['<section class="slide"><h2>one</h2>' + BOX.format(k=1, x=100) + BOX.format(k=2, x=500)
+          + '<span class="tex inline" data-tex="a + \\htmlData{in=2}{b}"></span></section>',     # a step made by KaTeX
           '<section class="slide"><h2>two</h2><p>plain</p></section>']
 READING = {'lesson': 'ra', 'version': 1, 'scenes': [
     {'id': 's01', 'summary': ['첫 문단은 **굵게**와 $x^2$ 수식.', '둘째 문단 `a$b$c` 코드.'],
@@ -116,11 +117,13 @@ PC = dict(viewport={'width': 1440, 'height': 900})
 RECT = 'e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
 
 
-# window.katex as the player calls it: renderToString(tex, {displayMode}) and render(tex, element)
+# window.katex as the player calls it: renderToString(tex, {displayMode}) and render(tex, element); render makes
+# \htmlData{in=k}{x} an element with data-in=k, as KaTeX does with trust (scene steps inside math)
 KATEX = ('window.katex = {renderToString: (t, o) => { const e = document.createElement("span"); e.textContent = t; '
          'const k = \'<span class="katex">\' + e.innerHTML + \'</span>\'; '
          'return o && o.displayMode ? \'<span class="katex-display">\' + k + \'</span>\' : k; }, '
-         'render: (t, el) => { el.textContent = t; }};')
+         'render: (t, el) => { el.textContent = t; el.innerHTML = el.innerHTML.replace(/\\\\htmlData\\{in=(\\d+)\\}\\{([^{}]*)\\}/g, '
+         '\'<span class="hd" data-in="$1">$2</span>\'); }};')
 
 
 def offline(route):
@@ -173,7 +176,8 @@ class Reading(unittest.TestCase):
         s1 = '#r-s01 '
         # the picture: the scene at its last step (step 2): everything it brings in is shown
         self.assertEqual(pg.eval_on_selector(s1 + '.rstage .slide', 'e => e.dataset.step'), '2')
-        self.assertEqual(pg.eval_on_selector_all(s1 + '.rstage [data-in]', 'l => l.map(e => getComputedStyle(e).opacity)'), ['1', '1'])
+        self.assertEqual(pg.eval_on_selector_all(s1 + '.rstage [data-in]', 'l => l.map(e => getComputedStyle(e).opacity)'), ['1', '1', '1'])
+        self.assertTrue(pg.eval_on_selector(s1 + '.rstage .tex .hd', 'e => e.classList.contains("on")'))   # the step in the math too
         w = pg.eval_on_selector(s1 + '.rfig', 'e => e.clientWidth')
         self.assertAlmostEqual(pg.eval_on_selector(s1 + '.rstage', 'e => e.getBoundingClientRect().width'), w, delta=1)
         # summary: one ¶ per paragraph, bold, math, code

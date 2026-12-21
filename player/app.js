@@ -1133,12 +1133,14 @@ async function readingView(lid, qs){
   // still (no transitions, motions at their end), the thumbnail standing in until then or when it cannot be drawn
   let theme = null;
   async function draw(i){
+    if(tok !== readTok) return;                  // left the reading view while the picture was loading
     const s = scenes[i], box = $$('.rstage', list)[i];
     theme = theme || loadThemeCss(L.theme);
     const [frag] = await Promise.all([fetch(base + s.file, {cache:'no-store'}).then(r => r.ok ? r.text() : null).catch(() => null), theme]);
     if(tok !== readTok || !frag) return;         // the thumbnail stays
     box.innerHTML = PeripatoScene.prep(frag.trim(), s.id, base + s.file.replace(/[^/]*$/, ''));
     const sl = box.firstElementChild; if(!sl) return;
+    renderTex(sl);                               // first, as in the watch view: \htmlData{in=k} in math makes step elements
     const k = Math.max(0, ...(s.cues || []).map(c => +c.step || 0));
     sl.dataset.step = k;
     const st = e => PeripatoScene.state(e, k);
@@ -1146,7 +1148,6 @@ async function readingView(lid, qs){
     $$('[data-out]', sl).forEach(e => e.classList.toggle('off', st(e).off));
     $$('[data-dim]', sl).forEach(e => e.classList.toggle('dim', st(e).dim));
     $$('[data-hl]', sl).forEach(e => e.classList.toggle('hl', e.classList.contains('hl') || st(e).hl));
-    renderTex(sl);
     if(sl.getAnimations) sl.getAnimations({subtree: true}).forEach(a => {
       try{ const c = a.effect.getComputedTiming(); a.pause(); a.currentTime = Math.max(0, (isFinite(c.endTime) ? c.endTime : (c.delay || 0) + (isFinite(c.duration) ? c.duration : 0)) - 1); }catch(_){}
     });
