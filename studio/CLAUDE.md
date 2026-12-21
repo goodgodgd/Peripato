@@ -51,7 +51,7 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/templates.html`에 더한다 (모든 강의 유형이 같이 쓰는 목록 하나).
 8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots episodes/NN` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성과 패키징은 포장 도구(`peripato.package`)가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
-포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`, id는 편의 `outline.json` `id`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 atelier에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 atelier에만 남는다.
+포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `reading.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·reading·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`, id는 편의 `outline.json` `id`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 atelier에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 atelier에만 남는다.
 
 ## 4. 어디서나 지키는 것
 

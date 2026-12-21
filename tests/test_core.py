@@ -149,8 +149,11 @@ class Packaging(unittest.TestCase):
             (d / 'scenes' / sid / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
         with mock.patch.object(lessontool, 'chrome') as chrome:
             P.thumbs(d, ['s01', 's02', 's03'])
-        shot = [(pathlib.Path(c.args[2].split('=', 1)[1]).stem, c.args[3].rsplit('?', 1)[1]) for c in chrome.call_args_list]
-        self.assertEqual(shot, [('s01', 'thumb#1'), ('s03', 'thumb#2')])
+            P.thumbs(d, [])                           # again (re-packaging): the folders are already there
+        arg = lambda c, k: next(a.split('=', 1)[1] for a in c.args if a.startswith(k))
+        shot = [(pathlib.Path(arg(c, '--screenshot=')).stem, c.args[-1].rsplit('?', 1)[1], arg(c, '--force-device-scale-factor='))
+                for c in chrome.call_args_list]
+        self.assertEqual(shot, [('s01', 'thumb#1', '2'), ('s03', 'thumb#2', '2')])   # twice the stage: the reading picture
 
     def test_takeaway_and_quiz_times(self):
         lines = [{'who': 'peri', 't0': 10.0, 't1': 12.0}, {'who': 'pause', 't0': 12.3, 't1': 14.0}]
@@ -624,6 +627,18 @@ class Server(unittest.TestCase):
         self.assertEqual(http.get('/api/lessons/nope').status_code, 404)
         self.assertEqual(http.get('/api/lessons/rl-1').json()['id'], 'rl-1')
 
+    def test_reading_json_is_the_one_more_file_of_a_lesson_folder(self):
+        self.lesson('rl-1', 'rl', 1, '2026-12-01')
+        get = lambda path: TestClient(A.app).get('/lessons/rl-1/' + path)
+        self.assertEqual(get('reading.json').status_code, 404)                    # an episode without one
+        (self.data / 'rl-1' / 'reading.json').write_text('{"lesson": "rl-1", "version": 1, "scenes": []}', encoding='utf-8')
+        (self.data / 'rl-1' / 'reading.json.bak').write_text('{}')
+        (self.data / 'rl-1' / 'notes.json').write_text('{}')
+        self.assertEqual(get('reading.json').json()['lesson'], 'rl-1')
+        for path in ('outline.json', 'reading.json.bak', 'notes.json', 'reading.json/x', 'build/../outline.json'):
+            with self.subTest(path=path):
+                self.assertEqual(get(path).status_code, 404)
+
 
 class Share(unittest.TestCase):
     """A share link opens one 강의 read-only: its series, its lessons' scenes and build, the player and themes.
@@ -711,6 +726,15 @@ class Share(unittest.TestCase):
         self.assertEqual(self.get(k, 'lessons/rl-1/build/lesson.json').json()['id'], 'rl-1')
         (build / 'audio.m4a').write_bytes(b'audio')
         self.assertEqual(self.get(k, 'lessons/rl-1/build/audio.m4a').content, b'audio')
+
+    def test_a_link_opens_the_reading_text_of_its_own_series_only(self):
+        for lid in ('rl-1', 'slam-1'):
+            (self.data / lid / 'reading.json').write_text(json.dumps({'lesson': lid, 'version': 1, 'scenes': []}), encoding='utf-8')
+        k = A.share_create({'series': 'rl'})['key']
+        self.assertEqual(self.get(k, 'lessons/rl-1/reading.json').json()['lesson'], 'rl-1')
+        self.assertEqual(self.get(k, 'lessons/rl-2/reading.json'), 404)              # an episode without one
+        self.assertEqual(self.get(k, 'lessons/slam-1/reading.json'), 404)            # another series
+        self.assertEqual(self.get(k, 'lessons/rl-1/outline.json'), 404)
 
     def test_a_link_opens_no_other_route_with_another_series(self):
         # every GET route the owner has, asked under a link of rl with slam's lesson: 404, except what a link is meant
@@ -886,9 +910,9 @@ class Publish(unittest.TestCase):
         self.ws.mkdir(parents=True)
         write_lesson(self.ws, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}},
                      {'id': 'vggt-long', 'type': 'paper-review', 'title': 'VGGT-Long'})
-        files = ['glossary.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
+        files = ['glossary.json', 'reading.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
                  'sources/pdf/2507.16443.pdf', 'sources/index.json', 'build/lesson.json', 'build/audio.m4a',
-                 'build/thumbs/s01.jpg', 'build/tts/ab.wav', 'build/deck.html', 'build/shots/s01_0.png',
+                 'build/thumbs/s01.jpg', 'build/reading/s01.webp', 'build/tts/ab.wav', 'build/deck.html', 'build/shots/s01_0.png',
                  '.claude/skills/x/SKILL.md']
         for f in files:
             (self.ws / f).parent.mkdir(parents=True, exist_ok=True)
@@ -900,8 +924,8 @@ class Publish(unittest.TestCase):
     def test_only_what_the_player_needs_is_copied_under_the_id_without_the_date(self):
         dest = lessontool.publish(self.ws, self.root)
         self.assertEqual(dest, self.root / 'vggt-long')
-        self.assertEqual(self.published(dest), ['build/audio.m4a', 'build/lesson.json', 'build/thumbs/s01.jpg',
-                                                'build/tts/ab.wav', 'glossary.json', 'outline.json',
+        self.assertEqual(self.published(dest), ['build/audio.m4a', 'build/lesson.json', 'build/reading/s01.webp', 'build/thumbs/s01.jpg',
+                                                'build/tts/ab.wav', 'glossary.json', 'outline.json', 'reading.json',
                                                 'scenes/s01/fig.png', 'scenes/s01/scene.html', 'scenes/s01/script.json'])
         self.assertEqual((dest / 'build/tts/ab.wav').stat().st_ino, (self.ws / 'build/tts/ab.wav').stat().st_ino)
         self.assertNotEqual((dest / 'scenes/s01/scene.html').stat().st_ino, (self.ws / 'scenes/s01/scene.html').stat().st_ino)
@@ -993,6 +1017,12 @@ class PreviewPictures(unittest.TestCase):
         P.thumbs(self.d, ['s01'])
         self.assert_lines_drawn(self.d / 'build' / 'thumbs' / 's01.jpg', scale=0.5)
         self.assert_arrowhead(self.d / 'build' / 'thumbs' / 's01.jpg', scale=0.5)
+        from PIL import Image
+        big = self.d / 'build' / 'reading' / 's01.webp'               # the reading view's picture: the same, at 2x
+        with Image.open(big) as im:
+            self.assertEqual(im.size, (2560, 1440))
+        self.assert_lines_drawn(big, scale=2)
+        self.assert_arrowhead(big, scale=2)
 
 
 class MingCutRetry(unittest.TestCase):

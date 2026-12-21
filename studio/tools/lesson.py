@@ -9,12 +9,13 @@ The workspace is atelier/ in the dev folder (git-ignored, never served). One lec
     episodes/NN/               one episode = one playable lesson; every command below takes this folder
       outline.json             id, theme, series, scene list (written by the authoring Claude)
       glossary.json            {"SLAM": "슬램"} readings for TTS
+      reading.json             the reading view's text: per scene a summary (paragraphs) and details (optional)
       scenes/sNN/script.json   two-speaker script (dialogue-script skill)
       scenes/sNN/scene.html    ONE <section class="slide"> fragment (scene-author skill)
       build/                   made by tools: deck.html (preview), shots/, audio, lesson.json
 
-The web app reads only the published copy, data/lessons/<id>/ (publish): outline.json, glossary.json, scenes/,
-build/{lesson.json, audio.m4a, thumbs/, tts/}. Sources, notes and previews stay in the atelier.
+The web app reads only the published copy, data/lessons/<id>/ (publish): outline.json, glossary.json, reading.json,
+scenes/, build/{lesson.json, audio.m4a, thumbs/, tts/}. Sources, notes and previews stay in the atelier.
 
 Usage:
   lesson.py init  <lecture dir> [--episode 01] --type paper-review [--theme quarterly] [--title T]
@@ -36,8 +37,9 @@ THEMES = ROOT / 'design' / 'themes'
 ATELIER = ROOT / 'atelier'
 LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))   # same as server/peripato/app.py
 DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
-# what the web app reads from a lesson (app.py serves scenes/ and build/; resynth re-runs package on the copy)
-PUBLISH = ('outline.json', 'glossary.json', 'scenes', 'build/lesson.json', 'build/audio.m4a', 'build/thumbs')
+# what the web app reads from a lesson (app.py serves scenes/, build/ and reading.json; resynth re-runs package on the copy)
+PUBLISH = ('outline.json', 'glossary.json', 'reading.json', 'scenes', 'build/lesson.json', 'build/audio.m4a',
+           'build/thumbs', 'build/reading')
 TYPES = ('paper-review', 'lineage', 'theory', 'stack')
 DEFAULT_THEME = {'paper-review': 'quarterly', 'lineage': 'linen', 'theory': 'sumi', 'stack': 'commit'}
 def load(d):

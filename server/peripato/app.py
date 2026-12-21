@@ -3,7 +3,8 @@
   /                      player/index.html (single-page app: library -> series -> watch)
   /api/library           every packaged lesson grouped by series
   /api/lessons/{id}      build/lesson.json of one lesson
-  /lessons/{id}/...      scenes/ and build/ of one lesson folder (nothing else: sources stay private)
+  /lessons/{id}/...      scenes/, build/ and reading.json (the text of the reading view) of one lesson folder
+                         (nothing else: sources stay private)
   /themes/...            design/themes (theme CSS used by scenes)
   /api/shares            share links of a 강의 (owner only: list, create, revoke)
   /share/<key>/...       what one share link opens, read-only: the same read routes (view) scoped to its one series,
@@ -128,11 +129,13 @@ def lesson(lid: str, sc=Depends(scope)):
 def lesson_file(lid: str, path: str, sc=Depends(scope)):
     base = (DATA / lid).resolve()
     f = (base / path).resolve()
-    if not (f.is_relative_to(base / 'scenes') or f.is_relative_to(base / 'build')) or not f.is_file() or not visible(sc, lid):
+    reading = f == base / 'reading.json'            # the reading view's text: summaries and details only (SPEC 7)
+    if not (reading or f.is_relative_to(base / 'scenes') or f.is_relative_to(base / 'build')) or not f.is_file() \
+            or not visible(sc, lid):
         raise HTTPException(404)
-    if sc is not None and f.suffix == '.json':      # a link gets lesson.json (without the owner's fields), no other json
-        if f != (base / 'build' / 'lesson.json').resolve():   # (a cut packaging leaves build/lesson.new.json)
-            raise HTTPException(404)
+    if sc is not None and f.suffix == '.json' and not reading:   # a link gets lesson.json (without the owner's fields),
+        if f != (base / 'build' / 'lesson.json').resolve():      # reading.json, no other json
+            raise HTTPException(404)                             # (a cut packaging leaves build/lesson.new.json)
         return lesson(lid, sc)
     return FileResponse(f, headers={'Cache-Control': 'no-cache'})
 
