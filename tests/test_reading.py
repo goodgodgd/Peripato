@@ -1,7 +1,7 @@
 """The reading view (#/r/<lesson>, SPEC 7) and its ways in, seen in a real browser.
 
 One page to scroll, a card per scene (B 카드형): its picture (build/reading/sNN.webp, else the scene drawn at its last
-step), a number badge and n/N, its summary with a ¶ per paragraph, '상세 해설 +' folded, 여기부터 듣기; scene chips in the
+step), its page number (from 1), its summary with a ¶ per paragraph, '상세 해설 +' folded, 여기부터 듣기; scene chips in the
 sticky bar. The text is reading.json beside the lesson; a scene (or a whole episode) without it shows its script lines. Ways in: the episode board's '보기 | 읽기' switch (kept per device, on a share link too), and
 in the watch view a button below the slide (portrait), in the right side bar (phone landscape) or in the controls row (PC),
 none of them over the slide. A synthetic two-episode series in a temporary folder, served on a free local port.
@@ -195,13 +195,13 @@ class Reading(unittest.TestCase):
         self.assertEqual(pg.eval_on_selector_all(s1 + '.rsum .katex', 'l => l.length'), 1)
         self.assertEqual(pg.query_selector(s1 + '.rsum .katex-display'), None)          # inline math stays inline
         self.assertEqual(pg.text_content(s1 + '.rsum code'), 'a$b$c')
-        # the card's head: the scene's number badge and n/N
-        self.assertEqual(pg.text_content(s1 + '.rtag'), '01')
-        self.assertEqual(pg.text_content(s1 + '.rof'), '1 / 2')
+        # the card's head: one page number, from 1, in the badge (no n/N beside it)
+        self.assertEqual(pg.text_content(s1 + '.rtag'), '1')
+        self.assertIsNone(pg.query_selector(s1 + '.rof'))
         self.assertEqual(pg.text_content(s1 + '.rbody h2'), 'page 1')
         # details folded until '상세 해설 +'
         self.assertFalse(pg.is_visible(s1 + '.rdet'))
-        self.assertRegex(pg.text_content(s1 + '.rmore summary'), r'^상세 해설약 \d+자\+$')
+        self.assertRegex(pg.text_content(s1 + '.rmore summary'), r'^상세 해설\+$')
         pg.click(s1 + '.rmore summary')
         self.assertTrue(pg.is_visible(s1 + '.rdet'))
         self.assertEqual(pg.text_content(s1 + '.rdet h4'), '소제목')
@@ -236,7 +236,7 @@ class Reading(unittest.TestCase):
     def test_scene_chips_jump_to_their_card(self):
         pg = self.page(PHONE)
         self.drawn(pg)
-        self.assertEqual(pg.eval_on_selector_all('.rchips button', 'l => l.map(e => e.textContent)'), ['01 page 1', '02 page 2'])
+        self.assertEqual(pg.eval_on_selector_all('.rchips button', 'l => l.map(e => e.textContent)'), ['1 page 1', '2 page 2'])
         pg.click('.rchips [data-s=s02]')
         pg.wait_for_function('() => location.hash === "#/r/ra?s=s02"')
         pg.wait_for_function('() => { const t = document.querySelector("#r-s02").getBoundingClientRect().top; '

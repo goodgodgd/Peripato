@@ -78,7 +78,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .board.open-watch .thumb .dur.r,.board.open-read .thumb .dur.w{display:none}
 
 /* ---------- reading view (#/r/<lesson>): B 카드형 (owner's pick, 2026-12-21; atelier quant-basics 01 reading-designs/B) ----------
-   One card per scene: the picture, a number badge and n/N, the title, the ¶ summary, '상세 해설 +' folded. A sticky bar
+   One card per scene: the picture, its page number badge (from 1), the title, the ¶ summary, '상세 해설 +' folded. A sticky bar
    with the scene chips (side scroll). Everything the page looks like is in this block; its knobs are the --rd-* tokens
    (dark: the player's tokens; light: the design's colours). app.js only sets the classes used here. */
 :root{--rd-w:780px;--rd-fs:18px;--rd-fs-det:17px;--rd-lh:1.6;--rd-r:20px;--rd-pad:28px;
@@ -113,8 +113,7 @@ body:has(>#app>.reading){background:var(--rd-bg)}
 .rstage *{transition:none!important}
 .rbody{padding:20px var(--rd-pad) 6px}
 .rmeta{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.rtag{font-size:12.5px;font-weight:800;color:var(--rd-on-ac);background:var(--rd-ac);border-radius:7px;padding:2px 8px;letter-spacing:.04em}
-.rof{font-size:13px;color:var(--rd-tx2);font-weight:600}
+.rtag{font-size:13px;font-weight:800;color:var(--rd-on-ac);background:var(--rd-ac);border-radius:7px;padding:2px 8px;min-width:28px;text-align:center}
 .rmeta .sp{flex:1}
 .rlisten{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--rd-tx2);border:1px solid var(--rd-line);border-radius:999px;padding:3px 10px 3px 7px}
 .rlisten .ic{width:15px;height:15px}
@@ -136,7 +135,6 @@ body:has(>#app>.reading){background:var(--rd-bg)}
 .rmore>summary{display:flex;justify-content:space-between;align-items:center;padding:12px var(--rd-pad);font-weight:800;font-size:16px;list-style:none;cursor:pointer}
 .rmore>summary::-webkit-details-marker{display:none}
 .rmore>summary:hover{background:var(--rd-soft)}
-.rmore>summary .n{font-weight:600;color:var(--rd-tx2);font-size:14px;margin-left:8px}
 .rmore>summary .pm{width:30px;height:30px;border-radius:50%;background:var(--rd-soft);display:grid;place-items:center;font-size:18px;transition:transform .2s;color:var(--rd-ac)}
 .rmore[open]>summary .pm{transform:rotate(45deg)}
 .rdet{background:var(--rd-soft);padding:2px var(--rd-pad) 16px;font-size:var(--rd-fs-det);line-height:var(--rd-lh)}

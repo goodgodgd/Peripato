@@ -1023,7 +1023,7 @@ async function watchView(lid, qs){
 
 /* ---------- reading view (#/r/<lesson>[?s=<scene id>]) ---------- */
 /* One page to scroll, a card per scene (B 카드형): its picture (build/reading/sNN.webp, else the scene drawn at its last
-   step), a number badge and n/N, 여기부터 듣기, the title, its summary (one ¶ per paragraph) and '상세 해설 +' folded.
+   step), its page number (from 1), 여기부터 듣기, the title, its summary (one ¶ per paragraph) and '상세 해설 +' folded.
    Scene chips in the sticky bar jump to a card. The text is reading.json beside the lesson
    ({"scenes":[{"id","summary":[...],"details"}]}); a scene without one shows its script lines from lesson.json. */
 // the markdown of reading.json, and only it: blank-line paragraphs, "- " and "1. " lists, **bold**, `code`, ### heading,
@@ -1078,7 +1078,7 @@ async function readingView(lid, qs){
   const has = s => Array.isArray(text[s.id]?.summary) && text[s.id].summary.length > 0;
   const missing = scenes.filter(s => !has(s)).length;
   const who = w => w === 'pause' ? '생각해 보기' : (L.speakers?.[w]?.name || w);
-  const no = (s, i) => (/^s(\d+)$/.exec(s.id) || [0, String(i + 1).padStart(2, '0')])[1];   // the badge: s00 -> 00
+  const no = (s, i) => String(i + 1);   // the page number, from 1 (the badge and the chips)
   document.title = L.title + ' · 읽기 · Peripato';
   $('#app').innerHTML = `<div class="page reading">
     <header class="rtop"><div class="in">
@@ -1094,12 +1094,12 @@ async function readingView(lid, qs){
           <figure class="rfig" style="background-image:url('${base}${esc(s.thumb)}')"><img loading="lazy" decoding="async" width="2560" height="1440"
             src="${base}build/reading/${encodeURIComponent(s.id)}.webp" alt="${esc(s.title)} 장면"><div class="rstage" aria-hidden="true"></div></figure>
           <div class="rbody">
-            <div class="rmeta"><span class="rtag">${no(s, i)}</span><span class="rof">${i + 1} / ${N}</span><span class="sp"></span>
+            <div class="rmeta"><span class="rtag">${no(s, i)}</span><span class="sp"></span>
               <button class="rlisten" data-listen="${i}" title="${fmt(s.t0)}부터 듣기">${IC.play}여기부터 듣기</button></div>
             <h2>${esc(s.title)}</h2>
             <div class="rsum">${t ? t.summary.map(p => `<div class="para"><span class="pil" aria-hidden="true">¶</span><div>${md(p)}</div></div>`).join('')
               : `<div class="script">${(s.lines || []).map(ln => `<p><b class="who ${esc(ln.who)}">${esc(who(ln.who))}</b>${esc(ln.text)}</p>`).join('')}</div>`}</div>
-            ${det ? `<details class="rmore"><summary><span>상세 해설<span class="n">약 ${det.length.toLocaleString()}자</span></span><span class="pm" aria-hidden="true">+</span></summary>
+            ${det ? `<details class="rmore"><summary><span>상세 해설</span><span class="pm" aria-hidden="true">+</span></summary>
               <div class="rdet">${md(det)}</div></details>` : ''}
           </div></article>`;
       }).join('')}</div>
