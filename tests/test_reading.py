@@ -5,7 +5,9 @@ details behind 펼치기, 여기부터 듣기. The text is reading.json beside t
 it shows its script lines. Ways in: the episode board's '보기 | 읽기' switch (kept per device, on a share link too), and
 in the watch view a button below the slide (portrait), in the right side bar (phone landscape) or in the controls row (PC),
 none of them over the slide. A synthetic two-episode series in a temporary folder, served on a free local port.
-Skipped when Playwright or Google Chrome is not installed.
+Nothing leaves the machine: KaTeX (a CDN script in the player) is a stand-in that marks math the way KaTeX does, so the
+tests see that the reading view hands math to KaTeX (inline or display), not KaTeX's own drawing; fonts and other CDN
+files are refused. Skipped when Playwright or Google Chrome is not installed.
 
 Run from the repo root:  .venv/bin/python -m unittest tests.test_reading
 """
@@ -111,6 +113,22 @@ PC = dict(viewport={'width': 1440, 'height': 900})
 RECT = 'e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
 
 
+# window.katex as the player calls it: renderToString(tex, {displayMode}) and render(tex, element)
+KATEX = ('window.katex = {renderToString: (t, o) => { const e = document.createElement("span"); e.textContent = t; '
+         'const k = \'<span class="katex">\' + e.innerHTML + \'</span>\'; '
+         'return o && o.displayMode ? \'<span class="katex-display">\' + k + \'</span>\' : k; }, '
+         'render: (t, el) => { el.textContent = t; }};')
+
+
+def offline(route):
+    if route.request.url.startswith(SRV['base']):
+        route.continue_()
+    elif route.request.url.endswith('/katex.min.js'):
+        route.fulfill(status=200, content_type='text/javascript', body=KATEX)
+    else:
+        route.abort()
+
+
 def overlap(a, b):
     return min(a[2], b[2]) - max(a[0], b[0]) > 0.5 and min(a[3], b[3]) - max(a[1], b[1]) > 0.5
 
@@ -119,6 +137,7 @@ class Reading(unittest.TestCase):
     def page(self, opt=PC):
         ctx = SRV['br'].new_context(**opt)
         self.addCleanup(ctx.close)
+        ctx.route('**/*', offline)
         pg = ctx.new_page()
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))

@@ -795,11 +795,11 @@ async function watchView(lid, qs){
   audio.onloadedmetadata = () => render(true);
 
   // tap: single = show/hide controls, double = 10 s back (left half) or 10 s ahead (right half), across pages
-  let lastTap = 0, tapH;
+  let lastTap = -Infinity, tapH;             // not 0: performance.now() starts at the page load, a first tap is not a double
   $('#stagebox').addEventListener('click', e => {
     const now = performance.now();
     if(now - lastTap < DOUBLE_MS){
-      clearTimeout(tapH); lastTap = 0;
+      clearTimeout(tapH); lastTap = -Infinity;
       const b = e.currentTarget.getBoundingClientRect();
       if(e.clientX - b.left > b.width / 2) forward(); else rewind();
       poke(); return;
@@ -810,7 +810,7 @@ async function watchView(lid, qs){
   // horizontal swipe on the slide = page
   let sx = null, sy = null;
   $('#stagebox').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
-  $('#stagebox').addEventListener('touchend', e => { if(sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5){ clearTimeout(tapH); lastTap = 0; page(state.si + (dx < 0 ? 1 : -1)); } sx = null; }, {passive:true});
+  $('#stagebox').addEventListener('touchend', e => { if(sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.5){ clearTimeout(tapH); lastTap = -Infinity; page(state.si + (dx < 0 ? 1 : -1)); } sx = null; }, {passive:true});
   // a real mouse only: after a tap the browser sends a compatibility mousemove before mousedown; a poke there showed
   // the controls under the finger, so the tap hit the big ▶ (paused) or the tap handler hid them again at once
   watch.addEventListener('pointermove', e => { if(e.pointerType === 'mouse') poke(); });
