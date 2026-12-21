@@ -3,7 +3,8 @@
   outline.json + glossary.json + scenes/sNN/{script.json,scene.html}
   -> build/tts/<hash>.wav     one synthesis per script line (cached by voice+text)
   -> build/audio.m4a          the whole lesson as one track (the player's clock)
-  -> build/thumbs/sNN.jpg     final-state screenshot per scene (home cards, page overview)
+  -> build/thumbs/sNN.jpg     final-state screenshot per scene (home cards, page overview), 640 wide
+  -> build/reading/sNN.webp   the same screenshot at 2560x1440 (the reading view's picture of the scene)
   -> build/lesson.json        scenes with t0/t1, lines with t0/t1, step cues
 
 Timing: each line is synthesised alone, so line boundaries are exact sums of WAV lengths.
@@ -153,8 +154,11 @@ def silence(sec):
 
 
 def thumbs(d, ids):
-    out = d / 'build' / 'thumbs'
+    """Per scene one final-state screenshot at twice the 1280x720 stage: build/thumbs/sNN.jpg (640 wide) and
+    build/reading/sNN.webp (2560x1440, the reading view's picture, SPEC 7.3)."""
+    out, big = d / 'build' / 'thumbs', d / 'build' / 'reading'
     out.mkdir(parents=True, exist_ok=True)
+    big.mkdir(parents=True, exist_ok=True)
     pages = lessontool.deck_pages(d)
     deck = lessontool.own_deck(d, pages, 'thumbs')
     page = {sd.name: n for n, sd in enumerate(pages, 1)}
@@ -164,10 +168,12 @@ def thumbs(d, ids):
                 continue
             png = out / (sid + '.png')
             lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
-                              deck.as_uri() + '?thumb#%d' % page[sid])
+                              '--force-device-scale-factor=2', deck.as_uri() + '?thumb#%d' % page[sid])
             if png.exists():
                 subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
                                 str(out / (sid + '.jpg'))], check=True)
+                subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-c:v', 'libwebp', '-quality', '90',
+                                str(big / (sid + '.webp'))], check=True)
                 png.unlink()
     finally:
         deck.unlink(missing_ok=True)

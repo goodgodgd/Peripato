@@ -1017,10 +1017,10 @@ async function watchView(lid, qs){
 
 
 /* ---------- reading view (#/r/<lesson>[?s=<scene id>]) ---------- */
-/* One page to scroll: per scene its finished picture (the scene drawn at its last step, scaled from the 1280x720
-   stage; the thumbnail until then or when the scene cannot be drawn), its summary (one ¶ per paragraph) and details
-   behind 펼치기. The text is reading.json beside the lesson ({"scenes":[{"id","summary":[...],"details"}]}); a scene
-   without one shows its script lines from lesson.json instead. */
+/* One page to scroll, a card per scene (B 카드형): its picture (build/reading/sNN.webp, else the scene drawn at its last
+   step), a number badge and n/N, 여기부터 듣기, the title, its summary (one ¶ per paragraph) and '상세 해설 +' folded.
+   Scene chips in the sticky bar jump to a card. The text is reading.json beside the lesson
+   ({"scenes":[{"id","summary":[...],"details"}]}); a scene without one shows its script lines from lesson.json. */
 // the markdown of reading.json, and only it: blank-line paragraphs, "- " and "1. " lists, **bold**, `code`, ### heading,
 // $inline$ and $$display$$ math (KaTeX). Everything else is text: HTML is escaped.
 function md(src){
@@ -1069,54 +1069,68 @@ async function readingView(lid, qs){
   const board = ser ? '#/s/' + encodeURIComponent(ser.id) : '#/';
   const text = {};
   for(const x of (R && Array.isArray(R.scenes) ? R.scenes : [])) if(x && x.id) text[x.id] = x;
-  const scenes = L.scenes;
+  const scenes = L.scenes, N = scenes.length;
   const has = s => Array.isArray(text[s.id]?.summary) && text[s.id].summary.length > 0;
   const missing = scenes.filter(s => !has(s)).length;
   const who = w => w === 'pause' ? '생각해 보기' : (L.speakers?.[w]?.name || w);
+  const no = (s, i) => (/^s(\d+)$/.exec(s.id) || [0, String(i + 1).padStart(2, '0')])[1];   // the badge: s00 -> 00
   document.title = L.title + ' · 읽기 · Peripato';
   $('#app').innerHTML = `<div class="page reading">
-    <div class="bar"><a class="back" href="${board}" aria-label="회차 보드로">${IC.up}</a><nav class="crumb"><b>${esc(L.title)}</b></nav><span class="sp"></span></div>
-    <div class="head"><div><span class="kind" style="--kc:var(--k-${L.kind})">${KIND[L.kind]||L.kind||''}</span><h1>${esc(L.title)}</h1></div>
-      <span class="meta">${ser ? `${esc(ser.title)} · ` : ''}${scenes.length}장면 · ${fmt(L.duration)}</span></div>
-    ${missing ? `<p class="rnote">${missing === scenes.length ? '이 편은 아직 읽기 글이 없어' : '요약이 없는 장면은'} 대본을 그대로 보입니다.</p>` : ''}
-    <div class="rlist" id="rlist">${scenes.map((s, i) => {
-      const t = has(s) ? text[s.id] : null, det = t && typeof t.details === 'string' && t.details.trim();
-      return `<section class="rsc" id="r-${esc(s.id)}">
-        <h2 class="rsh"><span class="n">${i + 1}</span><span class="tt">${esc(s.title)}</span><span class="t">${fmt(s.t0)}</span></h2>
-        <figure class="rfig" style="background-image:url('${base}${esc(s.thumb)}')"><div class="rstage" aria-hidden="true"></div></figure>
-        <div class="rsum">${t ? t.summary.map(p => `<div class="para"><span class="pil" aria-hidden="true">¶</span><div>${md(p)}</div></div>`).join('')
-          : `<div class="script">${(s.lines || []).map(ln => `<p><b class="who ${esc(ln.who)}">${esc(who(ln.who))}</b>${esc(ln.text)}</p>`).join('')}</div>`}</div>
-        <div class="ract">${det ? '<button class="pill sm" data-more aria-expanded="false">펼치기</button>' : ''}<span class="sp"></span>
-          <button class="pill sm" data-listen="${i}">${IC.play}여기부터 듣기</button></div>
-        ${det ? `<div class="rdet" hidden>${md(t.details)}</div>` : ''}
-      </section>`;
-    }).join('')}</div>
+    <header class="rtop"><div class="in">
+      <div class="bar"><a class="back" href="${board}" aria-label="회차 보드로">${IC.up}</a><nav class="crumb"><b>${esc(L.short || L.title)} · 읽기</b></nav><span class="sp"></span></div>
+      <nav class="rchips" aria-label="장면">${scenes.map((s, i) => `<button data-s="${esc(s.id)}">${no(s, i)} ${esc(s.title)}</button>`).join('')}</nav>
+    </div></header>
+    <div class="rwrap">
+      <div class="rhero"><h1>${esc(L.title)}</h1>${L.desc ? `<p>${esc(L.desc)}</p>` : ''}</div>
+      ${missing ? `<p class="rnote">${missing === N ? '이 편은 아직 읽기 글이 없어' : '요약이 없는 장면은'} 대본을 그대로 보입니다.</p>` : ''}
+      <div class="rlist" id="rlist">${scenes.map((s, i) => {
+        const t = has(s) ? text[s.id] : null, det = t && typeof t.details === 'string' && t.details.trim();
+        return `<article class="rsc" id="r-${esc(s.id)}">
+          <figure class="rfig" style="background-image:url('${base}${esc(s.thumb)}')"><img loading="lazy" decoding="async" width="2560" height="1440"
+            src="${base}build/reading/${encodeURIComponent(s.id)}.webp" alt="${esc(s.title)} 장면"><div class="rstage" aria-hidden="true"></div></figure>
+          <div class="rbody">
+            <div class="rmeta"><span class="rtag">${no(s, i)}</span><span class="rof">${i + 1} / ${N}</span><span class="sp"></span>
+              <button class="rlisten" data-listen="${i}" title="${fmt(s.t0)}부터 듣기">${IC.play}여기부터 듣기</button></div>
+            <h2>${esc(s.title)}</h2>
+            <div class="rsum">${t ? t.summary.map(p => `<div class="para"><span class="pil" aria-hidden="true">¶</span><div>${md(p)}</div></div>`).join('')
+              : `<div class="script">${(s.lines || []).map(ln => `<p><b class="who ${esc(ln.who)}">${esc(who(ln.who))}</b>${esc(ln.text)}</p>`).join('')}</div>`}</div>
+            ${det ? `<details class="rmore"><summary><span>상세 해설<span class="n">약 ${det.length.toLocaleString()}자</span></span><span class="pm" aria-hidden="true">+</span></summary>
+              <div class="rdet">${md(det)}</div></details>` : ''}
+          </div></article>`;
+      }).join('')}</div>
+    </div>
   </div>`;
   $('.bar .back').onclick = e => { e.preventDefault(); up(board); };
-  $$('[data-more]').forEach(b => b.onclick = () => {
-    const d = b.closest('.rsc').querySelector('.rdet'), open = d.hidden;
-    d.hidden = !open; b.textContent = open ? '접기' : '펼치기'; b.setAttribute('aria-expanded', String(open));
-  });
+  const here = id => history.replaceState(null, '', '#/r/' + encodeURIComponent(lid) + '?s=' + encodeURIComponent(id));
+  $$('.rchips button').forEach(b => b.onclick = () => { here(b.dataset.s); document.getElementById('r-' + b.dataset.s)?.scrollIntoView({block: 'start', behavior: 'smooth'}); });
   $$('[data-listen]').forEach(b => b.onclick = () => {
     const s = scenes[+b.dataset.listen];
-    history.replaceState(null, '', '#/r/' + encodeURIComponent(lid) + '?s=' + encodeURIComponent(s.id));   // back here lands on it
+    here(s.id);                                  // back here lands on it
     go('#/w/' + encodeURIComponent(lid) + '?t=' + (s.t0 + 0.01).toFixed(2));
   });
-  const list = $('#rlist');
-  const scale = () => { const f = $('.rfig', list); if(f) list.style.setProperty('--rs', f.clientWidth / 1280); };
-  new ResizeObserver(scale).observe(list); scale();
-  const at = qs.get('s');
-  if(at) document.getElementById('r-' + at)?.scrollIntoView({block: 'start'});
+  const list = $('#rlist'), top = $('.rtop');
+  const scale = () => {
+    const f = $('.rfig', list); if(f) list.style.setProperty('--rs', f.clientWidth / 1280);
+    list.style.setProperty('--rd-top-h', top.offsetHeight + 8 + 'px');     // a scene jumped to sits under the sticky bar
+  };
+  // ?s=<scene id>: open at that card, and keep it there while web fonts, math and pictures change the heights above it,
+  // until the reader scrolls (or 3 s)
+  const at = qs.get('s') && document.getElementById('r-' + qs.get('s'));
+  let pin = !!at;
+  const unpin = () => { pin = false; };
+  if(at){ ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(ev => addEventListener(ev, unpin, {once: true, passive: true})); setTimeout(unpin, 3000); }
+  const keep = () => { if(pin && tok === readTok) at.scrollIntoView({block: 'start'}); };
+  new ResizeObserver(() => { scale(); keep(); }).observe(list); scale(); keep();
 
-  // the pictures: every scene at its last step, still (no transitions, motions at their end)
-  await loadThemeCss(L.theme);
-  const frags = await Promise.all(scenes.map(s => fetch(base + s.file, {cache:'no-store'}).then(r => r.ok ? r.text() : null).catch(() => null)));
-  if(tok !== readTok) return;
-  const boxes = $$('.rstage', list);
-  scenes.forEach((s, i) => {
-    if(!frags[i]) return;                       // the thumbnail stays
-    const box = boxes[i];
-    box.innerHTML = PeripatoScene.prep(frags[i].trim(), s.id, base + s.file.replace(/[^/]*$/, ''));
+  // the pictures: build/reading/sNN.webp (packaging makes it); a scene without one is drawn here at its last step,
+  // still (no transitions, motions at their end), the thumbnail standing in until then or when it cannot be drawn
+  let theme = null;
+  async function draw(i){
+    const s = scenes[i], box = $$('.rstage', list)[i];
+    theme = theme || loadThemeCss(L.theme);
+    const [frag] = await Promise.all([fetch(base + s.file, {cache:'no-store'}).then(r => r.ok ? r.text() : null).catch(() => null), theme]);
+    if(tok !== readTok || !frag) return;         // the thumbnail stays
+    box.innerHTML = PeripatoScene.prep(frag.trim(), s.id, base + s.file.replace(/[^/]*$/, ''));
     const sl = box.firstElementChild; if(!sl) return;
     const k = Math.max(0, ...(s.cues || []).map(c => +c.step || 0));
     sl.dataset.step = k;
@@ -1130,6 +1144,12 @@ async function readingView(lid, qs){
       try{ const c = a.effect.getComputedTiming(); a.pause(); a.currentTime = Math.max(0, (isFinite(c.endTime) ? c.endTime : (c.delay || 0) + (isFinite(c.duration) ? c.duration : 0)) - 1); }catch(_){}
     });
     box.parentNode.classList.add('drawn');
+  }
+  $$('.rfig img', list).forEach((img, i) => {
+    const ok = () => img.parentNode.classList.add('drawn', 'img');
+    const no = () => { img.remove(); draw(i); };
+    if(img.complete) (img.naturalWidth ? ok : no)();
+    else { img.onload = ok; img.onerror = no; }
   });
 }
 

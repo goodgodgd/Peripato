@@ -77,46 +77,79 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .mode button[aria-pressed="true"]{background:var(--ui-bg2);color:var(--ui-tx);box-shadow:0 1px 2px rgba(0,0,0,.18)}
 .board.open-watch .thumb .dur.r,.board.open-read .thumb .dur.w{display:none}
 
-/* ---------- reading view (#/r/<lesson>): per scene the finished picture, a ¶ summary, details behind 펼치기 ----------
-   Structure only for now: the look waits for the design the owner picks (2026-12-21). Everything the page looks like
-   is in this block, and its knobs are the --rd-* tokens below (app.js only sets classes: .reading .rlist .rsc .rsh
-   .rfig .rstage .rsum .para .pil .script .ract .rdet .rnote). */
-.reading{--rd-w:820px;--rd-gap:34px;--rd-fs:16px;--rd-lh:1.7;--rd-fs-det:15px;--rd-fs-h:18px;
-  --rd-tx:var(--ui-tx);--rd-tx2:var(--ui-tx2);--rd-tx3:var(--ui-tx3);--rd-pil:var(--ui-ac);
-  --rd-card:var(--ui-bg2);--rd-chip:var(--ui-bg3);--rd-line:var(--ui-line);--rd-r:10px;
-  --rd-peri:var(--ui-peri);--rd-pato:var(--ui-pato)}
-@media (prefers-color-scheme:light){:root:not([data-ui="dark"]) .reading{--rd-peri:#3f6ea8;--rd-pato:#9a6a1e}}
-.reading .bar{z-index:12}
-.reading .head,.rlist,.rnote{max-width:var(--rd-w);margin-left:auto;margin-right:auto}
-.rnote{margin-top:0;margin-bottom:18px;padding:10px 14px;border-radius:var(--rd-r);background:var(--rd-card);border:1px solid var(--rd-line);color:var(--rd-tx2);font-size:14px}
-.rlist{display:flex;flex-direction:column;gap:var(--rd-gap);--rs:.5}
-.rsc{scroll-margin-top:64px}
-.rsh{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;font-size:var(--rd-fs-h);line-height:1.35;font-weight:700;color:var(--rd-tx)}
-.rsh .n{flex:none;min-width:26px;height:24px;padding:0 6px;border-radius:6px;background:var(--rd-chip);color:var(--rd-tx2);font-size:13px;line-height:24px;text-align:center}
-.rsh .tt{flex:1;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
-.rsh .t{flex:none;font-size:13px;font-weight:500;color:var(--rd-tx3);font-variant-numeric:tabular-nums}
-/* the picture: the 1280x720 scene scaled to the figure (--rs = its width / 1280, app.js); phone landscape: one screen high */
-.rfig{position:relative;margin:0 auto;width:min(100%,calc((100dvh - 76px) * 16 / 9));aspect-ratio:16/9;overflow:hidden;border-radius:var(--rd-r);border:1px solid var(--rd-line);background:var(--rd-chip) center/cover no-repeat}
+/* ---------- reading view (#/r/<lesson>): B 카드형 (owner's pick, 2026-12-21; atelier quant-basics 01 reading-designs/B) ----------
+   One card per scene: the picture, a number badge and n/N, the title, the ¶ summary, '상세 해설 +' folded. A sticky bar
+   with the scene chips (side scroll). Everything the page looks like is in this block; its knobs are the --rd-* tokens
+   (dark: the player's tokens; light: the design's colours). app.js only sets the classes used here. */
+:root{--rd-w:780px;--rd-fs:18px;--rd-fs-det:17px;--rd-lh:1.6;--rd-r:20px;--rd-pad:28px;
+  --rd-bg:var(--ui-bg);--rd-card:var(--ui-bg2);--rd-soft:#2e2e31;--rd-code:var(--ui-bg3);--rd-tx:var(--ui-tx);--rd-tx2:var(--ui-tx2);
+  --rd-ac:var(--ui-ac);--rd-on-ac:#1c1c1e;--rd-line:var(--ui-line);--rd-fig:#1f2124;--rd-top:rgba(28,28,30,.94);
+  --rd-shadow:0 1px 2px rgba(0,0,0,.25),0 6px 24px rgba(0,0,0,.18);--rd-peri:var(--ui-peri);--rd-pato:var(--ui-pato)}
+@media (prefers-color-scheme:light){:root:not([data-ui="dark"]){
+  --rd-bg:#f4f4f2;--rd-card:#fcfcfb;--rd-soft:#f3f2ee;--rd-code:#e9e7e1;--rd-tx:#2b2b29;--rd-tx2:#6b6a65;
+  --rd-ac:#a8542e;--rd-on-ac:#fff;--rd-line:#e6e5e0;--rd-top:rgba(244,244,242,.94);
+  --rd-shadow:0 1px 2px rgba(40,38,30,.06),0 6px 24px rgba(40,38,30,.06);--rd-peri:#3f6ea8;--rd-pato:#9a6a1e}}
+body:has(>#app>.reading){background:var(--rd-bg)}
+.reading{max-width:none;padding:0 0 100px;background:var(--rd-bg);color:var(--rd-tx);word-break:keep-all;overflow-wrap:break-word}
+.rtop{position:sticky;top:0;z-index:12;background:var(--rd-top);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom:1px solid var(--rd-line)}
+.rtop .in{max-width:var(--rd-w);margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+.reading .bar{position:static;height:48px;background:none}
+.reading .bar .crumb b{font-size:16px;font-weight:800}
+.rchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.rchips::-webkit-scrollbar{display:none}
+.rchips button{flex:none;font-size:13px;font-weight:700;color:var(--rd-tx2);background:var(--rd-card);border:1px solid var(--rd-line);border-radius:999px;padding:3px 11px}
+.rwrap{max-width:var(--rd-w);margin:0 auto;padding:28px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.rhero h1{font-size:30px;line-height:1.35;margin:.2em 0 .4em;font-weight:800;letter-spacing:-.02em}
+.rhero p{color:var(--rd-tx2);margin:0 0 30px;font-size:16.5px;line-height:1.6}
+.rnote{margin:0 0 24px;padding:10px 14px;border-radius:12px;background:var(--rd-card);border:1px solid var(--rd-line);color:var(--rd-tx2);font-size:14px}
+.rsc{background:var(--rd-card);border-radius:var(--rd-r);box-shadow:var(--rd-shadow);margin:0 0 28px;overflow:hidden;scroll-margin-top:var(--rd-top-h,96px)}
+/* the picture: build/reading/sNN.webp (2560x1440), or the 1280x720 scene drawn at its last step and scaled to the
+   figure (--rs = its width / 1280, app.js) when there is none; phone landscape: one screen high */
+.rfig{position:relative;margin:0 auto;width:min(100%,calc((100dvh - 110px) * 16 / 9));aspect-ratio:16/9;overflow:hidden;background:var(--rd-fig) center/cover no-repeat}
 .rfig.drawn{background-image:none!important}
-.rstage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;transform:scale(var(--rs));pointer-events:none}
+.rfig img{display:block;width:100%;height:100%;object-fit:cover}
+.rstage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;transform:scale(var(--rs,.5));pointer-events:none}
 .rstage>.slide{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden}
 .rstage *{transition:none!important}
-.rsum{margin-top:14px;font-size:var(--rd-fs);line-height:var(--rd-lh);color:var(--rd-tx);word-break:keep-all;overflow-wrap:anywhere}
-.para{display:grid;grid-template-columns:1.3em 1fr;margin:0 0 10px}
-.pil{color:var(--rd-pil);font-weight:700}
-.para p,.rdet p{margin:0 0 8px}
-.para>div>:last-child,.rdet>:last-child{margin-bottom:0}
-.rsum ul,.rsum ol,.rdet ul,.rdet ol{margin:0 0 8px;padding-left:1.4em}
-.rsum code,.rdet code{font:.9em 'IBM Plex Mono',monospace;padding:1px 5px;border-radius:5px;background:var(--rd-chip)}
-.rsum .eq,.rdet .eq{margin:6px 0 10px;overflow-x:auto;overflow-y:hidden}
-.rdet h4{margin:14px 0 6px;font-size:var(--rd-fs)}
-.script p{margin:0 0 6px;color:var(--rd-tx2)}
-.script .who{margin-right:.5em;color:var(--rd-tx)}
+.rbody{padding:20px var(--rd-pad) 6px}
+.rmeta{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rtag{font-size:12.5px;font-weight:800;color:var(--rd-on-ac);background:var(--rd-ac);border-radius:7px;padding:2px 8px;letter-spacing:.04em}
+.rof{font-size:13px;color:var(--rd-tx2);font-weight:600}
+.rmeta .sp{flex:1}
+.rlisten{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--rd-tx2);border:1px solid var(--rd-line);border-radius:999px;padding:3px 10px 3px 7px}
+.rlisten .ic{width:15px;height:15px}
+.rlisten:hover{color:var(--rd-ac)}
+.rsc h2{font-size:24px;line-height:1.35;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+.rsum{font-size:var(--rd-fs);line-height:var(--rd-lh);padding-bottom:6px}
+.para{display:grid;grid-template-columns:24px 1fr;gap:4px;margin:0 0 .55em}
+.pil{font-weight:800;color:var(--rd-ac);font-size:17px}
+.para p{margin:0}
+.para>div>*+*{margin-top:.55em}
+.rsum code,.rdet code{font:.88em 'IBM Plex Mono',ui-monospace,monospace;background:var(--rd-code);border-radius:4px;padding:1px 5px}
+.rsum .eq,.rdet .eq{overflow-x:auto;overflow-y:hidden;margin:.9em 0;padding:.1em 0}
+.rsum .eq .katex-display,.rdet .eq .katex-display{margin:0}
+.reading .katex{font-size:1.06em}
+.script p{margin:0 0 .4em;color:var(--rd-tx2)}
+.script .who{margin-right:.5em;font-weight:700;color:var(--rd-tx)}
 .script .who.peri{color:var(--rd-peri)} .script .who.pato{color:var(--rd-pato)}
-.ract{display:flex;align-items:center;gap:8px;margin-top:10px}
-.ract .sp{flex:1}
-.reading .pill{background:var(--rd-chip);color:var(--rd-tx)}
-.rdet{margin-top:12px;padding:14px 16px;border-radius:var(--rd-r);background:var(--rd-card);border:1px solid var(--rd-line);font-size:var(--rd-fs-det);line-height:var(--rd-lh);color:var(--rd-tx);word-break:keep-all;overflow-wrap:anywhere}
+.rmore{margin:8px calc(-1 * var(--rd-pad)) 0;border-top:1px solid var(--rd-line)}
+.rmore>summary{display:flex;justify-content:space-between;align-items:center;padding:12px var(--rd-pad);font-weight:800;font-size:16px;list-style:none;cursor:pointer}
+.rmore>summary::-webkit-details-marker{display:none}
+.rmore>summary:hover{background:var(--rd-soft)}
+.rmore>summary .n{font-weight:600;color:var(--rd-tx2);font-size:14px;margin-left:8px}
+.rmore>summary .pm{width:30px;height:30px;border-radius:50%;background:var(--rd-soft);display:grid;place-items:center;font-size:18px;transition:transform .2s;color:var(--rd-ac)}
+.rmore[open]>summary .pm{transform:rotate(45deg)}
+.rdet{background:var(--rd-soft);padding:2px var(--rd-pad) 16px;font-size:var(--rd-fs-det);line-height:var(--rd-lh)}
+.rdet p{margin:.5em 0}
+.rdet>.eq{margin:.35em 0}
+.rdet h4{font-size:16px;font-weight:800;margin:1.05em 0 .15em;line-height:1.4}
+.rdet h4::before{content:"";display:inline-block;width:5px;height:15px;border-radius:2px;background:var(--rd-ac);margin-right:9px;vertical-align:-1px}
+.rdet ul,.rdet ol{padding-left:1.25em;margin:.4em 0} .rdet li{margin:.12em 0}
+@media (max-width:600px){
+  .reading{--rd-fs:17px;--rd-fs-det:16.5px;--rd-pad:18px;--rd-r:16px}
+  .rbody{padding:18px var(--rd-pad) 4px} .rsc h2{font-size:21px} .rhero h1{font-size:25px}
+  .rmore>summary{padding:11px var(--rd-pad)} .rdet{padding:1px var(--rd-pad) 14px}
+}
 
 /* ---------- watch ---------- */
 body.watching{overflow:hidden;background:var(--ui-theater)}

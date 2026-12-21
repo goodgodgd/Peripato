@@ -1,8 +1,8 @@
 """The reading view (#/r/<lesson>, SPEC 7) and its ways in, seen in a real browser.
 
-One page to scroll: per scene its finished picture (the scene at its last step), its summary with a ¶ per paragraph,
-details behind 펼치기, 여기부터 듣기. The text is reading.json beside the lesson; a scene (or a whole episode) without
-it shows its script lines. Ways in: the episode board's '보기 | 읽기' switch (kept per device, on a share link too), and
+One page to scroll, a card per scene (B 카드형): its picture (build/reading/sNN.webp, else the scene drawn at its last
+step), a number badge and n/N, its summary with a ¶ per paragraph, '상세 해설 +' folded, 여기부터 듣기; scene chips in the
+sticky bar. The text is reading.json beside the lesson; a scene (or a whole episode) without it shows its script lines. Ways in: the episode board's '보기 | 읽기' switch (kept per device, on a share link too), and
 in the watch view a button below the slide (portrait), in the right side bar (phone landscape) or in the controls row (PC),
 none of them over the slide. A synthetic two-episode series in a temporary folder, served on a free local port.
 Nothing leaves the machine: KaTeX (a CDN script in the player) is a stand-in that marks math the way KaTeX does, so the
@@ -57,6 +57,9 @@ def make(les):
          'lines': [{'who': 'peri', 'text': '대본만 있는 편', 't0': 0.0, 't1': 29.0}]}])
     series(les, 'ra', 1)
     series(les, 'rb', 2)
+    from PIL import Image                               # rb's s01 has its picture from packaging (2560x1440)
+    (les / 'rb' / 'build' / 'reading').mkdir(parents=True)
+    Image.new('RGB', (2560, 1440), (200, 40, 40)).save(les / 'rb' / 'build' / 'reading' / 's01.webp', quality=90)
 
 
 SRV = {}
@@ -178,21 +181,25 @@ class Reading(unittest.TestCase):
         self.assertEqual(pg.text_content(s1 + '.para b'), '굵게')
         self.assertEqual(pg.eval_on_selector_all(s1 + '.rsum .katex', 'l => l.length'), 1)
         self.assertEqual(pg.text_content(s1 + '.rsum code'), 'a$b$c')
-        # details folded until 펼치기
+        # the card's head: the scene's number badge and n/N
+        self.assertEqual(pg.text_content(s1 + '.rtag'), '01')
+        self.assertEqual(pg.text_content(s1 + '.rof'), '1 / 2')
+        self.assertEqual(pg.text_content(s1 + '.rbody h2'), 'page 1')
+        # details folded until '상세 해설 +'
         self.assertFalse(pg.is_visible(s1 + '.rdet'))
-        pg.click(s1 + '[data-more]')
+        self.assertRegex(pg.text_content(s1 + '.rmore summary'), r'^상세 해설약 \d+자\+$')
+        pg.click(s1 + '.rmore summary')
         self.assertTrue(pg.is_visible(s1 + '.rdet'))
-        self.assertEqual(pg.text_content(s1 + '[data-more]'), '접기')
         self.assertEqual(pg.text_content(s1 + '.rdet h4'), '소제목')
         self.assertIn('<b>태그</b>', pg.text_content(s1 + '.rdet'))       # HTML in the text shows as text
         self.assertEqual(pg.eval_on_selector_all(s1 + '.rdet li', 'l => l.length'), 4)
         self.assertTrue(pg.is_visible(s1 + '.rdet .katex-display'))
-        pg.click(s1 + '[data-more]')
+        pg.click(s1 + '.rmore summary')
         self.assertFalse(pg.is_visible(s1 + '.rdet'))
         # s02 has no text in reading.json: its script lines, with the speakers' names; no 펼치기
         self.assertEqual(pg.eval_on_selector_all('#r-s02 .script p', 'l => l.map(e => e.textContent)'),
                          ['페리페리 대사 2', '파토파토 대사 2'])
-        self.assertEqual(pg.query_selector('#r-s02 [data-more]'), None)
+        self.assertEqual(pg.query_selector('#r-s02 .rmore'), None)
         self.assertIn('요약이 없는 장면은', pg.text_content('.rnote'))
 
     def test_an_episode_without_reading_json_shows_its_script(self):
@@ -200,6 +207,27 @@ class Reading(unittest.TestCase):
         self.drawn(pg, 'rb')
         self.assertIn('아직 읽기 글이 없어', pg.text_content('.rnote'))
         self.assertEqual(pg.text_content('#r-s01 .script p'), '페리대본만 있는 편')
+        self.assertLessEqual(pg.evaluate('document.documentElement.scrollWidth'), 384)
+
+    def test_the_picture_from_packaging_is_used_when_there_is_one(self):
+        pg = self.page(PHONE)
+        self.drawn(pg, 'rb')                              # rb s01 has build/reading/s01.webp: not drawn live
+        self.assertEqual(pg.eval_on_selector('#r-s01 .rfig img', 'e => [e.naturalWidth, e.naturalHeight]'), [2560, 1440])
+        self.assertEqual(pg.query_selector('#r-s01 .rstage .slide'), None)
+        pg = self.page(PHONE)
+        self.drawn(pg, 'ra')                              # ra has none: drawn live, the broken image gone
+        self.assertEqual(pg.query_selector('#r-s01 .rfig img'), None)
+        self.assertIsNotNone(pg.query_selector('#r-s01 .rstage .slide'))
+
+    def test_scene_chips_jump_to_their_card(self):
+        pg = self.page(PHONE)
+        self.drawn(pg)
+        self.assertEqual(pg.eval_on_selector_all('.rchips button', 'l => l.map(e => e.textContent)'), ['01 page 1', '02 page 2'])
+        pg.click('.rchips [data-s=s02]')
+        pg.wait_for_function('() => location.hash === "#/r/ra?s=s02"')
+        pg.wait_for_function('() => { const t = document.querySelector("#r-s02").getBoundingClientRect().top; '
+                             'return Math.abs(t - document.querySelector(".rtop").offsetHeight - 8) < 3 || '
+                             'Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2; }')
         self.assertLessEqual(pg.evaluate('document.documentElement.scrollWidth'), 384)
 
     def test_listen_from_a_scene_and_come_back_to_it(self):
@@ -212,10 +240,11 @@ class Reading(unittest.TestCase):
         pg.wait_for_function('() => document.querySelector("#r-s02 .rfig.drawn")')
         self.assertEqual(pg.evaluate('location.hash'), '#/r/ra?s=s02')
         # scrolled to it: under the sticky bar, or as far as the page goes (it is the last scene)
-        top, end = pg.evaluate('() => [document.querySelector("#r-s02").getBoundingClientRect().top, '
-                               'Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2]')
-        self.assertGreaterEqual(top, 60)
-        self.assertTrue(abs(top - 64) < 8 or (end and top < 653 / 2), top)
+        top, bar, end = pg.evaluate('() => [document.querySelector("#r-s02").getBoundingClientRect().top, '
+                                    'document.querySelector(".rtop").offsetHeight, '
+                                    'Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2]')
+        self.assertGreaterEqual(top, bar)
+        self.assertTrue(abs(top - bar - 8) < 3 or (end and top < 653 / 2), (top, bar))
 
     def test_back_arrow_goes_to_the_episode_board(self):
         pg = self.page()

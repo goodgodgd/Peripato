@@ -39,7 +39,7 @@ LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'
 DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
 # what the web app reads from a lesson (app.py serves scenes/, build/ and reading.json; resynth re-runs package on the copy)
 PUBLISH = ('outline.json', 'glossary.json', 'reading.json', 'scenes', 'build/lesson.json', 'build/audio.m4a',
-           'build/thumbs')
+           'build/thumbs', 'build/reading')
 TYPES = ('paper-review', 'lineage', 'theory', 'stack')
 DEFAULT_THEME = {'paper-review': 'quarterly', 'lineage': 'linen', 'theory': 'sumi', 'stack': 'commit'}
 def load(d):
