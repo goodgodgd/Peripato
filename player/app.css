@@ -70,6 +70,54 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .empty{padding:40px 0;color:var(--ui-tx2);line-height:1.7}
 .empty code{background:var(--ui-bg3);padding:2px 6px;border-radius:5px}
 
+/* episode board: what tapping an episode opens (보기 = watch, 읽기 = reading view) */
+.mode{display:flex;max-width:420px;margin:0 0 18px;padding:4px;border-radius:24px;background:var(--ui-bg3)}
+.mode button{flex:1;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:15px;color:var(--ui-tx2);white-space:nowrap}
+.mode button .ic{width:18px;height:18px}
+.mode button[aria-pressed="true"]{background:var(--ui-bg2);color:var(--ui-tx);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.board.open-watch .thumb .dur.r,.board.open-read .thumb .dur.w{display:none}
+
+/* ---------- reading view (#/r/<lesson>): per scene the finished picture, a ¶ summary, details behind 펼치기 ----------
+   Structure only for now: the look waits for the design the owner picks (2026-12-21). Everything the page looks like
+   is in this block, and its knobs are the --rd-* tokens below (app.js only sets classes: .reading .rlist .rsc .rsh
+   .rfig .rstage .rsum .para .pil .script .ract .rdet .rnote). */
+.reading{--rd-w:820px;--rd-gap:34px;--rd-fs:16px;--rd-lh:1.7;--rd-fs-det:15px;--rd-fs-h:18px;
+  --rd-tx:var(--ui-tx);--rd-tx2:var(--ui-tx2);--rd-tx3:var(--ui-tx3);--rd-pil:var(--ui-ac);
+  --rd-card:var(--ui-bg2);--rd-chip:var(--ui-bg3);--rd-line:var(--ui-line);--rd-r:10px;
+  --rd-peri:var(--ui-peri);--rd-pato:var(--ui-pato)}
+@media (prefers-color-scheme:light){:root:not([data-ui="dark"]) .reading{--rd-peri:#3f6ea8;--rd-pato:#9a6a1e}}
+.reading .bar{z-index:12}
+.reading .head,.rlist,.rnote{max-width:var(--rd-w);margin-left:auto;margin-right:auto}
+.rnote{margin-top:0;margin-bottom:18px;padding:10px 14px;border-radius:var(--rd-r);background:var(--rd-card);border:1px solid var(--rd-line);color:var(--rd-tx2);font-size:14px}
+.rlist{display:flex;flex-direction:column;gap:var(--rd-gap);--rs:.5}
+.rsc{scroll-margin-top:64px}
+.rsh{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;font-size:var(--rd-fs-h);line-height:1.35;font-weight:700;color:var(--rd-tx)}
+.rsh .n{flex:none;min-width:26px;height:24px;padding:0 6px;border-radius:6px;background:var(--rd-chip);color:var(--rd-tx2);font-size:13px;line-height:24px;text-align:center}
+.rsh .tt{flex:1;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.rsh .t{flex:none;font-size:13px;font-weight:500;color:var(--rd-tx3);font-variant-numeric:tabular-nums}
+/* the picture: the 1280x720 scene scaled to the figure (--rs = its width / 1280, app.js); phone landscape: one screen high */
+.rfig{position:relative;margin:0 auto;width:min(100%,calc((100dvh - 76px) * 16 / 9));aspect-ratio:16/9;overflow:hidden;border-radius:var(--rd-r);border:1px solid var(--rd-line);background:var(--rd-chip) center/cover no-repeat}
+.rfig.drawn{background-image:none!important}
+.rstage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;transform:scale(var(--rs));pointer-events:none}
+.rstage>.slide{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden}
+.rstage *{transition:none!important}
+.rsum{margin-top:14px;font-size:var(--rd-fs);line-height:var(--rd-lh);color:var(--rd-tx);word-break:keep-all;overflow-wrap:anywhere}
+.para{display:grid;grid-template-columns:1.3em 1fr;margin:0 0 10px}
+.pil{color:var(--rd-pil);font-weight:700}
+.para p,.rdet p{margin:0 0 8px}
+.para>div>:last-child,.rdet>:last-child{margin-bottom:0}
+.rsum ul,.rsum ol,.rdet ul,.rdet ol{margin:0 0 8px;padding-left:1.4em}
+.rsum code,.rdet code{font:.9em 'IBM Plex Mono',monospace;padding:1px 5px;border-radius:5px;background:var(--rd-chip)}
+.rsum .eq,.rdet .eq{margin:6px 0 10px;overflow-x:auto;overflow-y:hidden}
+.rdet h4{margin:14px 0 6px;font-size:var(--rd-fs)}
+.script p{margin:0 0 6px;color:var(--rd-tx2)}
+.script .who{margin-right:.5em;color:var(--rd-tx)}
+.script .who.peri{color:var(--rd-peri)} .script .who.pato{color:var(--rd-pato)}
+.ract{display:flex;align-items:center;gap:8px;margin-top:10px}
+.ract .sp{flex:1}
+.reading .pill{background:var(--rd-chip);color:var(--rd-tx)}
+.rdet{margin-top:12px;padding:14px 16px;border-radius:var(--rd-r);background:var(--rd-card);border:1px solid var(--rd-line);font-size:var(--rd-fs-det);line-height:var(--rd-lh);color:var(--rd-tx);word-break:keep-all;overflow-wrap:anywhere}
+
 /* ---------- watch ---------- */
 body.watching{overflow:hidden;background:var(--ui-theater)}
 .watch{position:fixed;inset:0;background:var(--ui-theater);color:#eceae4;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
@@ -78,34 +126,34 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 #stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.04)}
 #stage>.slide{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden;display:none}
 #stage>.slide.cur{display:block}
-/* step protocol (scene-author §2): data-in / data-out / data-dim / data-hl */
-#stage .slide [data-in]{transition:opacity .45s ease,translate .45s ease}
-#stage .slide [data-in]:not(.on){opacity:0;translate:0 14px}
-#stage .slide svg [data-in]:not(.on),#stage .slide svg[data-in]:not(.on){translate:none}
-#stage .slide path.dr{stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .9s ease}
-#stage .slide [data-in]:not(.on) path.dr,#stage .slide path.dr[data-in]:not(.on){stroke-dashoffset:1}
-#stage .slide [data-out]{transition:opacity .35s ease}
-#stage .slide .off{opacity:0!important}
-#stage .slide [data-dim]{transition:opacity .35s ease}
-#stage .slide .dim{opacity:.35}
-#stage .slide .dim.hl{opacity:1}
+/* step protocol (scene-author §2): data-in / data-out / data-dim / data-hl. The reading view's pictures (.rstage) too */
+:is(#stage,.rstage) .slide [data-in]{transition:opacity .45s ease,translate .45s ease}
+:is(#stage,.rstage) .slide [data-in]:not(.on){opacity:0;translate:0 14px}
+:is(#stage,.rstage) .slide svg [data-in]:not(.on),:is(#stage,.rstage) .slide svg[data-in]:not(.on){translate:none}
+:is(#stage,.rstage) .slide path.dr{stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .9s ease}
+:is(#stage,.rstage) .slide [data-in]:not(.on) path.dr,:is(#stage,.rstage) .slide path.dr[data-in]:not(.on){stroke-dashoffset:1}
+:is(#stage,.rstage) .slide [data-out]{transition:opacity .35s ease}
+:is(#stage,.rstage) .slide .off{opacity:0!important}
+:is(#stage,.rstage) .slide [data-dim]{transition:opacity .35s ease}
+:is(#stage,.rstage) .slide .dim{opacity:.35}
+:is(#stage,.rstage) .slide .dim.hl{opacity:1}
 /* entrance kinds (research/13 7.2, concept-viz 4.8): data-enter on a [data-in] element picks how it arrives.
    Without it: the default fade + 14px rise. fade: no rise. grow: from 60% size. wipe: revealed left to right.
    draw: fades in while paths with pathLength="1" (itself or inside) draw their stroke. ghost: waits at 30% before its step, then
    turns solid. none: a cut. data-exit="drop" on a [data-out] element: falls 30px while it fades (the transition sits on .off only, so an entrance
    kind on the same element keeps its own transition). */
-#stage .slide [data-in][data-enter]:not(.on){translate:none}
-#stage .slide [data-enter=none]{transition:none}
-#stage .slide [data-enter=grow]{transition:opacity .45s var(--e-in,ease),scale .45s var(--e-in,ease)}
-#stage .slide [data-enter=grow]:not(.on){scale:.6}
-#stage .slide svg [data-enter=grow],#stage .slide svg[data-enter=grow]{transform-box:fill-box;transform-origin:center}
-#stage .slide [data-enter=wipe]{transition:opacity .2s ease,clip-path .6s var(--e-in,ease);clip-path:inset(-4px -4px -4px -4px)}
-#stage .slide [data-enter=wipe]:not(.on){clip-path:inset(-4px 100% -4px -4px)}
-#stage .slide [data-enter=draw] [pathLength],#stage .slide [data-enter=draw][pathLength]{stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .8s var(--e-move,ease)}
-#stage .slide [data-enter=draw]:not(.on) [pathLength],#stage .slide [data-enter=draw][pathLength]:not(.on){stroke-dashoffset:1}
-#stage .slide [data-enter=ghost]{transition:opacity .6s var(--e-move,ease)}
-#stage .slide [data-enter=ghost]:not(.on){opacity:.3}
-#stage .slide [data-out][data-exit=drop].off{translate:0 30px;transition:opacity .3s var(--e-out,ease),translate .3s var(--e-out,ease)}
+:is(#stage,.rstage) .slide [data-in][data-enter]:not(.on){translate:none}
+:is(#stage,.rstage) .slide [data-enter=none]{transition:none}
+:is(#stage,.rstage) .slide [data-enter=grow]{transition:opacity .45s var(--e-in,ease),scale .45s var(--e-in,ease)}
+:is(#stage,.rstage) .slide [data-enter=grow]:not(.on){scale:.6}
+:is(#stage,.rstage) .slide svg [data-enter=grow],:is(#stage,.rstage) .slide svg[data-enter=grow]{transform-box:fill-box;transform-origin:center}
+:is(#stage,.rstage) .slide [data-enter=wipe]{transition:opacity .2s ease,clip-path .6s var(--e-in,ease);clip-path:inset(-4px -4px -4px -4px)}
+:is(#stage,.rstage) .slide [data-enter=wipe]:not(.on){clip-path:inset(-4px 100% -4px -4px)}
+:is(#stage,.rstage) .slide [data-enter=draw] [pathLength],:is(#stage,.rstage) .slide [data-enter=draw][pathLength]{stroke-dasharray:1;stroke-dashoffset:0;transition:stroke-dashoffset .8s var(--e-move,ease)}
+:is(#stage,.rstage) .slide [data-enter=draw]:not(.on) [pathLength],:is(#stage,.rstage) .slide [data-enter=draw][pathLength]:not(.on){stroke-dashoffset:1}
+:is(#stage,.rstage) .slide [data-enter=ghost]{transition:opacity .6s var(--e-move,ease)}
+:is(#stage,.rstage) .slide [data-enter=ghost]:not(.on){opacity:.3}
+:is(#stage,.rstage) .slide [data-out][data-exit=drop].off{translate:0 30px;transition:opacity .3s var(--e-out,ease),translate .3s var(--e-out,ease)}
 #stage.quick *,#stage.quick{transition:none!important}
 
 /* subtitles: sized from the stage scale, sit in the stage's reserved bottom band */
@@ -225,9 +273,12 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
   /* 확대 보기 (.pz, app.js fit): the stage at a readable scale, full height, clipped at the sides */
   .watch.pz .wv{aspect-ratio:auto;height:var(--pzh)}
   .bigplay{width:60px;height:60px;margin:-30px 0 0 -30px}
-  .below{display:block;padding:4px 14px 30px}
+  .below{display:block;padding:4px 14px 30px;pointer-events:auto}   /* .chrome lets taps through; this part is a page, not an overlay */
   .below .lt{font-size:18px;font-weight:700;line-height:1.35;margin:6px 0 2px}
-  .below .lm{font-size:13px;color:#a8a59c;margin-bottom:12px}
+  .below .lmr{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .below .lm{flex:1;min-width:0;font-size:13px;color:#a8a59c}
+  .below #bRead2{flex:none;white-space:nowrap}
+  .crow #bRead{display:none}
   .plist{display:flex;flex-direction:column;gap:8px}
   .pli{display:grid;grid-template-columns:132px 1fr;gap:10px;align-items:center;text-align:left;padding:4px;border-radius:10px;color:#eceae4}
   .pli.cur{background:rgba(255,255,255,.07)}
@@ -268,6 +319,7 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 .watch.gut #bPlay,.watch.gut #bRew{left:calc(var(--bxl) - var(--gxl));bottom:max(8px,env(safe-area-inset-bottom))}
 .watch.gut #bRew{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 50px)}
 .watch.gut #bFwd{right:calc(var(--bxr) - var(--gxr));bottom:max(8px,env(safe-area-inset-bottom))}
+.watch.gut #bRead{right:calc(var(--bxr) - var(--gxr));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 50px)}
 .watch.gut:not(.idle) #cc{visibility:hidden}
 
 /* ---------- settings: voices ---------- */

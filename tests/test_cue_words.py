@@ -462,7 +462,7 @@ class ExitKeepsEntrance(unittest.TestCase):
         self.assertTrue(rules)
         for sel, body in rules:
             if 'transition' in body:
-                for part in sel.split(','):
+                for part in re.split(r',(?![^()]*\))', sel):     # top-level commas only (:is(#stage,.rstage))
                     self.assertIn('.off', part, part)
 
 

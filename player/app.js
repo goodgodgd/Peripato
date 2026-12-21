@@ -1,5 +1,6 @@
 /* Peripato web player (SPEC 5.5, 7.3).
  * Routes (hash):  #/  library board  ·  #/s/<series>  episode board  ·  #/w/<lesson>[?t=sec]  watch
+ *                 #/r/<lesson>[?s=<scene id>]  reading view: per scene its finished picture, a ¶ summary and details
  * Opened from a share link (…/share/<key>/, SPEC 7.1) the same player shows only that one 강의, read-only:
  * no library board, no settings, no share button; every relative fetch stays under share/<key>/.
  * A lesson is build/lesson.json + scenes/sNN/scene.html fragments + build/audio.m4a.
@@ -41,6 +42,7 @@ const IC = {
   spk:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
   zin:'<svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20M7.5 10.5h6M10.5 7.5v6"/></svg>',
   zout:'<svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20M7.5 10.5h6"/></svg>',
+  book:'<svg class="ic" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13"/></svg>',
 };
 
 const C = PeripatoClock;   // audio time -> page, step, line (player/clock.js)
@@ -76,6 +78,7 @@ const findSeriesOf = lid => (LIB?.series || []).find(s => s.lessons.some(l => l.
 
 /* ---------- router ---------- */
 let inAppNav = 0;          // how many entries we pushed ourselves (so "up" can use history.back)
+let readTok = 0;           // bumped on every route: a reading view still loading its scenes stops when it changed
 function go(hash){ inAppNav++; location.hash = hash; }
 function up(hash){ if(inAppNav > 0){ inAppNav--; history.back(); } else location.replace(hash); }
 window.addEventListener('hashchange', route);
@@ -84,9 +87,11 @@ async function route(){
   const [path, query] = h.split('?');
   const parts = path.split('/').filter(Boolean);
   if(parts[0] !== 'w') leaveWatch();
+  if(parts[0] !== 'w' && parts[0] !== 'r') $$('link[data-theme-css]').forEach(l => l.remove());   // scene themes
+  readTok++;
   if(parts[0] !== 'settings'){ player2.pause(); }
   try{
-    if(SHARED && parts[0] !== 's' && parts[0] !== 'w'){   // a share link opens its one 강의
+    if(SHARED && !['s', 'w', 'r'].includes(parts[0])){   // a share link opens its one 강의
       const one = (await library()).series[0];
       if(!one) throw new Error('공유가 끊긴 링크입니다');
       return location.replace('#/s/' + encodeURIComponent(one.id));
@@ -94,6 +99,7 @@ async function route(){
     if(parts[0] === 'settings') return await settingsView();
     if(parts[0] === 's' && parts[1]) return await seriesView(decodeURIComponent(parts[1]));
     if(parts[0] === 'w' && parts[1]) return await watchView(decodeURIComponent(parts[1]), new URLSearchParams(query || ''));
+    if(parts[0] === 'r' && parts[1]) return await readingView(decodeURIComponent(parts[1]), new URLSearchParams(query || ''));
     return await libraryView();
   }catch(err){
     console.error(err);
@@ -128,6 +134,9 @@ function seriesCard(s){
 }
 
 /* ---------- episode board ---------- */
+// '보기 | 읽기': what tapping an episode opens, the watch view or the reading view. Kept per device (share links too).
+const boardMode = () => store.get('board', 'watch') === 'read' ? 'read' : 'watch';
+const openHash = lid => (boardMode() === 'read' ? '#/r/' : '#/w/') + encodeURIComponent(lid);
 async function seriesView(sid){
   const lib = await library(true);
   const s = lib.series.find(x => x.id === sid);
@@ -140,17 +149,24 @@ async function seriesView(sid){
       <button class="sharebtn" id="bShare" title="이 강의 공유" aria-label="이 강의 공유">${IC.share}</button></div>`}
     <div class="head"><div><span class="kind" style="--kc:var(--k-${s.kind})">${KIND[s.kind]||s.kind}</span><h1>${esc(s.title)}</h1>${s.desc?`<p>${esc(s.desc)}</p>`:''}</div>
       <span class="meta">${s.count}편 · ${mins(s.duration)}</span></div>
-    <div class="board">${s.lessons.map(l => {
+    <div class="mode" role="group" aria-label="회차를 누르면">${[['watch', IC.play, '보기'], ['read', IC.book, '읽기']].map(([m, ic, t]) =>
+      `<button data-m="${m}" aria-pressed="${m === boardMode()}">${ic}${t}</button>`).join('')}</div>
+    <div class="board open-${boardMode()}">${s.lessons.map(l => {
       const st = progState(l.id, l.duration);
-      return `<button class="card" data-href="#/w/${encodeURIComponent(l.id)}">
-        <div class="thumb" style="background-image:url('${esc(l.thumb)}')"><span class="dur">${fmt(l.duration)}</span>${st.frac ? `<span class="pg" style="width:${st.frac*100}%"></span>` : ''}</div>
+      return `<button class="card" data-lid="${esc(l.id)}">
+        <div class="thumb" style="background-image:url('${esc(l.thumb)}')"><span class="dur w">${fmt(l.duration)}</span><span class="dur r">${l.scenes}장면 · 글</span>${st.frac ? `<span class="pg" style="width:${st.frac*100}%"></span>` : ''}</div>
         <div class="tx"><span class="ep">${l.index}편 · ${l.scenes}장면</span><b>${esc(l.title)}</b><span><i class="state ${st.cls}">${st.label}</i></span></div></button>`;
     }).join('')}</div></div>`;
   if(!SHARED){
     $('.bar .back').onclick = e => { e.preventDefault(); up('#/'); };
     $('#bShare').onclick = () => shareBox(s);
   }
-  $$('.board .card').forEach(c => c.onclick = () => go(c.dataset.href));
+  $$('.mode button').forEach(b => b.onclick = () => {
+    store.set('board', b.dataset.m);
+    $$('.mode button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === boardMode())));
+    $('.board').classList.remove('open-watch', 'open-read'); $('.board').classList.add('open-' + boardMode());
+  });
+  $$('.board .card').forEach(c => c.onclick = () => go(openHash(c.dataset.lid)));
 }
 
 /* ---------- share link of one 강의 (SPEC 7.1) ---------- */
@@ -435,13 +451,15 @@ async function watchView(lid, qs){
           <span class="chap" id="chap"></span><span class="sp"></span>
           <button class="rb pnav" id="cPrev" aria-label="이전 페이지">${IC.prev}</button>
           <button class="rb pnav" id="cNext" aria-label="다음 페이지">${IC.next}</button>
+          <button class="rb" id="bRead" aria-label="이 장면부터 글로 읽기" title="이 장면부터 글로 읽기 (R)">${IC.book}</button>
           <button class="rb" id="bZoom"></button>
         </div>
       </div>
       <div class="ccbox"><div class="cc" id="cc2"><div class="ln" id="ccln2" hidden></div></div></div>
       <div class="below">
         <div class="lt">${esc(L.title)}</div>
-        <div class="lm">${ser ? `<a href="#/s/${encodeURIComponent(ser.id)}">${esc(ser.title)}</a> · ` : ''}${KIND[L.kind]||''} · ${fmt(TOTAL)}</div>
+        <div class="lmr"><div class="lm">${ser ? `<a href="#/s/${encodeURIComponent(ser.id)}">${esc(ser.title)}</a> · ` : ''}${KIND[L.kind]||''} · ${fmt(TOTAL)}</div>
+          <button class="pill sm" id="bRead2" title="이 장면부터 글로 읽기">${IC.book}글로 읽기</button></div>
         <div class="plist" id="plist">${scenes.map((s, i) => `<button class="pli" data-i="${i}"><div class="thumb" style="background-image:url('${base}${s.thumb}')"></div><div><b>${i+1}. ${esc(s.title)}</b><span>${fmt(s.t0)}</span></div></button>`).join('')}</div>
       </div>
     </div>
@@ -823,6 +841,14 @@ async function watchView(lid, qs){
   $('#bZoom').onclick = () => { store.set('pzoom', !zoomPref()); fit(); toast(zoomPref() ? '확대 보기' : '전체 보기'); poke(); };
   const upHash = ser ? '#/s/' + encodeURIComponent(ser.id) : '#/';
   $('#bUp').onclick = () => up(upHash);
+  // to the reading view at this page: stop, keep the place, and put the reading view in this history entry (its ← goes
+  // back to the episode board; its 여기부터 듣기 comes here again)
+  function toReading(){
+    audio.pause(); W && W.save();
+    const sc = scenes[state.si];
+    location.replace('#/r/' + encodeURIComponent(lid) + (sc ? '?s=' + encodeURIComponent(sc.id) : ''));
+  }
+  $('#bRead').onclick = $('#bRead2').onclick = toReading;
   // fullscreen. The button also locks landscape (Android Chrome). Browsers only allow entering fullscreen
   // from a user gesture, so turning the phone cannot do it alone: in landscape on a touch screen, the first tap
   // anywhere enters fullscreen, and turning back to portrait leaves it (SPEC "위쪽 막대와 전체 화면").
@@ -935,6 +961,7 @@ async function watchView(lid, qs){
     else if(k === 'c'){ setCCOn(!ccOn()); toast(ccOn() ? '자막 켬' : '자막 끔'); }
     else if(k === 'g' || k === 'o') overview();
     else if(k === 'f') $('#bFull').click();
+    else if(k === 'r') toReading();
     else if(k === '>' || k === '<') stepSpeed(k === '>' ? 1 : -1);
     else if(k === 'Escape'){ if(!layers.close('menu') && !layers.close('ov') && !document.fullscreenElement) up(upHash); }
     else return;
@@ -986,6 +1013,124 @@ async function watchView(lid, qs){
   shotMode(qs);
   if(!qs.has('shot') && qs.get('autoplay') !== '0') play();
   if(p && !p.done && p.t > 3 && !qs.has('t') && !qs.has('s')) toast('이어서 재생 · ' + fmt(t0));
+}
+
+
+/* ---------- reading view (#/r/<lesson>[?s=<scene id>]) ---------- */
+/* One page to scroll: per scene its finished picture (the scene drawn at its last step, scaled from the 1280x720
+   stage; the thumbnail until then or when the scene cannot be drawn), its summary (one ¶ per paragraph) and details
+   behind 펼치기. The text is reading.json beside the lesson ({"scenes":[{"id","summary":[...],"details"}]}); a scene
+   without one shows its script lines from lesson.json instead. */
+// the markdown of reading.json, and only it: blank-line paragraphs, "- " and "1. " lists, **bold**, `code`, ### heading,
+// $inline$ and $$display$$ math (KaTeX). Everything else is text: HTML is escaped.
+function md(src){
+  const keep = [], disp = new Set();
+  const hold = h => '\u0001' + (keep.push(h) - 1) + '\u0002';
+  const tex = (t, display) => {
+    if(window.katex){ try{ return katex.renderToString(t, {displayMode: display, throwOnError: false, strict: false}); }catch(_){} }
+    return `<code>${esc(t)}</code>`;
+  };
+  let s = String(src ?? '').replace(/\r\n?/g, '\n');
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => { const h = hold(`<div class="eq">${tex(t.trim(), true)}</div>`); disp.add(keep.length - 1); return '\n\n' + h + '\n\n'; });
+  s = s.replace(/\$([^\s$](?:[^$\n]*?[^\s$])?)\$/g, (_, t) => hold(tex(t, false)));
+  const put = t => t.replace(/\u0001(\d+)\u0002/g, (_, i) => keep[+i]);
+  const inline = t => put(esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
+  const out = [];
+  for(const block of s.split(/\n[ \t]*\n/)){
+    let list = null, para = [];
+    const flushP = () => { if(para.length) out.push(`<p>${inline(para.join(' '))}</p>`); para = []; };
+    const flushL = () => { if(list) out.push(`<${list.tag}${list.start > 1 ? ` start="${list.start}"` : ''}>${list.items.map(x => `<li>${inline(x)}</li>`).join('')}</${list.tag}>`); list = null; };
+    for(const raw of block.split('\n')){
+      const ln = raw.trim(); let m;
+      if(!ln) continue;
+      if((m = /^\u0001(\d+)\u0002$/.exec(ln)) && disp.has(+m[1])){ flushP(); flushL(); out.push(keep[+m[1]]); }
+      else if((m = /^###\s+(.*)$/.exec(ln))){ flushP(); flushL(); out.push(`<h4>${inline(m[1])}</h4>`); }
+      else if((m = /^-\s+(.*)$/.exec(ln))){ flushP(); if(list?.tag !== 'ul'){ flushL(); list = {tag:'ul', items:[]}; } list.items.push(m[1]); }
+      else if((m = /^(\d+)\.\s+(.*)$/.exec(ln))){ flushP(); if(list?.tag !== 'ol'){ flushL(); list = {tag:'ol', start:+m[1], items:[]}; } list.items.push(m[2]); }
+      else if(list) list.items[list.items.length - 1] += ' ' + ln;
+      else para.push(ln);
+    }
+    flushP(); flushL();
+  }
+  return out.join('');
+}
+window.PeripatoMd = md;   // tests
+
+async function readingView(lid, qs){
+  const tok = readTok;
+  const base = `lessons/${encodeURIComponent(lid)}/`;
+  const [L, R] = await Promise.all([
+    fetch(`api/lessons/${encodeURIComponent(lid)}`, {cache:'no-store'}).then(r => { if(!r.ok) throw new Error('강의를 찾지 못했습니다: ' + lid); return r.json(); }),
+    fetch(base + 'reading.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null),
+    library()]);
+  if(tok !== readTok) return;
+  const ser = findSeriesOf(lid);
+  const board = ser ? '#/s/' + encodeURIComponent(ser.id) : '#/';
+  const text = {};
+  for(const x of (R && Array.isArray(R.scenes) ? R.scenes : [])) if(x && x.id) text[x.id] = x;
+  const scenes = L.scenes;
+  const has = s => Array.isArray(text[s.id]?.summary) && text[s.id].summary.length > 0;
+  const missing = scenes.filter(s => !has(s)).length;
+  const who = w => w === 'pause' ? '생각해 보기' : (L.speakers?.[w]?.name || w);
+  document.title = L.title + ' · 읽기 · Peripato';
+  $('#app').innerHTML = `<div class="page reading">
+    <div class="bar"><a class="back" href="${board}" aria-label="회차 보드로">${IC.up}</a><nav class="crumb"><b>${esc(L.title)}</b></nav><span class="sp"></span></div>
+    <div class="head"><div><span class="kind" style="--kc:var(--k-${L.kind})">${KIND[L.kind]||L.kind||''}</span><h1>${esc(L.title)}</h1></div>
+      <span class="meta">${ser ? `${esc(ser.title)} · ` : ''}${scenes.length}장면 · ${fmt(L.duration)}</span></div>
+    ${missing ? `<p class="rnote">${missing === scenes.length ? '이 편은 아직 읽기 글이 없어' : '요약이 없는 장면은'} 대본을 그대로 보입니다.</p>` : ''}
+    <div class="rlist" id="rlist">${scenes.map((s, i) => {
+      const t = has(s) ? text[s.id] : null, det = t && typeof t.details === 'string' && t.details.trim();
+      return `<section class="rsc" id="r-${esc(s.id)}">
+        <h2 class="rsh"><span class="n">${i + 1}</span><span class="tt">${esc(s.title)}</span><span class="t">${fmt(s.t0)}</span></h2>
+        <figure class="rfig" style="background-image:url('${base}${esc(s.thumb)}')"><div class="rstage" aria-hidden="true"></div></figure>
+        <div class="rsum">${t ? t.summary.map(p => `<div class="para"><span class="pil" aria-hidden="true">¶</span><div>${md(p)}</div></div>`).join('')
+          : `<div class="script">${(s.lines || []).map(ln => `<p><b class="who ${esc(ln.who)}">${esc(who(ln.who))}</b>${esc(ln.text)}</p>`).join('')}</div>`}</div>
+        <div class="ract">${det ? '<button class="pill sm" data-more aria-expanded="false">펼치기</button>' : ''}<span class="sp"></span>
+          <button class="pill sm" data-listen="${i}">${IC.play}여기부터 듣기</button></div>
+        ${det ? `<div class="rdet" hidden>${md(t.details)}</div>` : ''}
+      </section>`;
+    }).join('')}</div>
+  </div>`;
+  $('.bar .back').onclick = e => { e.preventDefault(); up(board); };
+  $$('[data-more]').forEach(b => b.onclick = () => {
+    const d = b.closest('.rsc').querySelector('.rdet'), open = d.hidden;
+    d.hidden = !open; b.textContent = open ? '접기' : '펼치기'; b.setAttribute('aria-expanded', String(open));
+  });
+  $$('[data-listen]').forEach(b => b.onclick = () => {
+    const s = scenes[+b.dataset.listen];
+    history.replaceState(null, '', '#/r/' + encodeURIComponent(lid) + '?s=' + encodeURIComponent(s.id));   // back here lands on it
+    go('#/w/' + encodeURIComponent(lid) + '?t=' + (s.t0 + 0.01).toFixed(2));
+  });
+  const list = $('#rlist');
+  const scale = () => { const f = $('.rfig', list); if(f) list.style.setProperty('--rs', f.clientWidth / 1280); };
+  new ResizeObserver(scale).observe(list); scale();
+  const at = qs.get('s');
+  if(at) document.getElementById('r-' + at)?.scrollIntoView({block: 'start'});
+
+  // the pictures: every scene at its last step, still (no transitions, motions at their end)
+  await loadThemeCss(L.theme);
+  const frags = await Promise.all(scenes.map(s => fetch(base + s.file, {cache:'no-store'}).then(r => r.ok ? r.text() : null).catch(() => null)));
+  if(tok !== readTok) return;
+  const boxes = $$('.rstage', list);
+  scenes.forEach((s, i) => {
+    if(!frags[i]) return;                       // the thumbnail stays
+    const box = boxes[i];
+    box.innerHTML = PeripatoScene.prep(frags[i].trim(), s.id, base + s.file.replace(/[^/]*$/, ''));
+    const sl = box.firstElementChild; if(!sl) return;
+    const k = Math.max(0, ...(s.cues || []).map(c => +c.step || 0));
+    sl.dataset.step = k;
+    const st = e => PeripatoScene.state(e, k);
+    $$('[data-in]', sl).forEach(e => e.classList.toggle('on', st(e).on));
+    $$('[data-out]', sl).forEach(e => e.classList.toggle('off', st(e).off));
+    $$('[data-dim]', sl).forEach(e => e.classList.toggle('dim', st(e).dim));
+    $$('[data-hl]', sl).forEach(e => e.classList.toggle('hl', e.classList.contains('hl') || st(e).hl));
+    renderTex(sl);
+    if(sl.getAnimations) sl.getAnimations({subtree: true}).forEach(a => {
+      try{ const c = a.effect.getComputedTiming(); a.pause(); a.currentTime = Math.max(0, (isFinite(c.endTime) ? c.endTime : (c.delay || 0) + (isFinite(c.duration) ? c.duration : 0)) - 1); }catch(_){}
+    });
+    box.parentNode.classList.add('drawn');
+  });
 }
 
 route();

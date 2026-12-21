@@ -624,6 +624,18 @@ class Server(unittest.TestCase):
         self.assertEqual(http.get('/api/lessons/nope').status_code, 404)
         self.assertEqual(http.get('/api/lessons/rl-1').json()['id'], 'rl-1')
 
+    def test_reading_json_is_the_one_more_file_of_a_lesson_folder(self):
+        self.lesson('rl-1', 'rl', 1, '2026-12-01')
+        get = lambda path: TestClient(A.app).get('/lessons/rl-1/' + path)
+        self.assertEqual(get('reading.json').status_code, 404)                    # an episode without one
+        (self.data / 'rl-1' / 'reading.json').write_text('{"lesson": "rl-1", "version": 1, "scenes": []}', encoding='utf-8')
+        (self.data / 'rl-1' / 'reading.json.bak').write_text('{}')
+        (self.data / 'rl-1' / 'notes.json').write_text('{}')
+        self.assertEqual(get('reading.json').json()['lesson'], 'rl-1')
+        for path in ('outline.json', 'reading.json.bak', 'notes.json', 'reading.json/x', 'build/../outline.json'):
+            with self.subTest(path=path):
+                self.assertEqual(get(path).status_code, 404)
+
 
 class Share(unittest.TestCase):
     """A share link opens one 강의 read-only: its series, its lessons' scenes and build, the player and themes.
@@ -711,6 +723,15 @@ class Share(unittest.TestCase):
         self.assertEqual(self.get(k, 'lessons/rl-1/build/lesson.json').json()['id'], 'rl-1')
         (build / 'audio.m4a').write_bytes(b'audio')
         self.assertEqual(self.get(k, 'lessons/rl-1/build/audio.m4a').content, b'audio')
+
+    def test_a_link_opens_the_reading_text_of_its_own_series_only(self):
+        for lid in ('rl-1', 'slam-1'):
+            (self.data / lid / 'reading.json').write_text(json.dumps({'lesson': lid, 'version': 1, 'scenes': []}), encoding='utf-8')
+        k = A.share_create({'series': 'rl'})['key']
+        self.assertEqual(self.get(k, 'lessons/rl-1/reading.json').json()['lesson'], 'rl-1')
+        self.assertEqual(self.get(k, 'lessons/rl-2/reading.json'), 404)              # an episode without one
+        self.assertEqual(self.get(k, 'lessons/slam-1/reading.json'), 404)            # another series
+        self.assertEqual(self.get(k, 'lessons/rl-1/outline.json'), 404)
 
     def test_a_link_opens_no_other_route_with_another_series(self):
         # every GET route the owner has, asked under a link of rl with slam's lesson: 404, except what a link is meant
@@ -886,7 +907,7 @@ class Publish(unittest.TestCase):
         self.ws.mkdir(parents=True)
         write_lesson(self.ws, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}},
                      {'id': 'vggt-long', 'type': 'paper-review', 'title': 'VGGT-Long'})
-        files = ['glossary.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
+        files = ['glossary.json', 'reading.json', 'notes.md', 'review.md', 'CLAUDE.md', 'scenes/s01/scene.html', 'scenes/s01/fig.png',
                  'sources/pdf/2507.16443.pdf', 'sources/index.json', 'build/lesson.json', 'build/audio.m4a',
                  'build/thumbs/s01.jpg', 'build/tts/ab.wav', 'build/deck.html', 'build/shots/s01_0.png',
                  '.claude/skills/x/SKILL.md']
@@ -901,7 +922,7 @@ class Publish(unittest.TestCase):
         dest = lessontool.publish(self.ws, self.root)
         self.assertEqual(dest, self.root / 'vggt-long')
         self.assertEqual(self.published(dest), ['build/audio.m4a', 'build/lesson.json', 'build/thumbs/s01.jpg',
-                                                'build/tts/ab.wav', 'glossary.json', 'outline.json',
+                                                'build/tts/ab.wav', 'glossary.json', 'outline.json', 'reading.json',
                                                 'scenes/s01/fig.png', 'scenes/s01/scene.html', 'scenes/s01/script.json'])
         self.assertEqual((dest / 'build/tts/ab.wav').stat().st_ino, (self.ws / 'build/tts/ab.wav').stat().st_ino)
         self.assertNotEqual((dest / 'scenes/s01/scene.html').stat().st_ino, (self.ws / 'scenes/s01/scene.html').stat().st_ino)
