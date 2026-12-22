@@ -35,6 +35,7 @@ import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 THEMES = ROOT / 'design' / 'themes'
+PLAYER_JS = ROOT / 'player' / 'app.js'
 ATELIER = ROOT / 'atelier'
 LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))   # same as server/peripato/app.py
 DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
@@ -263,13 +264,12 @@ READING_JS = r"""window.addEventListener('load', function(){
 const TEXTS = __TEXTS__, out = [], real = window.katex;     // md() calls the global katex
 let math = 0;
 __MD__
-const TAGS = 'a|b|i|u|s|em|strong|br|hr|p|div|span|sub|sup|img|ul|ol|li|table|thead|tbody|tr|td|th|code|pre|kbd|mark|small|details|summary|h[1-6]';
-const LINE = [[/^#(?=[#\s])/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\||^(?=.*\|)(?=.*--)[|:\s-]+$/, 'a table'],
-  [/^([-*_=])(\s*\1){2,}$/, 'a rule'], [/^([-*+•]|\d+[.)])\s/, 'a list other than "- " and "1. ", or a list in a list']];
+const LINE = [[/^#(?=[#\s]|$)/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\|.*\|$|^(?=.*\|)(?=.*-)[|:\s-]+$/, 'a table'], [/^\[[ x]\]\s/i, 'a task list'],
+  [/^([-*_=])(\s*\1){2,}$/, 'a rule'], [/^([-*+•]|\d+[.)])\s|^([*+•]|\d+\))$/, 'a list other than "- " and "1. ", or a list in a list']];
 const ANY = [[/\*\*|__[^_\s]([^_]*[^_\s])?__/, 'bold that is not drawn (** must close in its own line of a list, or paragraph)'],
-  [/(^|[^\w*])\*(?![*\s])([^*]*[^*\s])?\*(?!\*)|(^|[^\w])_(?![_\s])([^_]*[^_\s])?_(?!\w)/, 'italics'], [/~~/, 'a strikethrough or ~~~ block'],
-  [RegExp('</?(' + TAGS + ')(\\s+[\\w-]+\\s*=[^>]*)?\\s*/?>|<!--|<https?:', 'i'), 'HTML'], [/&(#\d+|[a-z]+);/i, 'an HTML entity'],
-  [/\]\([^)]*[\/:.#]|\]\[|!\[|\[\^/, 'a link'], [/¶/, '¶ (the page adds it)'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'],
+  [/(^|[^\w*])\*(?![*\s])([^*]*[^*\s])?\*(?!\*)|(^|[^\p{L}\p{N}_])_+(?![_\s])([^_]*[^_\s])?_/u, 'italics'], [/~~/, 'a strikethrough or ~~~ block'],
+  [/<\/?[a-z][\w-]*(\s+[\w:-]+\s*=[^>]*)?\s*\/?>|<!|<https?:/i, 'HTML'], [/&(#x?[\da-f]+|[a-z][a-z\d]*);/i, 'an HTML entity'],
+  [/(^|[^A-Za-z\d\]])\[[^\]]+\](\([^)\s]+\)|\[[^\]]+\]|:\s*https?:)|\[[^\]]*[가-힣][^\]]*\]\([^)\s]+\)|\]\(https?:|!\[|\[\^/, 'a link'], [/¶/, '¶ (the page adds it)'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'],
   [/\\/, 'a \\ outside math']];
 function el(html){ const e = document.createElement('div'); e.innerHTML = html; return e; }
 for(const [where, text] of TEXTS){
@@ -279,11 +279,15 @@ for(const [where, text] of TEXTS){
   if(m) say('a control character (a \\ lost in the JSON?)', src, m.index);
   const plain = src.replace(/\$\$[\s\S]+?\$\$/g, '');
   if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
-  window.katex = {renderToString: () => { math++; return '<code></code>'; }};
+  window.katex = {renderToString: t => {
+    math++;
+    if((m = /(?<!\\)(\\\\)*%/.exec(t))) say('a % that hides the rest of its formula (write \\%)', t, m.index);
+    return '<code></code>';
+  }};
   const page = el(md(src.replace(/(\S)[ \t]*\n(?=[ \t]*\S)/g, '$1\u0003\n')));
   window.katex = real;
   page.querySelectorAll('.eq').forEach(e => e.remove());
-  page.querySelectorAll('code').forEach(e => e.replaceWith('x'));     // code and formulas: a word
+  page.querySelectorAll('code').forEach(e => e.replaceWith('…'));     // code and formulas: a word
   for(const b of page.children){
     for(const e of b.tagName === 'UL' || b.tagName === 'OL' ? b.children : [b]){
       const lines = e.textContent.split('\u0003').map(x => x.trim()), all = lines.join(' ');
@@ -304,7 +308,7 @@ p.textContent = out.join('\n'); document.body.appendChild(p);
 
 def player_md():
     """The player's md() (player/app.js) and the esc() it uses: the one owner of what a reading text may hold."""
-    js = (ROOT / 'player' / 'app.js').read_text(encoding='utf-8')
+    js = PLAYER_JS.read_text(encoding='utf-8')
     esc, md = re.search(r'(?m)^const esc = .*$', js), re.search(r'(?ms)^function md\(src\)\{$.*?^\}$', js)
     if not esc or not md:
         sys.exit('player/app.js: no esc() or md() found, lesson.py check draws reading.json with them')
@@ -316,12 +320,12 @@ def check(d):
     pages = deck_pages(d)
     reading = reading_problems(d, outline)
     probs, texts = reading or ([], [])
-    tmp = own_deck(d, pages, 'check')
-    s = tmp.read_text(encoding='utf-8')
     js = [(THEMES / 'check.js').read_text(encoding='utf-8')]
     if texts:
         data = json.dumps(texts, ensure_ascii=False).replace('<', '\\u003c')
         js.append(READING_JS.replace('__MD__', player_md()).replace('__TEXTS__', data))
+    tmp = own_deck(d, pages, 'check')
+    s = tmp.read_text(encoding='utf-8')
     s = s.replace('</body>', ''.join('<script>%s</script>' % x for x in js) + '</body>')
     tmp.write_text(s, encoding='utf-8')
     try:
