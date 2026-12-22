@@ -9,7 +9,7 @@ only, settings, a share link's board), and each box that opens over one (the wat
 quiz and end card, the share box, the delete question), must have:
 - no sideways scroll: neither the page nor anything on it is wider than the screen, and no text or button is past its
   side, but for the rows meant to be pushed with a finger (FIND's ROWS);
-- no text of a reading card cut at the card's side (the card hides what sticks out; a $$ formula scrolls in its box);
+- no text cut by the box that holds it, or out of its button (an ellipsis is fine; a $$ formula scrolls in its box);
 - no word broken into a column (two or more lines, none wider than about two characters: how "강의" and "공유" came
   out in the top bar, one syllable per line);
 - no label on two lines: the text in a button that holds no sentence (FIND's WRAPS), a top or bottom bar, the controls row, a chip, a pill, a menu or a box's row of buttons fits on one line
@@ -72,32 +72,37 @@ FIND = """() => {
     const q = e.getBoundingClientRect();
     if (e.matches('button, input, textarea, a') && (q.left < -1 || q.right > vw + 1)) out.push(['off the screen', e.id || e.className, Math.round(q.right)]);
   }
-  for (const b of document.querySelectorAll('.rbody')) {
-    const edge = b.getBoundingClientRect().right, tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
-    for (let n; (n = tw.nextNode());) {
-      if (n.parentElement.closest('.eq, .katex-mathml')) continue;
-      const r = document.createRange(); r.selectNodeContents(n);
-      if (r.getBoundingClientRect().right > edge + 1) out.push(['cut at the card side', n.textContent.slice(0, 40), 0]);
-    }
-  }
-  const LABEL = 'button, .pill, .rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .rb, .kind, .shared-tag, .ovh, .cfm-b, .qh, .qact, .btns';
+  // the lines of text in an element: rects that do not overlap from top to bottom (a smaller word on a line starts lower)
+  const rectsOf = n => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()].filter(q => q.width > 0.5 && q.height > 0.5); };
+  const linesOf = rects => { let n = 0, end = -1e9; for (const q of [...rects].sort((a, b) => a.top - b.top)) if (q.top > end - 3) { n++; end = q.bottom; } else end = Math.max(end, q.bottom); return n; };
+  const textIn = e => { const out = [], tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) if (n.textContent.trim() && !n.parentElement.closest(SKIP) && shown(n.parentElement)) out.push(...rectsOf(n)); return out; };
+  for (const e of document.querySelectorAll('button, .pill, .kind, .shared-tag'))
+    if (!e.closest(SKIP + ', ' + WRAPS) && shown(e) && linesOf(textIn(e)) > 1) out.push(['label on two lines', e.textContent.trim().slice(0, 40), linesOf(textIn(e)), e.className]);
+  const LABEL = '.rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .ovh, .cfm-b, .qh, .qact, .btns';
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const txt = n.textContent.replace(/\\s+/g, ' ').trim();
     const el = n.parentElement;
     if (txt.length < 2 || !el || el.closest(SKIP) || !shown(el)) continue;
     const cs = getComputedStyle(el);
-    const r = document.createRange(); r.selectNodeContents(n);
-    const rects = [...r.getClientRects()].filter(q => q.width > 0.5 && q.height > 0.5);
+    const rects = rectsOf(n);
     if (!rects.length) continue;
-    // text past the screen's side, unless it is cut with an ellipsis or its row is pushed sideways
-    const cut = e => e && e !== document.body && (getComputedStyle(e).textOverflow === 'ellipsis' || cut(e.parentElement));
-    if (!el.closest(ROWS) && !cut(el) && rects.some(q => q.left < -1 || q.right > vw + 1)) out.push(['text off the screen', txt.slice(0, 40), 0]);
-    const lines = new Set(rects.map(q => Math.round(q.top))).size;
+    // up from the text: nothing may cut it or be narrower than it (a button), up to the screen itself. A box with an
+    // ellipsis may, and then stands for the text; a row pushed sideways ends the walk.
+    let left = Math.min(...rects.map(q => q.left)), right = Math.max(...rects.map(q => q.right)), e = el;
+    for (; e && e !== document.body && !e.matches(ROWS); e = e.parentElement) {
+      const c = getComputedStyle(e), q = e.getBoundingClientRect(), clips = c.overflowX !== 'visible';
+      if (!clips && !e.matches('button, .pill')) continue;
+      if (clips && c.textOverflow === 'ellipsis') { left = Math.max(left, q.left); right = Math.min(right, q.right); }
+      else if (left < q.left - 1 || right > q.right + 1) { out.push(['text cut or out of its box', txt.slice(0, 40), e.className]); break; }
+    }
+    if (e === document.body && (left < -1 || right > vw + 1)) out.push(['text off the screen', txt.slice(0, 40), 0]);
+    const lines = linesOf(rects);
     if (lines < 2) continue;
     const fs = parseFloat(cs.fontSize);
     if (Math.max(...rects.map(q => q.width)) < 2.2 * fs) out.push(['word in a column', txt.slice(0, 40), lines, el.className]);
-    else if (el.closest(LABEL) && !el.closest(WRAPS) && !(parseInt(cs.webkitLineClamp) > 1)) out.push(['label on two lines', txt.slice(0, 40), lines, el.className]);
+    else if (el.closest(LABEL) && !el.closest('button, .pill, .kind, .shared-tag, ' + WRAPS) && !(parseInt(cs.webkitLineClamp) > 1)) out.push(['label on two lines', txt.slice(0, 40), lines, el.className]);
   }
   return out;
 }"""
@@ -239,14 +244,17 @@ class PageLayout(unittest.TestCase):
 
     def test_a_broken_page_is_seen(self):
         """The check itself: each of these, put on a good page, must be reported on every screen."""
-        off = ('sideways scroll', 'scrolls sideways inside', 'off the screen', 'text off the screen')
+        off = ('sideways scroll', 'scrolls sideways inside', 'off the screen', 'text off the screen', 'text cut or out of its box')
         broken = {None: [('.page { min-width: 1900px }', off[:1])],
                   'menu': [('.menu button { max-width: 44px }', ('word in a column', 'label on two lines')),
-                           ('#bMore { transform: translateX(1900px) }', off[2:3])],
+                           ('#bMore { transform: translateX(1900px) }', off[2:3]),
+                           ('.menu button { width: 60px; white-space: nowrap }', off[4:])],
                   'page list': [('.ov .grid { grid-template-columns: 1900px }', off[1:2])],
                   'quiz': [('.qo { white-space: nowrap } .qo span { flex: 0 0 1900px }', off[1:2])],
                   'share box': [('.cfm-in { min-width: 1900px }', off[2:3])],
                   'delete question': [('.cfm-in p { white-space: nowrap; width: 1900px; text-indent: 1800px }', off[3:]),
+                                      ('.chips button em { display: block }', ('label on two lines',)),
+                                      ('.settings .head p { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; width: 1900px; margin-left: 1700px }', off[3:4]),
                                       ('.chips button { white-space: normal; height: auto; max-width: 70px }', ('label on two lines', 'word in a column'))]}
         boxes = {b[0]: b[1:] for b in self.boxes()}
         for screen, opt in SCREENS.items():

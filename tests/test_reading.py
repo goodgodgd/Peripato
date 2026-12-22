@@ -328,9 +328,15 @@ class Reading(unittest.TestCase):
         pg.wait_for_function('() => { const a = document.querySelector("audio"); return a && a.readyState >= 1 && document.querySelector(".slide.cur"); }')
 
     def to_reading(self, pg, btn):
+        from playwright.sync_api import TimeoutError as Late
         pg.evaluate('() => document.querySelector("audio").play()')
         pg.wait_for_function('() => !document.querySelector("audio").paused')
-        pg.click(btn)
+        for _ in range(5):                                # the controls hide 2.8 s after play: a slow machine clicks later
+            try:
+                pg.click(btn, timeout=2000)
+                break
+            except Late:
+                pg.evaluate('() => { const a = document.querySelector("audio"); a.pause(); a.play(); }')     # shows them again
         pg.wait_for_function('() => location.hash === "#/r/ra?s=s02" && document.querySelector("#r-s02 .rfig")')
         self.assertTrue(pg.evaluate('document.querySelector("audio").paused'))
 
