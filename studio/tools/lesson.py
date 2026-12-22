@@ -258,7 +258,8 @@ def reading_problems(d, outline):
 
 
 # Draws every text of reading.json with the player's own md() and lists what a reader would see raw: the marks left in the
-# drawn text, and the formulas KaTeX could not draw. md() joins the lines of a paragraph, so the lines are kept with \u0003
+# drawn text, and the formulas KaTeX could not draw. The marks (and a \n command that lost its \) are a help against the
+# common slips, not a proof that none is left: do not add a rule for every rare form. md() joins the lines of a paragraph, so the lines are kept with \u0003
 # (first pass, formulas left out); the second pass is the page as it is.
 READING_JS = r"""window.addEventListener('load', function(){
 const TEXTS = __TEXTS__, out = [], real = window.katex;     // md() calls the global katex
@@ -302,7 +303,13 @@ for(const [where, text] of TEXTS){
     }
   }
   if(!real) continue;
-  for(const e of el(md(src)).querySelectorAll('.katex-error, [style*="#cc0000"]')){
+  // md() shows the TeX itself when KaTeX throws (throwOnError: false covers only its ParseError)
+  window.katex = {renderToString: (t, o) => {
+    try{ return real.renderToString(t, o); }catch(e){ out.push(where + ': KaTeX does not draw ' + t + ' here: ' + e.message); throw e; }
+  }};
+  const drawn = el(md(src));
+  window.katex = real;
+  for(const e of drawn.querySelectorAll('.katex-error, [style*="#cc0000"]')){
     const tex = e.closest('.katex')?.querySelector('annotation');
     out.push(where + ': ' + (e.title || 'KaTeX does not draw ' + e.textContent + ' here: ' + (tex ? tex.textContent : '')));
   }

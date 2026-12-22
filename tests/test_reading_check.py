@@ -1,5 +1,5 @@
 """lesson.py check on an episode's reading.json (reading-notes skill): the scene ids and order, the form, and what the
-player's own md() leaves raw on the page: marks it does not draw, formulas KaTeX cannot draw. No reading.json is a warning,
+player's own md() leaves raw on the page: common marks it does not draw (a help, not every form), formulas KaTeX cannot draw. No reading.json is a warning,
 never a failure: the lectures made before it have none.
 
 Run from the repo root:  .venv/bin/python -m unittest tests.test_reading_check
@@ -138,7 +138,8 @@ class ReadingCheck(unittest.TestCase):
 
     @needs_chrome
     def test_formulas_katex_does_not_draw(self):
-        ok, out = self.check_texts(['$$\\frac{1}{$$', '값 $\\htmlData{in=2}{x^2} + 1$', '$\\nosuch$', '$x^2$'])
+        ok, out = self.check_texts(['$$\\frac{1}{$$', '값 $\\htmlData{in=2}{x^2} + 1$', '$\\nosuch$', '$x^2$',
+                                   '$\\genfrac(){0pt}{\\displaystyle}{n}{k}$'])
         if 'KaTeX did not load' in out:
             self.skipTest('offline: KaTeX comes from a CDN')
         self.assertFalse(ok)
@@ -146,6 +147,7 @@ class ReadingCheck(unittest.TestCase):
         self.assertIn('reading.json s01 details: KaTeX does not draw \\htmlData', out)
         self.assertRegex(out, r'reading\.json s02 details: .*nosuch')
         self.assertNotIn('s03', out)
+        self.assertIn('reading.json s04 details: KaTeX does not draw \\genfrac', out)       # throws, no red text on the page
 
     @needs_chrome
     def test_texts_that_were_not_drawn_are_a_problem(self):

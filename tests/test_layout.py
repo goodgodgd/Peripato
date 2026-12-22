@@ -55,7 +55,7 @@ SCREENS = {
 
 # what is wrong on the page now: [(kind, text, lines)]
 FIND = """() => {
-  const out = [], vw = innerWidth;
+  const out = [], vw = document.documentElement.clientWidth;    // a phone's innerWidth grows with what overflows
   const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
   if (sw > vw + 1) out.push(['sideways scroll', `${sw} > ${vw}`, 0]);
   for (const b of document.querySelectorAll('.rbody')) {
@@ -180,6 +180,17 @@ class PageLayout(unittest.TestCase):
                     pg.evaluate("document.querySelectorAll('details').forEach(e => { e.open = true; })")
                     pg.wait_for_timeout(300)                     # fonts and fit()
                     self.assertEqual(pg.evaluate(FIND), [])
+
+    def test_sideways_scroll_is_seen_on_every_screen(self):
+        for screen, opt in SCREENS.items():
+            with self.subTest(screen=screen):
+                ctx = SRV['br'].new_context(**opt)
+                self.addCleanup(ctx.close)
+                pg = ctx.new_page()
+                pg.goto(SRV['base'] + '#/s/quant'); pg.wait_for_selector('.head h1')
+                wide = opt['viewport']['width'] + 300
+                pg.add_style_tag(content='.page { min-width: %dpx }' % wide)
+                self.assertIn(['sideways scroll', '%d > %d' % (wide, opt['viewport']['width']), 0], pg.evaluate(FIND))
 
 
 if __name__ == '__main__':
