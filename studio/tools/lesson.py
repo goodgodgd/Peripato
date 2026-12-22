@@ -264,16 +264,17 @@ READING_JS = r"""window.addEventListener('load', function(){
 const TEXTS = __TEXTS__, out = [], real = window.katex;     // md() calls the global katex
 let math = 0;
 __MD__
-const HREF = String.raw`\(\s*(<[^>]*>|[^)\s]*)(\s+["'(][^)]*)?\s*\)`;
-const LINE = [[/^#(?=[#\s]|$)|\s#+$/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\|.*\|$|^(?=.*\|)(?=.*-)[|:\s-]+$/, 'a table'],
-  [/^\[[ x]\]\s/i, 'a task list'], [/^\[[^\]]+\]:/, 'a link'], [/^([-*_=])(\s*\1)*$/, 'a rule or an underlined heading'],
-  [/^([-*+•]|\d+[.)])(\s|$)/, 'a list other than "- " and "1. ", or a list in a list']];
-const ANY = [[/\*\*|__[^_\s]([^_]*[^_\s])?__/, 'bold that is not drawn (** must close in its own line of a list, or paragraph)'],
-  [/\*(?![*\s])([^*]*[^*\s])?\*|(^|[^\p{L}\p{N}_])_+(?![_\s])([^_]*[^_\s])?_/u, 'italics'], [/~~/, 'a strikethrough or ~~~ block'],
-  [/<\/?[a-z][a-z\d-]*(\s+[a-z_:][\w.:-]*(\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>|<[!?]|<[a-z][a-z\d+.-]+:[^\s<>]*>|<[^\s<>@]+@[^\s<>]+>/i, 'HTML'],
-  [/&(#x?[\da-f]+|[a-z][a-z\d]*);/i, 'an HTML entity'],
-  [RegExp('(^|[^A-Za-z\\d\\]])\\[[^\\]]*\\](' + HREF + '|\\[[^\\]]*\\])|\\[[^\\]]*[가-힣][^\\]]*\\]' + HREF + '|\\]\\(https?:|!\\[|\\[\\^'), 'a link'],
-  [/¶/, '¶ (the page adds it)'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'], [/\\/, 'a \\ outside math']];
+// one list, on the lines of a paragraph or list item. The character itself is the mark, whatever surrounds it: a list of the
+// ways to write a link or italics always missed one. A plain "2*3", "N<M" or "f[0](x)" goes in `code` or $math$.
+const MARKS = [[/\*/, 'a * outside code and math (** must close in its own paragraph or list item, italics are not drawn)'],
+  [/(?<![\p{L}\p{N}_])_|_(?![\p{L}\p{N}_])/u, 'a _ at the edge of a word (italics are not drawn)'],
+  [/\][(\[]|!\[|\[\^|^\[[^\]]*\]:/m, 'a link'], [/<[a-z\/!?]/i, 'HTML'], [/&(#x?[\da-f]+|[a-z][a-z\d]*);/i, 'an HTML entity'],
+  [/~~/, 'a strikethrough or ~~~ block'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'],
+  [/\\/, 'a \\ outside math'], [/¶/, '¶ (the page adds it)'],
+  [/^#(?=[#\s]|$)|\s#+$/m, 'a heading other than "### "'], [/^>/m, 'a quote'],
+  [/^\|.*\|$|^(?=.*-)(?=.*[|:])[|: \t-]+$/m, 'a table'], [/^\[[ x]\]\s/im, 'a task list'],
+  [/^([-_=])([ \t]*\1)*$/m, 'a rule or an underlined heading'],
+  [/^([-+•]|\d+[.)])(\s|$)/m, 'a list other than "- " and "1. ", or a list in a list']];
 function el(html){ const e = document.createElement('div'); e.innerHTML = html; return e; }
 for(const [where, text] of TEXTS){
   const say = (what, s, at) => out.push(where + ': ' + what + ': ' + JSON.stringify(s.slice(Math.max(0, at - 10), at + 30)));
@@ -284,7 +285,7 @@ for(const [where, text] of TEXTS){
   if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
   window.katex = {renderToString: t => {
     math++;
-    if((m = /\n(eq|abla|eg|ot|otin|exists|mid|leq|geq|onumber|olimits|warrow|earrow)(?![a-z])/.exec(t))) say('a \\n that became a line break', t, m.index);
+    if((m = /\n(e|u|i|eq|abla|eg|ot|otin|exists|mid|leq|geq|less|gtr|sim|parallel|onumber|olimits|warrow|earrow)(?![a-z])/.exec(t))) say('a \\n that became a line break (or start the line with a space)', t, m.index);
     if((m = /(?<!\\)(\\\\)*%/.exec(t))) say('a % that hides the rest of its formula (write \\%)', t, m.index);
     return '<code></code>';
   }};
@@ -292,12 +293,12 @@ for(const [where, text] of TEXTS){
   window.katex = real;
   page.querySelectorAll('.eq').forEach(e => e.remove());
   page.querySelectorAll('code').forEach(e => e.replaceWith('…'));     // code and formulas: a word
-  page.querySelectorAll('b').forEach(e => /^[*_\s\u0003]*$/.test(e.textContent) || e.replaceWith('…' + e.textContent + '…'));
+  page.querySelectorAll('b').forEach(e => e.replaceWith('…' + e.textContent + '…'));
   for(const b of page.children){
     for(const e of b.tagName === 'UL' || b.tagName === 'OL' ? b.children : [b]){
-      const lines = e.textContent.split('\u0003').map(x => x.trim()), all = lines.join(' ');
-      for(const [rx, what] of LINE) for(const ln of lines) if((m = rx.exec(e.tagName === 'H4' ? ln.replace(/^\d+[.)]\s/, '') : ln))){ say(what, ln, m.index); break; }
-      for(const [rx, what] of ANY) if((m = rx.exec(all))) say(what, all, m.index);
+      const lines = e.textContent.split('\u0003').map(x => x.trim()).join('\n');
+      const t = e.tagName === 'H4' ? lines.replace(/^\d+[.)]\s/, '') : lines;     // "### 1. 기호" is no list
+      for(const [rx, what] of MARKS) if((m = rx.exec(t))) say(what, t, m.index);
     }
   }
   if(!real) continue;

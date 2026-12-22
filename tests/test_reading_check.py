@@ -22,26 +22,28 @@ import lesson as L  # noqa: E402
 GOOD = {'lesson': 'quant-01', 'version': 1, 'scenes': [
     {'id': 's00', 'summary': ['기대값은 $E = pW - (1-p)L$이다.', '`a$b` 코드와 **굵게**.'],
      'details': '### 1. 기호\n\n- $p$: 승률\n- $a < b$\n  이어서\n\n1. 첫째\n2. 둘째\n\n$$\\begin{aligned}\na &= \\frac{1}{2} \\\\\n  - b\n'
-                '\\end{aligned}$$\n\n5 < 6 이고 $\\sqrt{x^*} \\le y^*$, -3%다. 2 * 3 * 4, a_b_c, #1 순위, P(A|B), a[0][1], 학습_데이터_분할, [0,1](예: 0.5), $30\\%$, **두\n줄**.\n\n'
-                '`loss` > 0이면\n\n`a` - `b`\n\n`x` # 주석\n\n$x$ > 0이면\n\n|x|는 절댓값\n\nN<M 이고 K>3, f[0](x), `**`와 `$`\r\n끝'},
+                '\\end{aligned}$$\n\n5 < 6 이고 $\\sqrt{x^*} \\le y^*$, -3%다. `2 * 3`, a_b_c, #1 순위, P(A|B), a[0], 학습_데이터_분할, [0,1] (예: 0.5), $30\\%$, **두\n줄**.\n\n'
+                '`loss` > 0이면\n\n`a` - `b`\n\n`x` # 주석\n\n$x$ > 0이면\n\n|x|는 절댓값\n\nN < M 이고 K>3, `f[0](x)`, `N<M`, $N<M$, 3~5, `**`와 `$`\r\n끝'},
     {'id': 's01', 'summary': ['하나.', '둘.', '셋.', '넷.', '다섯.'], 'details': '여섯.'}]}
 
 # (text the reading view does not draw, what check says of it)
 RAW = [('<b>굵게</b>', 'HTML'), ('줄<br>바꿈', 'HTML'), ('<a href="x">글</a>', 'HTML'), ('가&nbsp;나', 'an HTML entity'),
        ('<del>줄</del>', 'HTML'), ('<details open>글', 'HTML'), ('<font color=red>글', 'HTML'), ('가 &#x2014; 나', 'an HTML entity'), ('&frac12;', 'an HTML entity'),
        ('## 제목', 'a heading'), ('#### 제목', 'a heading'), ('###제목', 'a heading'), ('- ### 제목', 'a heading'), ('### 제목 ###', 'a heading'),
-       ('제목\n--', 'a rule or an underlined'), ('제목\n=', 'a rule or an underlined'), ('위\n\n*****', 'a rule'),
+       ('제목\n--', 'a rule or an underlined'), ('제목\n=', 'a rule or an underlined'), ('위\n\n*****', 'a * outside'),
        ('| a | b |', 'a table'), ('표\n| a | b |', 'a table'), ('a | b\n---|---\n1 | 2', 'a table'),
        ('a | b\n:-:|:-:\n1 | 2', 'a table'), ('a | b\n-|-\n1 | 2', 'a table'), ('- [ ] 할 일', 'a task list'),
        ('[글](http://x)', 'a link'), ('![그림](a.png)', 'a link'), ('[부록](readme)', 'a link'), ('[1]: http://x', 'a link'),
-       ('[부록](docs/a.md "설명")', 'a link'), ('[1]: docs/a.md', 'a link'), ('* 하나', 'a list other'), ('위\n*\n아래', 'a list other'), ('`코드`[글](u)', 'a link'), ('abc[글](u)', 'a link'), ('1) 하나', 'a list other'),
+       ('[부록](docs/a.md "설명")', 'a link'), ('[1]: docs/a.md', 'a link'), ('* 하나', 'a * outside'), ('+ 하나', 'a list other'), ('위\n*\n아래', 'a * outside'), ('`코드`[글](u)', 'a link'), ('abc[글](u)', 'a link'), ('PPO[paper](ppo.pdf)', 'a link'), ('[부록 [A] 유도](docs/a.md)', 'a link'),
+       ('[글][1]', 'a link'), ('위\n[여러\n줄]: a.md', 'a link'), ('f[0](x)', 'a link'), ('<div 글', 'HTML'), ('N<M', 'HTML'), ('표\n:-:', 'a table'), ('1) 하나', 'a list other'),
        ('- - 둘', 'a list other'), ('- 하나\n  - 둘', 'an indented list'), ('¶ 문단', '¶'), ('```\nx\n```', 'a ``` block'),
        ('~~취소~~', 'a strikethrough'), ('값은 5$다', 'a $ that is not math'), ('> 인용', 'a quote'), ('- > 인용', 'a quote'),
-       ('위\n\n---\n\n아래', 'a rule'), ('위\r\n---\r\n아래', 'a rule'), ('이 *기울임*은', 'italics'), ('abc*글*', 'italics'), ('**굵게**_글_', 'italics'), ('이 _기울임_은', 'italics'),
-       ('이 *`코드`*는', 'italics'), ('***강조***', 'italics'), ('__굵게__', 'bold'), ('**굵게', 'bold'), ('**앞\n\n뒤**', 'bold'),
-       ('**앞 $$x$$ 뒤**', 'bold'), ('- **하나\n- 둘** 끝', 'bold'), ('### 소**제목\n본문** 이다', 'bold'),
+       ('위\n\n---\n\n아래', 'a rule'), ('위\r\n---\r\n아래', 'a rule'), ('이 *기울임*은', 'a * outside'), ('abc*글*', 'a * outside'), ('**굵게**_글_', 'a _ at the edge'), ('이 _기울임_은', 'a _ at the edge'),
+       ('이 *`코드`*는', 'a * outside'), ('이 *승률 * 이익*이', 'a * outside'), ('_가 _ 나_', 'a _ at the edge'), ('2*3', 'a * outside'), ('`x`_', 'a _ at the edge'), ('***강조***', 'a * outside'), ('__굵게__', 'a _ at the edge'), ('**굵게', 'a * outside'), ('**앞\n\n뒤**', 'a * outside'),
+       ('**앞 $$x$$ 뒤**', 'a * outside'), ('- **하나\n- 둘** 끝', 'a * outside'), ('### 소**제목\n본문** 이다', 'a * outside'),
        ('식 \\(x^2\\)', 'a \\ outside math'), ('30\\%', 'a \\ outside math'), ('$3 \times 10$', 'a control character'),
-       ('$E = 30% - 2%$', 'a % that hides'), ('$$a \neq b$$', 'a \\n that became'),
+       ('$E = 30% - 2%$', 'a % that hides'), *(('$$a \n%s b$$' % c, 'a \\n that became') for c in (
+           'e u i eq abla eg ot otin exists mid leq geq less gtr sim parallel onumber olimits warrow earrow').split()),
         ('$$a \\\\% b$$', 'a % that hides')]
 
 
