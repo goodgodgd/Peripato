@@ -218,26 +218,9 @@ def chrome(*args, timeout=90):
         shutil.rmtree(prof, ignore_errors=True)
 
 
-def reading_math(text):
-    """(text without its code and math, [(tex, display)]) of a reading.json text: found as the player's md() finds them."""
-    math = []
-    text = re.sub(r'`[^`\n]+`', 'x', text)      # a word, so that a line may start with it: `loss` > 0
-    text = re.sub(r'\$\$([\s\S]+?)\$\$', lambda m: math.append((m[1].strip(), True)) or '\n\n', text)
-    text = re.sub(r'\$([^\s$](?:[^$\n]*?[^\s$])?)\$', lambda m: math.append((m[1], False)) or 'x', text)
-    return text, math
-
-
-# what the player's md() does not draw, looked for once code and math are taken out
-READING_BAD = [(re.compile(p, re.M), what) for p, what in (
-    (r'</?[A-Za-z][^>\n]*>', 'HTML'), (r'^\s*#(?!##\s)(?=[#\s])', 'a heading other than "### "'), (r'^\s*\|', 'a table'),
-    (r'\]\(', 'a link'), (r'^\s*[*+•]\s', 'a bullet other than "- "'), (r'^[ \t]+(?:-|\d+\.)\s', 'an indented list'),
-    (r'^\s*>', 'a quote'), (r'^\s*([-*_])(?:[ \t]*\1){2,}[ \t]*$', 'a rule'), (r'(?<!\*)\*(?![*\s])[^*\n]*(?<!\s)\*(?!\*)', 'italics'),
-    (r'¶', '¶ (the page adds it)'), (r'`', 'a ``` block or a stray `'), (r'\$', 'a $ that is not math'))]
-
-
 def reading_problems(d, outline):
-    """What is wrong with the form of the episode's reading.json (reading-notes skill), and its math to try in KaTeX:
-    ([problem], [(where, tex, display)]); None when there is no reading.json."""
+    """What is wrong with the form of the episode's reading.json (reading-notes skill), and its texts to draw as the reading
+    view does: ([problem], [(where, text)]); None when there is no reading.json."""
     f = d / 'reading.json'
     if not f.exists():
         return None
@@ -248,7 +231,7 @@ def reading_problems(d, outline):
     scenes = r.get('scenes') if isinstance(r, dict) else None
     if not isinstance(scenes, list) or not all(isinstance(sc, dict) for sc in scenes):
         return ['reading.json: must be {"lesson", "version": 1, "scenes": [{"id", "summary", "details"}]}'], []
-    probs, math = [], []
+    probs, drawn = [], []
     lid = lesson_id(d, outline)
     if r.get('lesson') != lid:
         probs.append('reading.json: lesson is %r, not %r' % (r.get('lesson'), lid))
@@ -268,35 +251,76 @@ def reading_problems(d, outline):
         for part, text in texts:
             if not isinstance(text, str) or not text.strip():
                 probs.append('%s %s: must be a text that is not empty' % (where, part))
-                continue
-            rest, found = reading_math(text)
-            math += [('%s %s' % (where, part), tex, display) for tex, display in found]
-            for rx, what in READING_BAD:
-                m = rx.search(rest)
-                if m:
-                    probs.append('%s %s: %s: %r' % (where, part, what, rest[max(0, m.start() - 10):m.end() + 20].strip()))
-            if any(b.count('**') % 2 for b in re.split(r'\n[ \t]*\n', rest)):   # bold ends in its own paragraph
-                probs.append('%s %s: a ** without its pair' % (where, part))
-    return probs, math
+            else:
+                drawn.append(('%s %s' % (where, part), text))
+    return probs, drawn
 
 
-# tries every formula of reading.json as the player draws it, but with the errors it hides from the reader
-READING_JS = """window.addEventListener('load',function(){var p=document.createElement('pre'),r=[];p.id='__rd';p.hidden=true;
-if(!window.katex)r.push('NO KATEX');else %s.forEach(function(m){
-try{katex.renderToString(m[1],{displayMode:m[2],strict:false})}catch(e){r.push(m[0]+': '+e.message)}});
-p.textContent=r.join('\\n');document.body.appendChild(p)})"""
+# Draws every text of reading.json with the player's own md() and lists what a reader would see raw: the marks left in the
+# drawn text, and the formulas KaTeX could not draw. md() joins the lines of a paragraph, so the lines are kept with \u0003
+# (first pass, no KaTeX); the second pass is the page as it is.
+READING_JS = r"""window.addEventListener('load', function(){
+const TEXTS = __TEXTS__, out = [], katex = window.katex;
+__MD__
+const TAGS = 'a|b|i|u|s|em|strong|br|hr|p|div|span|sub|sup|img|ul|ol|li|table|thead|tbody|tr|td|th|code|pre|kbd|mark|small|details|summary|h[1-6]';
+const LINE = [[/^#(?=[#\s])/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\||^(?=.*\|)(?=.*--)[|:\s-]+$/, 'a table'],
+  [/^([-*_=])(\s*\1){2,}$/, 'a rule'], [/^([-*+•]|\d+[.)])\s/, 'a list other than "- " and "1. ", or a list in a list']];
+const ANY = [[/\*\*|__[^_\s]([^_]*[^_\s])?__/, 'bold that is not drawn (** must close in its own line of a list, or paragraph)'],
+  [/(^|[^\w*])\*(?![*\s])([^*]*[^*\s])?\*(?!\*)|(^|[^\w])_(?![_\s])([^_]*[^_\s])?_(?!\w)/, 'italics'], [/~~/, 'a strikethrough or ~~~ block'],
+  [RegExp('</?(' + TAGS + ')(\\s+[\\w-]+\\s*=[^>]*)?\\s*/?>|<!--|<https?:', 'i'), 'HTML'], [/&(#\d+|[a-z]+);/i, 'an HTML entity'],
+  [/\]\([^)]*[\/:.#]|\]\[|!\[|\[\^/, 'a link'], [/¶/, '¶ (the page adds it)'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'],
+  [/\\/, 'a \\ outside math']];
+function el(html){ const e = document.createElement('div'); e.innerHTML = html; return e; }
+for(const [where, text] of TEXTS){
+  const say = (what, s, at) => out.push(where + ': ' + what + ': ' + JSON.stringify(s.slice(Math.max(0, at - 10), at + 30)));
+  const src = text.replace(/\r\n/g, '\n');
+  let m = /[\x00-\x09\x0b-\x1f]/.exec(src);
+  if(m) say('a control character (a \\ lost in the JSON?)', src, m.index);
+  const plain = src.replace(/\$\$[\s\S]+?\$\$/g, '');
+  if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
+  window.katex = undefined;
+  const page = el(md(src.replace(/(\S)[ \t]*\n(?=[ \t]*\S)/g, '$1\u0003\n')));
+  window.katex = katex;
+  page.querySelectorAll('.eq').forEach(e => e.remove());
+  page.querySelectorAll('code').forEach(e => e.replaceWith('x'));     // code and formulas: a word
+  for(const b of page.children){
+    for(const e of b.tagName === 'UL' || b.tagName === 'OL' ? b.children : [b]){
+      const lines = e.textContent.split('\u0003').map(x => x.trim()), all = lines.join(' ');
+      for(const [rx, what] of LINE) for(const ln of lines) if((m = rx.exec(e.tagName === 'H4' ? ln.replace(/^\d+[.)]\s/, '') : ln))){ say(what, ln, m.index); break; }
+      for(const [rx, what] of ANY) if((m = rx.exec(all))) say(what, all, m.index);
+    }
+  }
+  if(!katex) continue;
+  for(const e of el(md(src)).querySelectorAll('.katex-error, [style*="#cc0000"]')){
+    const tex = e.closest('.katex')?.querySelector('annotation');
+    out.push(where + ': ' + (e.title || 'KaTeX does not draw ' + e.textContent + ' here: ' + (tex ? tex.textContent : '')));
+  }
+}
+const p = document.createElement('pre'); p.id = '__rd'; p.hidden = true; p.className = katex ? 'katex-on' : 'katex-off';
+p.textContent = out.join('\n'); document.body.appendChild(p);
+});"""
+
+
+def player_md():
+    """The player's md() (player/app.js) and the esc() it uses: the one owner of what a reading text may hold."""
+    js = (ROOT / 'player' / 'app.js').read_text(encoding='utf-8')
+    esc, md = re.search(r'(?m)^const esc = .*$', js), re.search(r'(?ms)^function md\(src\)\{$.*?^\}$', js)
+    if not esc or not md:
+        sys.exit('player/app.js: no esc() or md() found, lesson.py check draws reading.json with them')
+    return esc.group(0) + '\n' + md.group(0)
 
 
 def check(d):
     d, outline = load(d)
     pages = deck_pages(d)
     reading = reading_problems(d, outline)
-    probs, math = reading or ([], [])
+    probs, texts = reading or ([], [])
     tmp = own_deck(d, pages, 'check')
     s = tmp.read_text(encoding='utf-8')
     js = [(THEMES / 'check.js').read_text(encoding='utf-8')]
-    if math:
-        js.append(READING_JS % json.dumps(math, ensure_ascii=False).replace('<', '\\u003c'))
+    if texts:
+        data = json.dumps(texts, ensure_ascii=False).replace('<', '\\u003c')
+        js.append(READING_JS.replace('__MD__', player_md()).replace('__TEXTS__', data))
     s = s.replace('</body>', ''.join('<script>%s</script>' % x for x in js) + '</body>')
     tmp.write_text(s, encoding='utf-8')
     try:
@@ -310,13 +334,14 @@ def check(d):
     res = re.sub(r'(?m)^(\w+ (?:[\d.-]+ )?)(\d+) ', lambda m: m.group(1) + names[int(m.group(2)) - 1] + ' '
                  if int(m.group(2)) <= len(names) else m.group(0), res)
     warns = [] if reading else ['no reading.json (the text of the reading view, reading-notes skill)']
-    if math:
-        m = re.search(r'<pre id="__rd"[^>]*>(.*?)</pre>', r.stdout, re.S)
-        tried = H.unescape(m.group(1)).strip() if m else 'NO KATEX'
-        if tried == 'NO KATEX':     # offline: KaTeX comes from a CDN
+    if texts:
+        m = re.search(r'<pre id="__rd"[^>]*class="katex-(on|off)"[^>]*>(.*?)</pre>', r.stdout, re.S)
+        if not m:
+            probs.append('reading.json: its texts were not drawn (JS error?)')
+        elif m.group(2):
+            probs.append(H.unescape(m.group(2)))
+        if m and m.group(1) == 'off':     # offline: KaTeX comes from a CDN
             warns.append('reading.json: KaTeX did not load, its math was not tried')
-        elif tried:
-            probs.append(tried)
     if res.strip() != 'CLEAN':
         probs.insert(0, res)
     print('\n'.join(probs) if probs else 'CLEAN')
