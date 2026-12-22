@@ -19,6 +19,7 @@ Run: server/tts/run.sh start voxcpm2   (port 8722)
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -29,13 +30,15 @@ sys.path.insert(0, str(HERE.parent / "common"))
 import numpy as np  # noqa: E402
 
 import voicebank  # noqa: E402
-from ttsbase import Engine, join_pieces, make_app, split_text  # noqa: E402
+from ttsbase import Engine, ends_abruptly, join_pieces, make_app, split_text  # noqa: E402
 
+log = logging.getLogger("peripato.tts.voxcpm2")
 MODELS = Path(os.environ.get("PERIPATO_MODELS_DIR", HERE.parents[2] / "data" / "models"))
 MODEL_DIR = MODELS / "VoxCPM2"
 DTYPE = os.environ.get("PERIPATO_VOXCPM_DTYPE", "float16")
 STEPS = int(os.environ.get("PERIPATO_VOXCPM_STEPS", "10"))
 CFG = float(os.environ.get("PERIPATO_VOXCPM_CFG", "2.0"))
+TAKES = 4  # a piece whose audio stops in the middle of a syllable is spoken at most this many times
 
 VOICES = [
     {"id": "peri-calm", "label": "디자인 · 차분한 30대 여성 강의자", "gender": "female", "style": "차분하고 또렷한 설명조",
@@ -104,13 +107,25 @@ class VoxEngine(Engine):
             desc, clone = None, dict(reference_wav_path=full["ref"], prompt_wav_path=full["ref"], prompt_text=full["ref_text"])
         else:
             desc, clone = (instructions if instructions is not None else full["instructions"]), {}
-        chunks = []
-        for piece in split_text(text):
-            torch.manual_seed(seed if seed is not None else full.get("seed", 0))
-            wav = self._m.generate(text=f"({desc}){piece}" if desc else piece, cfg_value=CFG,
-                                   inference_timesteps=STEPS, normalize=False, denoise=False, **clone)
-            chunks.append(np.asarray(wav, dtype=np.float32))
-        return join_pieces(chunks, self.sample_rate)
+        s = seed if seed is not None else full.get("seed", 0)
+
+        def speak(piece):
+            """The model sometimes stops in the middle of the last syllable, and does so again with the same seed:
+            such a take is spoken again with the next seeds. The first take is kept when none of them ends well."""
+            first = None
+            for k in range(TAKES):
+                torch.manual_seed(s + k)
+                wav = np.asarray(self._m.generate(text=f"({desc}){piece}" if desc else piece, cfg_value=CFG,
+                                                  inference_timesteps=STEPS, normalize=False, denoise=False, **clone),
+                                 dtype=np.float32)
+                if not ends_abruptly(wav, self.sample_rate):
+                    return wav
+                log.info("voxcpm2: take %d (seed %d) stops abruptly: %r", k + 1, s + k, piece)
+                first = wav if first is None else first
+            log.warning("voxcpm2: every take stops abruptly: %r", piece)
+            return first
+
+        return join_pieces([speak(piece) for piece in split_text(text)], self.sample_rate)
 
 
 app = make_app(VoxEngine())

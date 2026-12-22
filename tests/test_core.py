@@ -1026,6 +1026,67 @@ class PreviewPictures(unittest.TestCase):
         self.assert_arrowhead(big, scale=2)
 
 
+class VoxAbruptEnd(unittest.TestCase):
+    """VoxCPM2 sometimes stops in the middle of the last syllable, and does so every time with the same seed: such a
+    take is spoken again with the next seed, a finished one is kept as it is."""
+    SR = 1000
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util, types
+        sys.path.insert(0, str(ROOT / 'server' / 'tts' / 'common'))
+        cls.seeds = []
+        cls.fake_torch = types.SimpleNamespace(manual_seed=cls.seeds.append)
+        with mock.patch.dict(sys.modules, {'torch': cls.fake_torch}):
+            spec = importlib.util.spec_from_file_location('vox_server', ROOT / 'server' / 'tts' / 'voxcpm2' / 'server.py')
+            cls.V = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(cls.V)
+        import ttsbase
+        cls.T = ttsbase
+
+    def take(self, ends_well, level=0.1):
+        x = np.full(self.SR, level, dtype=np.float32)
+        if ends_well:
+            x[-60:] *= np.linspace(1, 0, 60, dtype=np.float32) ** 3
+        return x
+
+    def speak(self, takes, text='끝까지 말하는 문장입니다.', seed=None):
+        """Speak with a fake model whose k-th generation gives takes[k]; returns (audio, seeds used)."""
+        left = list(takes)
+        e = self.V.VoxEngine()
+        e.sample_rate = self.SR
+        e._m = type('M', (), {'generate': lambda self, **k: left.pop(0)})()
+        self.seeds.clear()
+        with mock.patch.dict(sys.modules, {'torch': self.fake_torch}), \
+                mock.patch.object(e, '_full', lambda v: {'instructions': 'x', 'seed': 7}):
+            return e.synthesize(text, {'id': 'v'}, None, None, seed), list(self.seeds)
+
+    def test_ends_abruptly(self):
+        self.assertTrue(self.T.ends_abruptly(self.take(False), self.SR))
+        self.assertFalse(self.T.ends_abruptly(self.take(True), self.SR))
+        self.assertFalse(self.T.ends_abruptly(np.zeros(100), self.SR))
+        self.assertFalse(self.T.ends_abruptly(np.zeros(0), self.SR))
+
+    def test_a_finished_take_is_kept_with_the_voices_seed(self):
+        good = self.take(True)
+        out, seeds = self.speak([good])
+        self.assertEqual(seeds, [7])
+        np.testing.assert_array_equal(out, good)
+
+    def test_an_abrupt_take_is_spoken_again_with_the_next_seed(self):
+        good = self.take(True, 0.2)
+        out, seeds = self.speak([self.take(False), self.take(False), good], seed=20)
+        self.assertEqual(seeds, [20, 21, 22])
+        np.testing.assert_array_equal(out, good)
+
+    def test_the_first_take_is_kept_and_logged_when_none_ends_well(self):
+        takes = [self.take(False, 0.1 * (k + 1)) for k in range(self.V.TAKES)]
+        with self.assertLogs('peripato.tts.voxcpm2', 'WARNING'):
+            out, seeds = self.speak(takes)
+        self.assertEqual(len(seeds), self.V.TAKES)
+        np.testing.assert_array_equal(out, takes[0])
+
+
 class MingCutRetry(unittest.TestCase):
     """Ming's decode loop can end without its stop head (out of room): the line then stops mid-sentence.
     The engine must notice and speak such a piece again in halves, and leave finished pieces alone."""
