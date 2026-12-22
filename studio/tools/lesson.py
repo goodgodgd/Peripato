@@ -258,9 +258,10 @@ def reading_problems(d, outline):
 
 # Draws every text of reading.json with the player's own md() and lists what a reader would see raw: the marks left in the
 # drawn text, and the formulas KaTeX could not draw. md() joins the lines of a paragraph, so the lines are kept with \u0003
-# (first pass, no KaTeX); the second pass is the page as it is.
+# (first pass, formulas left out); the second pass is the page as it is.
 READING_JS = r"""window.addEventListener('load', function(){
-const TEXTS = __TEXTS__, out = [], katex = window.katex;
+const TEXTS = __TEXTS__, out = [], real = window.katex;     // md() calls the global katex
+let math = 0;
 __MD__
 const TAGS = 'a|b|i|u|s|em|strong|br|hr|p|div|span|sub|sup|img|ul|ol|li|table|thead|tbody|tr|td|th|code|pre|kbd|mark|small|details|summary|h[1-6]';
 const LINE = [[/^#(?=[#\s])/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\||^(?=.*\|)(?=.*--)[|:\s-]+$/, 'a table'],
@@ -278,9 +279,9 @@ for(const [where, text] of TEXTS){
   if(m) say('a control character (a \\ lost in the JSON?)', src, m.index);
   const plain = src.replace(/\$\$[\s\S]+?\$\$/g, '');
   if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
-  window.katex = undefined;
+  window.katex = {renderToString: () => { math++; return '<code></code>'; }};
   const page = el(md(src.replace(/(\S)[ \t]*\n(?=[ \t]*\S)/g, '$1\u0003\n')));
-  window.katex = katex;
+  window.katex = real;
   page.querySelectorAll('.eq').forEach(e => e.remove());
   page.querySelectorAll('code').forEach(e => e.replaceWith('x'));     // code and formulas: a word
   for(const b of page.children){
@@ -290,13 +291,13 @@ for(const [where, text] of TEXTS){
       for(const [rx, what] of ANY) if((m = rx.exec(all))) say(what, all, m.index);
     }
   }
-  if(!katex) continue;
+  if(!real) continue;
   for(const e of el(md(src)).querySelectorAll('.katex-error, [style*="#cc0000"]')){
     const tex = e.closest('.katex')?.querySelector('annotation');
     out.push(where + ': ' + (e.title || 'KaTeX does not draw ' + e.textContent + ' here: ' + (tex ? tex.textContent : '')));
   }
 }
-const p = document.createElement('pre'); p.id = '__rd'; p.hidden = true; p.className = katex ? 'katex-on' : 'katex-off';
+const p = document.createElement('pre'); p.id = '__rd'; p.hidden = true; p.className = real || !math ? 'tried' : 'untried';
 p.textContent = out.join('\n'); document.body.appendChild(p);
 });"""
 
@@ -335,12 +336,12 @@ def check(d):
                  if int(m.group(2)) <= len(names) else m.group(0), res)
     warns = [] if reading else ['no reading.json (the text of the reading view, reading-notes skill)']
     if texts:
-        m = re.search(r'<pre id="__rd"[^>]*class="katex-(on|off)"[^>]*>(.*?)</pre>', r.stdout, re.S)
+        m = re.search(r'<pre id="__rd"[^>]*class="(tried|untried)"[^>]*>(.*?)</pre>', r.stdout, re.S)
         if not m:
             probs.append('reading.json: its texts were not drawn (JS error?)')
         elif m.group(2):
             probs.append(H.unescape(m.group(2)))
-        if m and m.group(1) == 'off':     # offline: KaTeX comes from a CDN
+        if m and m.group(1) == 'untried':     # offline: KaTeX comes from a CDN
             warns.append('reading.json: KaTeX did not load, its math was not tried')
     if res.strip() != 'CLEAN':
         probs.insert(0, res)

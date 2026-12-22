@@ -22,7 +22,7 @@ import lesson as L  # noqa: E402
 GOOD = {'lesson': 'quant-01', 'version': 1, 'scenes': [
     {'id': 's00', 'summary': ['기대값은 $E = pW - (1-p)L$이다.', '`a$b` 코드와 **굵게**.'],
      'details': '### 1. 기호\n\n- $p$: 승률\n- $a < b$\n  이어서\n\n1. 첫째\n2. 둘째\n\n$$\\begin{aligned}\na &= \\frac{1}{2} \\\\\n  - b\n'
-                '\\end{aligned}$$\n\n5 < 6 이고 -3%다. 2 * 3 * 4, 2*3*4, a_b_c, #1 순위, P(A|B), **두\n줄**.\n\n'
+                '\\end{aligned}$$\n\n5 < 6 이고 $\\sqrt{x^*} \\le y^*$, -3%다. 2 * 3 * 4, 2*3*4, a_b_c, #1 순위, P(A|B), **두\n줄**.\n\n'
                 '`loss` > 0이면\n\n`a` - `b`\n\n`x` # 주석\n\n$x$ > 0이면\n\nN<M 이고 K>3, f[0](x), `**`와 `$`\r\n끝'},
     {'id': 's01', 'summary': ['하나.', '둘.', '셋.', '넷.', '다섯.'], 'details': '여섯.'}]}
 
@@ -126,6 +126,7 @@ class ReadingCheck(unittest.TestCase):
         ok, out = self.check()
         self.assertTrue(ok, out)
         self.assertRegex(out, r'^CLEAN\n(warn reading\.json: KaTeX did not load.*\n)?$')
+        self.assertEqual(self.check_texts(['수식이 없다.', '여기도.']), (True, 'CLEAN\n'))      # offline too
 
     @needs_chrome
     def test_formulas_katex_does_not_draw(self):
