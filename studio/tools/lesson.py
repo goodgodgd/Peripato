@@ -285,7 +285,7 @@ for(const [where, text] of TEXTS){
   if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
   window.katex = {renderToString: t => {
     math++;
-    if((m = /\n(e|u|i|eq|abla|eg|ot|otin|exists|mid|leq|geq|less|gtr|sim|parallel|onumber|olimits|warrow|earrow)(?![a-z])/.exec(t))) say('a \\n that became a line break (or start the line with a space)', t, m.index);
+    if((m = /\n(eq|abla|eg|ot|otin|exists|mid|leq|geq|less|gtr|sim|parallel|onumber|olimits|warrow|earrow)(?![a-z])/.exec(t))) say('a \\n that became a line break', t, m.index);
     if((m = /(?<!\\)(\\\\)*%/.exec(t))) say('a % that hides the rest of its formula (write \\%)', t, m.index);
     return '<code></code>';
   }};

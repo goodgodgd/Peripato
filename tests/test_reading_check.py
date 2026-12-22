@@ -23,7 +23,7 @@ GOOD = {'lesson': 'quant-01', 'version': 1, 'scenes': [
     {'id': 's00', 'summary': ['기대값은 $E = pW - (1-p)L$이다.', '`a$b` 코드와 **굵게**.'],
      'details': '### 1. 기호\n\n- $p$: 승률\n- $a < b$\n  이어서\n\n1. 첫째\n2. 둘째\n\n$$\\begin{aligned}\na &= \\frac{1}{2} \\\\\n  - b\n'
                 '\\end{aligned}$$\n\n5 < 6 이고 $\\sqrt{x^*} \\le y^*$, -3%다. `2 * 3`, a_b_c, #1 순위, P(A|B), a[0], 학습_데이터_분할, [0,1] (예: 0.5), $30\\%$, **두\n줄**.\n\n'
-                '`loss` > 0이면\n\n`a` - `b`\n\n`x` # 주석\n\n$x$ > 0이면\n\n|x|는 절댓값\n\nN < M 이고 K>3, `f[0](x)`, `N<M`, $N<M$, 3~5, `**`와 `$`\r\n끝'},
+                '`loss` > 0이면\n\n`a` - `b`\n\n`x` # 주석\n\n$x$ > 0이면\n\n|x|는 절댓값\n\nN < M 이고 K>3, `f[0](x)`, `N<M`, $N<M$, 3~5, `**`와 `$`\r\n끝\n\n$$\ne = u\n$$\n\n$$\\begin{aligned}\nu &= 1 \\\\\ni &= 2\n\\end{aligned}$$'},
     {'id': 's01', 'summary': ['하나.', '둘.', '셋.', '넷.', '다섯.'], 'details': '여섯.'}]}
 
 # (text the reading view does not draw, what check says of it)
@@ -43,7 +43,7 @@ RAW = [('<b>굵게</b>', 'HTML'), ('줄<br>바꿈', 'HTML'), ('<a href="x">글</
        ('**앞 $$x$$ 뒤**', 'a * outside'), ('- **하나\n- 둘** 끝', 'a * outside'), ('### 소**제목\n본문** 이다', 'a * outside'),
        ('식 \\(x^2\\)', 'a \\ outside math'), ('30\\%', 'a \\ outside math'), ('$3 \times 10$', 'a control character'),
        ('$E = 30% - 2%$', 'a % that hides'), *(('$$a \n%s b$$' % c, 'a \\n that became') for c in (
-           'e u i eq abla eg ot otin exists mid leq geq less gtr sim parallel onumber olimits warrow earrow').split()),
+           'eq abla eg ot otin exists mid leq geq less gtr sim parallel onumber olimits warrow earrow').split()),
         ('$$a \\\\% b$$', 'a % that hides')]
 
 
