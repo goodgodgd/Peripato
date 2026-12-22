@@ -126,7 +126,7 @@ Peripato/
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
 │   └── tools/         #   lesson.py (init·deck·check·shots·lint) 등 검사 도구
 ├── player/            # 웹 플레이어 (강의 보드 → 회차 보드 → 시청, 설정·목소리)
-├── atelier/           # 강의 작업공간 (git 제외). YYYY.MM.DD_<시리즈 id>/ 하나가 강의(시리즈) 하나: sources/(원문 PDF 등 공용) + episodes/NN/(편: 대본·장면·빌드). CLAUDE.md는 studio/CLAUDE.md로 연결
+├── atelier/           # 강의 작업공간 (git 제외). YYYY.MM.DD_<시리즈 id>/ 하나가 강의(시리즈) 하나: sources/(원문 PDF 등 공용) + episodes/NN/(편: 대본·장면·읽기 자료·빌드). CLAUDE.md는 studio/CLAUDE.md로 연결
 ├── tests/             # 화면 없이 잴 수 있는 규칙의 테스트 (표준 라이브러리 unittest, 임시 폴더만 쓴다)
 └── data/              # 배포 데이터 (git 제외): 강의의 재생용 사본(data/lessons/<id>/, publish가 만든다), 목소리 샘플, 설정, 모델
 ```
@@ -141,7 +141,7 @@ Peripato/
 ### 강의를 만들 때: 구성과 대본까지만 만들고 보고한다
 
 - 강의 폴더는 강의(시리즈) 단위로 `atelier/YYYY.MM.DD_<시리즈 id>/`에 만들고, 편은 그 안의 `episodes/NN/`이다 (`studio/tools/lesson.py init`, 날짜는 시작한 날, id는 영문 소문자와 하이픈). 한 편짜리도 `episodes/01/`이다. 논문·자료는 **가급적 원문 PDF를 `sources/pdf/`에 받아 그것을 바탕으로** 작업한다. 포장(`peripato.package`)이 끝나면 재생에 필요한 파일만 `data/lessons/<id>/`로 복사된다(`lesson.py publish`). `data/lessons/`는 배포 사본이라 직접 고치지 않는다.
-- 강의(시리즈 포함)를 만들 때는 **구성과 대본 초안까지만** 만들고 멈춘다. 사용자에게 편수, 편마다 제목·다루는 질문·예상 길이, 전체 길이, 장면마다 움직임 요약을 보고하고, 답을 받은 뒤에 장면(`scene.html`)과 음성 합성·포장을 시작한다. 예외로 대표 장면 1–2개는 먼저 만들어 움직임 시트(`lesson.py strip`)를 보고에 붙인다.
+- 강의(시리즈 포함)를 만들 때는 **구성과 대본 초안까지만** 만들고 멈춘다. 사용자에게 편수, 편마다 제목·다루는 질문·예상 길이, 전체 길이, 장면마다 움직임 요약을 보고하고, 답을 받은 뒤에 장면(`scene.html`), 읽기 자료(`reading.json`, `reading-notes` 스킬, 편마다 항상), 음성 합성·포장을 시작한다. 예외로 대표 장면 1–2개는 먼저 만들어 움직임 시트(`lesson.py strip`)를 보고에 붙인다.
 - 편수와 전체 길이는 사용자가 정한다. 다른 세션(COS 등)이 "편수와 구성은 네가 정한다"고 맡긴 일도 같다. 보고와 질문은 그 세션을 거쳐 사용자에게 보낸다.
 - 예상 길이는 대본 글자 수로 잰다. 지금 목소리로는 초당 약 7.7자다 (장면 사이 간격 포함, 2026-12-04에 두 편으로 잰 값).
 
@@ -159,7 +159,7 @@ Peripato/
 - 구현할 때는 Phase(0–3)와 관련 SPEC.html 절을 커밋 메시지나 PR 설명에 적는다. 작업 기록(무엇을 만들고 무엇을 확인했는지)은 커밋 메시지와 PR 설명에 남기고, 따로 기록 파일을 만들지 않는다.
 - 비밀값(API 키, `CLAUDE_CODE_OAUTH_TOKEN`, Tailscale auth key)은 `.env`에 두고 저장소에 커밋하지 않는다. 저장소는 **공개**이므로 생성된 강의·원본 자료(`data/`)와 개인 정보도 올리지 않는다.
 - 연구 서버에서는 다른 사용자의 홈 디렉터리, 프로세스, GPU 작업을 건드리지 않는다. Murmur 음성 서비스(`~/.murmur/repo`)는 호출만 하고 고치지 않는다.
-- 고친 뒤에는 확인한다: 서버·도구의 규칙(발음 치환, 퀴즈 검증, 줄·큐 시각, 목소리 설정, 강의 파일을 내주는 범위)은 `.venv/bin/python -m unittest discover -s tests`(= `murmur dev run tests`), 강의 장면은 `studio/tools/lesson.py check <강의 폴더>`(결과 CLEAN), 테마는 `design/themes/check.sh`, 플레이어는 서버를 띄워 휴대폰 가로·세로·PC 크기 스크린샷으로 본다. 규칙을 고치거나 더하면 테스트도 함께 고친다.
+- 고친 뒤에는 확인한다: 서버·도구의 규칙(발음 치환, 퀴즈 검증, 줄·큐 시각, 목소리 설정, 강의 파일을 내주는 범위)은 `.venv/bin/python -m unittest discover -s tests`(= `murmur dev run tests`), 강의 장면은 `studio/tools/lesson.py check <강의 폴더>`(결과 CLEAN), 테마는 `design/themes/check.sh`, 플레이어는 `tests/test_layout.py`(사용자 폰 갤럭시 S23+ 웨일 384×653·832×340, 360px 폰, PC에서 모든 화면의 가로 넘침·세로로 꺾인 낱말·두 줄 된 바 글자, `murmur dev run ui`가 돌린다)가 통과한 뒤 서버를 띄워 같은 크기의 스크린샷으로 본다. 새 화면이나 바를 더하면 test_layout.py의 화면 목록에도 넣는다. 규칙을 고치거나 더하면 테스트도 함께 고친다.
 
 ## 8. Orca 세션 간 통신 (Antigravity 등 비-Claude 터미널)
 

@@ -17,10 +17,13 @@ unittest = ["discover", "-s", "tests", "-p", "test_*.py"]
 cmd = "uvx ruff@0.17.6 check --select F,E9 ."
 
 [ui]
-# 화면: 웹 플레이어와 디자인(공통 플레이어 엔진·테마). 자동 화면 시나리오는 아직 없다("").
-# 테마 덱의 레이아웃 검사는 design/themes/check.sh(CLEAN이어야 함), 플레이어는 [recipe]대로 스크린샷으로 본다.
+# 화면: 웹 플레이어와 디자인(공통 플레이어 엔진·테마).
+# 자동 화면 검사(2026-12-21): tests/test_layout.py가 모든 화면(강의 목록, 회차 보드, 시청, 설정, 공유 링크)을
+# 사용자의 폰(갤럭시 S23+ 웨일: 384×653 세로, 832×340 가로, 배율 2.8125)·360px 폰·PC에서 긴 제목으로 열어
+# 가로 넘침, 한두 글자씩 세로로 꺾인 낱말, 두 줄이 된 바·버튼 글자를 찾는다. 그 위에 [recipe]대로 스크린샷도 본다.
+# 테마 덱의 레이아웃 검사는 design/themes/check.sh(CLEAN이어야 함).
 paths = ["player/**", "design/**"]
-cmd = ""
+cmd = ".venv/bin/python -m unittest tests.test_layout"
 
 [risk]
 # 틀리면 비싼 곳: 공유 링크로 로그인 없이 무엇을 내보내는가(share.py, murmur-app.toml의 public),
@@ -31,7 +34,7 @@ paths = ["server/peripato/share.py", "server/peripato/app.py", "studio/tools/les
 
 [recipe]
 start = "개발 서버를 다른 포트로 띄운다: cd server && ../.venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 서비스 중인 배포 사본(murmur-app-ian-peripato, 포트 8790)과 배포 데이터는 건드리지 않는다."
-check = "PC 크기와 휴대폰(갤럭시 S23+) 가로·세로 크기로 강의 보드 → 회차 보드 → 시청 화면을 스크린샷으로 본다. 폰에서 보려면 murmur app add ian peripato-dev --port 8791 --public share/ → /peripato-dev/."
+check = "tests/test_layout.py가 통과한 뒤, PC 크기와 휴대폰(갤럭시 S23+ 웨일: 세로 384×653, 가로 832×340, 배율 2.8125) 크기로 강의 보드 → 회차 보드 → 시청 화면을 스크린샷으로 본다. 폰에서 보려면 murmur app add ian peripato-dev --port 8791 --public share/ → /peripato-dev/."
 scenes = "강의 장면은 studio/tools/lesson.py check <강의 폴더>가 CLEAN, 테마는 design/themes/check.sh가 CLEAN."
 stop = "띄운 개발 서버(포트 8791)를 끈다."
 

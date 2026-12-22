@@ -162,13 +162,15 @@ def thumbs(d, ids):
     pages = lessontool.deck_pages(d)
     deck = lessontool.own_deck(d, pages, 'thumbs')
     page = {sd.name: n for n, sd in enumerate(pages, 1)}
+    # at the scene's last step, as the player leaves it: without a step the deck also shows the parts that went out
+    last = {sd.name: lessontool.steps_of((sd / 'scene.html').read_text(encoding='utf-8'))[-1] for sd in pages}
     try:
         for sid in ids:
             if sid not in page:     # a scene with a script but no scene.html yet has no page in the deck
                 continue
             png = out / (sid + '.png')
             lessontool.chrome('--window-size=1280,720', '--virtual-time-budget=5000', '--screenshot=' + str(png),
-                              '--force-device-scale-factor=2', deck.as_uri() + '?thumb#%d' % page[sid])
+                              '--force-device-scale-factor=2', deck.as_uri() + '?thumb&step=%d#%d' % (last[sid], page[sid]))
             if png.exists():
                 subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(png), '-vf', 'scale=640:-2', '-q:v', '4',
                                 str(out / (sid + '.jpg'))], check=True)

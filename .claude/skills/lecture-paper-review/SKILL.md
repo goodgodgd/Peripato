@@ -60,9 +60,14 @@ description: 논문 한 편(arXiv 링크·ID, PDF, 논문 제목)으로 Peripato
 - [ ] 구조도 노드마다 `파일:줄` 근거, `discrepancies`를 말했다.
 - [ ] 유튜브 참고는 구조·비유만, 문장·그림 복제 없음. 출처 탭에 "설명 구성 참고" 표기.
 - [ ] `scene-author`의 자동 레이아웃 검사 통과.
+- [ ] `reading.json`이 있고 `lesson.py check`가 경고 없이 CLEAN (`reading-notes`).
 - 화면 예시: `/home/ian/work/Peripato/design/paper-review.html`
 - 테마와 템플릿: `theme-templates` 스킬. 템플릿은 모든 유형이 같이 쓰는 목록 하나다(`/home/ian/work/Peripato/design/themes/TEMPLATES.md`). 장면마다 정보의 모양으로 고르고, 맞는 것이 없으면 새 템플릿을 만들어 네 테마 모두에 더한다. 이 유형에서 자주 쓰는 순서: 표지 · 한눈에 · 문제 정의 · 이전과 이후 · 블록 흐름 · 블록 확대 · 수식 항 읽기 · 두 묶음 · 코드와 설명 · 막대 비교 · 한계 · 후속 · 정리 · 복습.
 
 ## 터치 퀴즈와 한 줄 요약
 
 페이지 끝 "기억할 한 줄"(`takeaway`)과 개념 2–4페이지마다의 터치 객관식(`quiz`)은 `recall-aids` 스킬로 정한다. 꼭 기억할 내용이 있는 페이지에만 넣고, 위 장면 표에 따로 "퀴즈 장면"을 만들지 않는다.
+
+## 읽기 자료
+
+대본이 승인되면 포장 전에 편마다 `reading.json`(장면마다 요약과 상세 해설)을 `reading-notes` 스킬로 쓴다. 따로 부탁받지 않아도 만들고, 승인을 따로 받지 않는다. 손실 함수의 유도, 구조도의 shape, 실험 조건, 논문과 코드의 차이가 상세 해설의 중심이다.

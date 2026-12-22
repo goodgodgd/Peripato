@@ -9,7 +9,7 @@ The workspace is atelier/ in the dev folder (git-ignored, never served). One lec
     episodes/NN/               one episode = one playable lesson; every command below takes this folder
       outline.json             id, theme, series, scene list (written by the authoring Claude)
       glossary.json            {"SLAM": "슬램"} readings for TTS
-      reading.json             the reading view's text: per scene a summary (paragraphs) and details (optional)
+      reading.json             the reading view's text: per scene a summary (paragraphs) and details (reading-notes skill)
       scenes/sNN/script.json   two-speaker script (dialogue-script skill)
       scenes/sNN/scene.html    ONE <section class="slide"> fragment (scene-author skill)
       build/                   made by tools: deck.html (preview), shots/, audio, lesson.json
@@ -22,7 +22,8 @@ Usage:
                                    makes atelier/YYYY.MM.DD_<series id>/episodes/NN with id <series id>-NN
   lesson.py publish <dir>          copy what the web app needs to data/lessons/<id>/ (package does it for you)
   lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
-  lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
+  lesson.py check <dir>            layout check of every scene (themes/check.js) and the form of reading.json (scene ids,
+                                   markdown, KaTeX errors): prints CLEAN or problems; no reading.json is only a warning
   lesson.py shots <dir> [sNN ...] [--at 0.5,2]  screenshot each scene at every step -> build/shots/sNN_k.png
                                    (--at: also sNN_k_t<s>.png, s seconds into the motion that starts at step k)
   lesson.py strip <dir> sNN [sNN] [--at 0.3,1,2.5]  one sheet per scene for the outline report: every motion step
@@ -34,6 +35,7 @@ import json, os, pathlib, re, shutil, subprocess, sys, tempfile, html as H
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 THEMES = ROOT / 'design' / 'themes'
+PLAYER_JS = ROOT / 'player' / 'app.js'
 ATELIER = ROOT / 'atelier'
 LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))   # same as server/peripato/app.py
 DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
@@ -217,12 +219,127 @@ def chrome(*args, timeout=90):
         shutil.rmtree(prof, ignore_errors=True)
 
 
+def reading_problems(d, outline):
+    """What is wrong with the form of the episode's reading.json (reading-notes skill), and its texts to draw as the reading
+    view does: ([problem], [(where, text)]); None when there is no reading.json."""
+    f = d / 'reading.json'
+    if not f.exists():
+        return None
+    try:
+        r = json.loads(f.read_text(encoding='utf-8'))
+    except ValueError as e:
+        return ['reading.json: not JSON (%s)' % e], []
+    scenes = r.get('scenes') if isinstance(r, dict) else None
+    if not isinstance(scenes, list) or not all(isinstance(sc, dict) for sc in scenes):
+        return ['reading.json: must be {"lesson", "version": 1, "scenes": [{"id", "summary", "details"}]}'], []
+    probs, drawn = [], []
+    lid = lesson_id(d, outline)
+    if r.get('lesson') != lid:
+        probs.append('reading.json: lesson is %r, not %r' % (r.get('lesson'), lid))
+    if r.get('version') != 1:
+        probs.append('reading.json: version is %r, not 1' % (r.get('version'),))
+    want, have = [sd.name for sd in scene_dirs(d)], [sc.get('id') for sc in scenes]
+    if have != want:
+        diff = [('no text for', [x for x in want if x not in have]), ('no such scene:', [x for x in have if x not in want])]
+        probs.append('reading.json: ' + ('; '.join('%s %s' % (k, ', '.join(map(str, v))) for k, v in diff if v)
+                                         or 'scenes must be in page order, each once: %s' % ', '.join(want)))
+    for sc in scenes:
+        where = 'reading.json %s' % sc.get('id')
+        summary, details = sc.get('summary'), sc.get('details')
+        if not isinstance(summary, list) or not 2 <= len(summary) <= 5:
+            probs.append('%s: summary must be a list of 2-5 paragraphs' % where)
+        texts = [('summary', x) for x in (summary if isinstance(summary, list) else [])] + [('details', details)]
+        for part, text in texts:
+            if not isinstance(text, str) or not text.strip():
+                probs.append('%s %s: must be a text that is not empty' % (where, part))
+            else:
+                drawn.append(('%s %s' % (where, part), text))
+    return probs, drawn
+
+
+# Draws every text of reading.json with the player's own md() and lists what a reader would see raw: the marks left in the
+# drawn text, and the formulas KaTeX could not draw. The marks (and a \n command that lost its \) are a help against the
+# common slips, not a proof that none is left: do not add a rule for every rare form. md() joins the lines of a paragraph, so the lines are kept with \u0003
+# (first pass, formulas left out); the second pass is the page as it is.
+READING_JS = r"""window.addEventListener('load', function(){
+const TEXTS = __TEXTS__, out = [], real = window.katex;     // md() calls the global katex
+let math = 0;
+__MD__
+// one list, on the lines of a paragraph or list item. The character itself is the mark, whatever surrounds it: a list of the
+// ways to write a link or italics always missed one. A plain "2*3", "N<M" or "f[0](x)" goes in `code` or $math$.
+const MARKS = [[/\*/, 'a * outside code and math (** must close in its own paragraph or list item, italics are not drawn)'],
+  [/(?<![\p{L}\p{N}_])_|_(?![\p{L}\p{N}_])/u, 'a _ at the edge of a word (italics are not drawn)'],
+  [/\][(\[]|!\[|\[\^|^\[[^\]]*\]:/m, 'a link'], [/<[a-z\/!?]/i, 'HTML'], [/&(#x?[\da-f]+|[a-z][a-z\d]*);/i, 'an HTML entity'],
+  [/~~/, 'a strikethrough or ~~~ block'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'],
+  [/\\/, 'a \\ outside math'], [/¶/, '¶ (the page adds it)'],
+  [/^#(?=[#\s]|$)|\s#+$/m, 'a heading other than "### "'], [/^>/m, 'a quote'],
+  [/^\|.*\|$|^(?=.*-)(?=.*[|:])[|: \t-]+$/m, 'a table'], [/^\[[ x]\]\s/im, 'a task list'],
+  [/^([-_=])([ \t]*\1)*$/m, 'a rule or an underlined heading'],
+  [/^([-+•]|\d+[.)])(\s|$)/m, 'a list other than "- " and "1. ", or a list in a list']];
+function el(html){ const e = document.createElement('div'); e.innerHTML = html; return e; }
+for(const [where, text] of TEXTS){
+  const say = (what, s, at) => out.push(where + ': ' + what + ': ' + JSON.stringify(s.slice(Math.max(0, at - 10), at + 30)));
+  const src = text.replace(/\r\n/g, '\n');
+  let m = /[\x00-\x09\x0b-\x1f]/.exec(src);
+  if(m) say('a control character (a \\ lost in the JSON?)', src, m.index);
+  const plain = src.replace(/\$\$[\s\S]+?\$\$/g, '');
+  if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
+  window.katex = {renderToString: t => {
+    math++;
+    if((m = /\n(eq|abla|eg|ot|otin|exists|mid|leq|geq|less|gtr|sim|parallel|onumber|olimits|warrow|earrow)(?![a-z])/.exec(t))) say('a \\n that became a line break', t, m.index);
+    if((m = /(?<!\\)(\\\\)*%/.exec(t))) say('a % that hides the rest of its formula (write \\%)', t, m.index);
+    return '<code></code>';
+  }};
+  const page = el(md(src.replace(/(\S)[ \t]*\n(?=[ \t]*\S)/g, '$1\u0003\n')));
+  window.katex = real;
+  page.querySelectorAll('.eq').forEach(e => e.remove());
+  page.querySelectorAll('code').forEach(e => e.replaceWith('…'));     // code and formulas: a word
+  page.querySelectorAll('b').forEach(e => e.replaceWith('…' + e.textContent + '…'));
+  for(const b of page.children){
+    for(const e of b.tagName === 'UL' || b.tagName === 'OL' ? b.children : [b]){
+      const lines = e.textContent.split('\u0003').map(x => x.trim()).join('\n');
+      const t = e.tagName === 'H4' ? lines.replace(/^\d+[.)]\s/, '') : lines;     // "### 1. 기호" is no list
+      for(const [rx, what] of MARKS) if((m = rx.exec(t))) say(what, t, m.index);
+    }
+  }
+  if(!real) continue;
+  // md() shows the TeX itself when KaTeX throws (throwOnError: false covers only its ParseError)
+  window.katex = {renderToString: (t, o) => {
+    try{ return real.renderToString(t, o); }catch(e){ out.push(where + ': KaTeX does not draw ' + t + ' here: ' + e.message); throw e; }
+  }};
+  const drawn = el(md(src));
+  window.katex = real;
+  for(const e of drawn.querySelectorAll('.katex-error, [style*="#cc0000"]')){
+    const tex = e.closest('.katex')?.querySelector('annotation');
+    out.push(where + ': ' + (e.title || 'KaTeX does not draw ' + e.textContent + ' here: ' + (tex ? tex.textContent : '')));
+  }
+}
+const p = document.createElement('pre'); p.id = '__rd'; p.hidden = true; p.className = real || !math ? 'tried' : 'untried';
+p.textContent = out.join('\n'); document.body.appendChild(p);
+});"""
+
+
+def player_md():
+    """The player's md() (player/app.js) and the esc() it uses: the one owner of what a reading text may hold."""
+    js = PLAYER_JS.read_text(encoding='utf-8')
+    esc, md = re.search(r'(?m)^const esc = .*$', js), re.search(r'(?ms)^function md\(src\)\{$.*?^\}$', js)
+    if not esc or not md:
+        sys.exit('player/app.js: no esc() or md() found, lesson.py check draws reading.json with them')
+    return esc.group(0) + '\n' + md.group(0)
+
+
 def check(d):
-    d = pathlib.Path(d).resolve()
+    d, outline = load(d)
     pages = deck_pages(d)
+    reading = reading_problems(d, outline)
+    probs, texts = reading or ([], [])
+    js = [(THEMES / 'check.js').read_text(encoding='utf-8')]
+    if texts:
+        data = json.dumps(texts, ensure_ascii=False).replace('<', '\\u003c')
+        js.append(READING_JS.replace('__MD__', player_md()).replace('__TEXTS__', data))
     tmp = own_deck(d, pages, 'check')
     s = tmp.read_text(encoding='utf-8')
-    s = s.replace('</body>', '<script>' + (THEMES / 'check.js').read_text(encoding='utf-8') + '</script></body>')
+    s = s.replace('</body>', ''.join('<script>%s</script>' % x for x in js) + '</body>')
     tmp.write_text(s, encoding='utf-8')
     try:
         r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
@@ -234,8 +351,21 @@ def check(d):
     names = [sd.name for sd in pages]
     res = re.sub(r'(?m)^(\w+ (?:[\d.-]+ )?)(\d+) ', lambda m: m.group(1) + names[int(m.group(2)) - 1] + ' '
                  if int(m.group(2)) <= len(names) else m.group(0), res)
-    print(res)
-    return res.strip() == 'CLEAN'
+    warns = [] if reading else ['no reading.json (the text of the reading view, reading-notes skill)']
+    if texts:
+        m = re.search(r'<pre id="__rd"[^>]*class="(tried|untried)"[^>]*>(.*?)</pre>', r.stdout, re.S)
+        if not m:
+            probs.append('reading.json: its texts were not drawn (JS error?)')
+        elif m.group(2):
+            probs.append(H.unescape(m.group(2)))
+        if m and m.group(1) == 'untried':     # offline: KaTeX comes from a CDN
+            warns.append('reading.json: KaTeX did not load, its math was not tried')
+    if res.strip() != 'CLEAN':
+        probs.insert(0, res)
+    print('\n'.join(probs) if probs else 'CLEAN')
+    for w in warns:
+        print('warn ' + w)
+    return not probs
 
 
 def steps_of(frag):

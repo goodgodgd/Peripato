@@ -9,12 +9,12 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 ├── sources/                          편들이 함께 쓰는 원문: pdf/ docs/ code/ paper/(LaTeX) index.json youtube_research.json
 ├── notes.md · series_plan.json · concept_map.json · research.json   (시리즈 전체에 걸친 것)
 └── episodes/NN/                      편 하나 = 재생되는 강의 하나 (01, 02 …)
-    ├── outline.json · glossary.json · notes.md · arch.json · review.md
+    ├── outline.json · glossary.json · notes.md · arch.json · reading.json · review.md
     ├── scenes/sNN/                   script.json · scene.html
     └── build/                        도구가 만든다
 ```
 
-새 강의는 `python3 /home/ian/work/Peripato/studio/tools/lesson.py init atelier/YYYY.MM.DD_<id> --type <유형> --title <제목>`, 다음 편은 같은 명령에 `--episode 02`. 아래 3장의 1번은 강의 폴더에, 2–8번은 편 폴더에 쓴다 (시리즈 전체의 노트·계획은 강의 폴더에). 요청은 짧다 (예: "논문 리뷰 2303.04137", "강화학습 기초 12편"). 빠진 내용은 아래 규칙과 스킬로 채운다.
+새 강의는 `python3 /home/ian/work/Peripato/studio/tools/lesson.py init atelier/YYYY.MM.DD_<id> --type <유형> --title <제목>`, 다음 편은 같은 명령에 `--episode 02`. 아래 3장의 1번은 강의 폴더에, 2–9번은 편 폴더에 쓴다 (시리즈 전체의 노트·계획은 강의 폴더에). 요청은 짧다 (예: "논문 리뷰 2303.04137", "강화학습 기초 12편"). 빠진 내용은 아래 규칙과 스킬로 채운다.
 
 ## 1. 누구를 위한 강의인가
 
@@ -32,7 +32,7 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 | "강화학습 기초", "SLAM 입문" 같은 분야 | 원천 이론 (시리즈) | `lecture-theory` |
 | 도구·프레임워크 ("PyTorch", "ROS 2", "Hydra") | 기술 스택 | `lecture-stack` |
 
-모든 유형에서 함께 쓰는 스킬: **`youtube-research`(Claude 헤드리스 세션으로 유튜브 조사, 새 지식이 필요한 강의에서만)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·움직임 점검·검수), `concept-viz`(그림 패턴 번호·움직임 처방·연출 원칙·구현 기법), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
+모든 유형에서 함께 쓰는 스킬: **`youtube-research`(Claude 헤드리스 세션으로 유튜브 조사, 새 지식이 필요한 강의에서만)**, `dialogue-script`(2인 대본), `scene-author`(장면 HTML 규약·움직임 점검·검수), `concept-viz`(그림 패턴 번호·움직임 처방·연출 원칙·구현 기법), **`recall-aids`(페이지 끝 "기억할 한 줄"과 터치 퀴즈)**, **`reading-notes`(글로 읽는 자료: 장면마다 요약과 상세 해설)**, **`theme-templates`(테마 고르기, 장면마다 템플릿 고르기, 새 템플릿 더하기)**, 논문·코드가 있으면 `arch-diagram`(코드로 확인한 구조도).
 각 유형 스킬은 **1. 자료조사 방법**과 **2. 강의 구현 방법**으로 되어 있다. 그 순서대로 따른다.
 유형이 애매하면 가장 가까운 것을 고르고 `outline.json`의 `type_reason`에 이유를 적는다. 사용자에게 묻지 않는다.
 
@@ -49,7 +49,8 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
    **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이, 장면마다 `motion` 한 줄 요약을 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
    **보고에는 대표 장면 1–2개의 움직임 시트를 붙인다**: 움직임이 가장 많은 개념 장면 1–2개만 먼저 7번대로 만들고 `lesson.py strip episodes/NN sNN`으로 `build/strips/sNN.png`(움직임마다 시작 직후·도중·끝)를 만든다. 글로 적은 처방이 화면에서 어떻게 움직일지 승인 전에 보인다 (concept-viz 6.5).
 7. `scenes/sNN/scene.html` — 장면 (`scene-author` + `theme-templates`). 맞는 템플릿이 없으면 새로 만들어 `design/themes/src/templates.html`에 더한다 (모든 강의 유형이 같이 쓰는 목록 하나).
-8. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots episodes/NN` (CLEAN까지), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
+8. `reading.json` — 읽기 자료 (`reading-notes`). 유형에 상관없이 **편마다** 쓴다. 모든 장면의 요약과 상세 해설(강의에서 빠진 기호 뜻·유도·가정·숫자 예시·흔한 오해)이다. 대본이 승인된 뒤, 포장 전에 쓰고 승인을 따로 받지 않는다. 장면(7번)과 동시에 써도 된다.
+9. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots episodes/NN` (CLEAN까지. `check`는 `reading.json`의 장면 id·꼴·수식도 보고, 없으면 경고한다), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성과 패키징은 포장 도구(`peripato.package`)가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
 포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `reading.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·reading·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`, id는 편의 `outline.json` `id`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 atelier에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 atelier에만 남는다.
 

@@ -120,7 +120,7 @@ body:has(>#app>.reading){background:var(--rd-bg)}
 .rlisten:hover{color:var(--rd-ac)}
 .rsc h2{font-size:24px;line-height:1.35;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
 .rsum{font-size:var(--rd-fs);line-height:var(--rd-lh);padding-bottom:6px}
-.para{display:grid;grid-template-columns:24px 1fr;gap:4px;margin:0 0 .55em}
+.para{display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px;margin:0 0 .55em}
 .pil{font-weight:800;color:var(--rd-ac);font-size:17px}
 .para p{margin:0}
 .para>div>*+*{margin-top:.55em}
