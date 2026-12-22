@@ -5,12 +5,13 @@ viewport at device pixel ratio 2.8125 (the board's 26 px title had a 90 px line 
 high under the address bar in portrait, 832 x 340 in landscape. A 360 px phone is checked as a margin, and a PC.
 
 On each screen, each page (lesson list, episode board, watch view, reading view with its text and with script lines
-only, settings, a share link's board) must have:
+only, settings, a share link's board), and each box that opens over one (the watch view's menu, page list, takeaway,
+quiz and end card, the share box, the delete question), must have:
 - no sideways scroll (the page is no wider than the screen);
 - no text of a reading card cut at the card's side (the card hides what sticks out; a $$ formula scrolls in its box);
 - no word broken into a column (two or more lines, none wider than about two characters: how "강의" and "공유" came
   out in the top bar, one syllable per line);
-- no label on two lines: the text in a top or bottom bar, the controls row, a chip, a pill or a menu fits on one line
+- no label on two lines: the text in a top or bottom bar, the controls row, a chip, a pill, a menu or a box's row of buttons fits on one line
   (an ellipsis is fine), unless it is clamped to a set number of lines on purpose (-webkit-line-clamp, the watch view's
   title: two). Titles of cards and lists may wrap.
 The slide itself (#stage) is left out: the scene checks (studio/tools/lesson.py check) own it.
@@ -66,7 +67,7 @@ FIND = """() => {
       if (r.getBoundingClientRect().right > edge + 1) out.push(['cut at the card side', n.textContent.slice(0, 40), 0]);
     }
   }
-  const LABEL = '.rchips button, .rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .rb, .kind, .pill, .shared-tag, .sharebtn, .menu button, .ovh, .cfm-b';
+  const LABEL = '.rchips button, .rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .rb, .kind, .pill, .shared-tag, .sharebtn, .menu button, .ovh, .cfm-b, .qh, .qact, .btns';
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const txt = n.textContent.replace(/\\s+/g, ' ').trim();
@@ -99,6 +100,8 @@ def setUpModule():
         write_lesson(d / 'lessons' / lid, lid, [
             {'id': 's01', 'title': title, 'file': 'scenes/s01/scene.html', 'thumb': 'build/none.jpg', 't0': 0.0, 't1': 30.0,
              'html': f'<section class="slide"><h2>{title}</h2></section>', 'cues': [{'t': 0.0, 'step': 0}],
+             'takeaway': EPISODES[1], 'takeaway_t': 5.0,
+             'quiz': {'q': DESC, 'choices': EPISODES, 'answer': 1, 'why': DESC}, 'quiz_t': 27.0,
              'lines': [{'who': 'peri', 'text': DESC, 't0': 0.0, 't1': 29.0}]}])
         f = d / 'lessons' / lid / 'build' / 'lesson.json'
         L = json.loads(f.read_text(encoding='utf-8'))
@@ -138,7 +141,7 @@ def start_rest():
     SRV['share'] = json.loads(urllib.request.urlopen(req, timeout=5).read())['key']
     SRV['pw'] = sync_playwright().start()
     try:
-        SRV['br'] = SRV['pw'].chromium.launch(channel='chrome')
+        SRV['br'] = SRV['pw'].chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
     except Exception as e:  # pragma: no cover
         raise unittest.SkipTest('Google Chrome not available: %s' % str(e).splitlines()[0])
 
@@ -178,6 +181,41 @@ class PageLayout(unittest.TestCase):
                     pg.goto('about:blank'); pg.goto(url)
                     pg.wait_for_selector(ready, timeout=10000, state='attached')
                     pg.evaluate("document.querySelectorAll('details').forEach(e => { e.open = true; })")
+                    pg.wait_for_timeout(300)                     # fonts and fit()
+                    self.assertEqual(pg.evaluate(FIND), [])
+
+    def boxes(self):
+        board, watch = SRV['base'] + '#/s/quant', SRV['base'] + '#/w/ep1?autoplay=0&t=%s'
+        play = lambda pg: pg.evaluate('document.querySelector("audio").play()')  # noqa: E731
+
+        def page_list(pg):
+            pg.click('#bMore'); pg.click('.menu [data-act=ov]')
+
+        def answer(pg):
+            play(pg); pg.click('.qo[data-i="0"]')
+
+        # (name, url, what opens it, what shows when it is open)
+        return [('menu', watch % 2, lambda pg: pg.click('#bMore'), '.menu'),
+                ('page list', watch % 2, page_list, '.ov .pgc'),
+                ('takeaway', watch % 12, lambda pg: None, '#tk:not([hidden])'),
+                ('quiz', watch % 26.5, play, '#quiz'),
+                ('quiz answered', watch % 26.5, answer, '.qfb:not([hidden])'),
+                ('end card', watch % 29.5, play, '#endcard'),
+                ('share box', board, lambda pg: pg.click('#bShare'), '.share-in [data-cut]'),
+                ('delete question', SRV['base'] + '#/settings', lambda pg: pg.click('.vrow:not(.on) .vdel'), '.cfm [data-ok]')]
+
+    def test_boxes_over_a_page(self):
+        for screen, opt in SCREENS.items():
+            ctx = SRV['br'].new_context(**opt)
+            self.addCleanup(ctx.close)
+            pg = ctx.new_page()
+            for name, url, start, ready in self.boxes():
+                with self.subTest(screen=screen, box=name):
+                    pg.goto('about:blank'); pg.goto(url)
+                    pg.wait_for_function('''() => document.querySelector('.head h1') ||
+                        (document.querySelector('.slide.cur') && document.querySelector('audio').readyState >= 1)''')
+                    start(pg)
+                    pg.wait_for_selector(ready, timeout=10000)
                     pg.wait_for_timeout(300)                     # fonts and fit()
                     self.assertEqual(pg.evaluate(FIND), [])
 
