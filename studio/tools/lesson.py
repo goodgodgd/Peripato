@@ -264,13 +264,16 @@ READING_JS = r"""window.addEventListener('load', function(){
 const TEXTS = __TEXTS__, out = [], real = window.katex;     // md() calls the global katex
 let math = 0;
 __MD__
-const LINE = [[/^#(?=[#\s]|$)/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\|.*\|$|^(?=.*\|)(?=.*-)[|:\s-]+$/, 'a table'], [/^\[[ x]\]\s/i, 'a task list'],
-  [/^([-*_=])(\s*\1){2,}$/, 'a rule'], [/^([-*+•]|\d+[.)])\s|^([*+•]|\d+\))$/, 'a list other than "- " and "1. ", or a list in a list']];
+const HREF = String.raw`\(\s*(<[^>]*>|[^)\s]*)(\s+["'(][^)]*)?\s*\)`;
+const LINE = [[/^#(?=[#\s]|$)|\s#+$/, 'a heading other than "### "'], [/^>/, 'a quote'], [/^\|.*\|$|^(?=.*\|)(?=.*-)[|:\s-]+$/, 'a table'],
+  [/^\[[ x]\]\s/i, 'a task list'], [/^\[[^\]]+\]:/, 'a link'], [/^([-*_=])(\s*\1)*$/, 'a rule or an underlined heading'],
+  [/^([-*+•]|\d+[.)])(\s|$)/, 'a list other than "- " and "1. ", or a list in a list']];
 const ANY = [[/\*\*|__[^_\s]([^_]*[^_\s])?__/, 'bold that is not drawn (** must close in its own line of a list, or paragraph)'],
-  [/(^|[^\w*])\*(?![*\s])([^*]*[^*\s])?\*(?!\*)|(^|[^\p{L}\p{N}_])_+(?![_\s])([^_]*[^_\s])?_/u, 'italics'], [/~~/, 'a strikethrough or ~~~ block'],
-  [/<\/?[a-z][\w-]*(\s+[\w:-]+\s*=[^>]*)?\s*\/?>|<!|<https?:/i, 'HTML'], [/&(#x?[\da-f]+|[a-z][a-z\d]*);/i, 'an HTML entity'],
-  [/(^|[^A-Za-z\d\]])\[[^\]]+\](\([^)\s]+\)|\[[^\]]+\]|:\s*https?:)|\[[^\]]*[가-힣][^\]]*\]\([^)\s]+\)|\]\(https?:|!\[|\[\^/, 'a link'], [/¶/, '¶ (the page adds it)'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'],
-  [/\\/, 'a \\ outside math']];
+  [/\*(?![*\s])([^*]*[^*\s])?\*|(^|[^\p{L}\p{N}_])_+(?![_\s])([^_]*[^_\s])?_/u, 'italics'], [/~~/, 'a strikethrough or ~~~ block'],
+  [/<\/?[a-z][a-z\d-]*(\s+[a-z_:][\w.:-]*(\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>|<[!?]|<[a-z][a-z\d+.-]+:[^\s<>]*>|<[^\s<>@]+@[^\s<>]+>/i, 'HTML'],
+  [/&(#x?[\da-f]+|[a-z][a-z\d]*);/i, 'an HTML entity'],
+  [RegExp('(^|[^A-Za-z\\d\\]])\\[[^\\]]*\\](' + HREF + '|\\[[^\\]]*\\])|\\[[^\\]]*[가-힣][^\\]]*\\]' + HREF + '|\\]\\(https?:|!\\[|\\[\\^'), 'a link'],
+  [/¶/, '¶ (the page adds it)'], [/`/, 'a ``` block or a stray `'], [/\$/, 'a $ that is not math'], [/\\/, 'a \\ outside math']];
 function el(html){ const e = document.createElement('div'); e.innerHTML = html; return e; }
 for(const [where, text] of TEXTS){
   const say = (what, s, at) => out.push(where + ': ' + what + ': ' + JSON.stringify(s.slice(Math.max(0, at - 10), at + 30)));
@@ -281,6 +284,7 @@ for(const [where, text] of TEXTS){
   if((m = /^[ \t]+(-|\d+\.)\s/m.exec(plain))) say('an indented list', plain, m.index);
   window.katex = {renderToString: t => {
     math++;
+    if((m = /\n(eq|abla|eg|ot|otin|exists|mid|leq|geq|onumber|olimits|warrow|earrow)(?![a-z])/.exec(t))) say('a \\n that became a line break', t, m.index);
     if((m = /(?<!\\)(\\\\)*%/.exec(t))) say('a % that hides the rest of its formula (write \\%)', t, m.index);
     return '<code></code>';
   }};
@@ -288,6 +292,7 @@ for(const [where, text] of TEXTS){
   window.katex = real;
   page.querySelectorAll('.eq').forEach(e => e.remove());
   page.querySelectorAll('code').forEach(e => e.replaceWith('…'));     // code and formulas: a word
+  page.querySelectorAll('b').forEach(e => /^[*_\s\u0003]*$/.test(e.textContent) || e.replaceWith('…' + e.textContent + '…'));
   for(const b of page.children){
     for(const e of b.tagName === 'UL' || b.tagName === 'OL' ? b.children : [b]){
       const lines = e.textContent.split('\u0003').map(x => x.trim()), all = lines.join(' ');
