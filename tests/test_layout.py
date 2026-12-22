@@ -16,6 +16,7 @@ quiz and end card, the share box, the delete question), must have:
 - no label on two lines: the text in a button that holds no sentence (FIND's WRAPS), a top or bottom bar, the controls row, a chip, a pill, a menu or a box's row of buttons fits on one line
   (an ellipsis is fine), unless it is clamped to a set number of lines on purpose (-webkit-line-clamp, the watch view's
   title: two). Titles of cards and lists may wrap.
+This is a help that finds the common breaks, not a proof that a page is right: a new screen is still looked at.
 The slide itself (#stage) is left out: the scene checks (studio/tools/lesson.py check) own it.
 
 Skipped when Playwright or Google Chrome is not installed. Run from the repo root: .venv/bin/python -m unittest tests.test_layout
@@ -43,10 +44,12 @@ EPISODES = ['퀀트 트레이딩 기본기 ① 엣지의 산수 — 돈은 어�
             '추세는 왜 생기나 — Time-Series Momentum과 Cross-Sectional Momentum의 차이',
             '백테스트의 거짓말']
 # ep1's reading text (ep2 and ep3 have none: their cards show the script): every kind of block it may hold
+EQ = ('$$E[\\max_n \\widehat{SR}_n] \\approx \\sqrt{V}\\Big((1-\\gamma)\\Phi^{-1}\\Big[1-\\frac{1}{N}\\Big]'
+      '+\\gamma\\,\\Phi^{-1}\\Big[1-\\frac{1}{Ne}\\Big]\\Big)$$')
 READING = {'summary': ['거래 한 번의 기대값은 승률 $p$, 평균 이익 $W$, 평균 손실 $L$, 왕복 비용 $c$로 $E = pW - (1-p)L - c$다. ' + DESC,
-                       '기대 최대 Sharpe ratio는 시도 횟수와 함께 자란다. **Time-Series Momentum**과 `np.sqrt(365)`도 한 문단에 섞인다.'],
-           'details': '### 유도와 Cross-Sectional Momentum\n\n' + DESC + '\n\n$$E[\\max_n \\widehat{SR}_n] \\approx \\sqrt{V}\\Big((1-\\gamma)'
-                      '\\Phi^{-1}\\Big[1-\\frac{1}{N}\\Big]+\\gamma\\,\\Phi^{-1}\\Big[1-\\frac{1}{Ne}\\Big]\\Big)$$\n\n'
+                       '기대 최대 Sharpe ratio는 시도 횟수와 함께 자란다. **Time-Series Momentum**과 `np.sqrt(365)`도 한 문단에 섞인다.',
+                       '식은 다음과 같다.\n\n' + EQ],
+           'details': '### 유도와 Cross-Sectional Momentum\n\n' + DESC + '\n\n' + EQ + '\n\n'
                       '- $p$: 이기는 거래의 비율.\n- $0.3 \\times 10 - 0.7 \\times 2 - 0.4 = +1.2\\%$다.\n\n1. 첫째 단계\n2. 둘째 단계'}
 
 SCREENS = {
@@ -83,14 +86,13 @@ FIND = """() => {
   for (const e of document.querySelectorAll('button, .pill, .kind, .shared-tag'))
     if (!e.closest(SKIP + ', ' + WRAPS) && shown(e) && linesOf(textIn(e)) > 1) out.push(['label on two lines', e.textContent.trim().slice(0, 40), linesOf(textIn(e)), e.className]);
   // up from what is drawn between left and right: nothing may cut it or be narrower than it (a button), up to the screen
-  // itself. A box with an ellipsis may, and then stands for the text; a row that can be pushed sideways ends the walk.
+  // itself. A box with an ellipsis or a row that can be pushed sideways may, and then stands for what is in it.
   const fits = (el, left, right, txt) => {
-    const row = pushed(el);
     let e = el;
-    for (; e && e !== document.body && e !== row; e = e.parentElement) {
+    for (; e && e !== document.body; e = e.parentElement) {
       const c = getComputedStyle(e), q = e.getBoundingClientRect(), clips = c.overflowX !== 'visible';
       if (!clips && !e.matches('button, .pill')) continue;
-      if (clips && c.textOverflow === 'ellipsis') { left = Math.max(left, q.left); right = Math.min(right, q.right); }
+      if (clips && (c.textOverflow === 'ellipsis' || pushed(e) === e)) { left = Math.max(left, q.left); right = Math.min(right, q.right); }
       else if (left < q.left - 1 || right > q.right + 1) { out.push(['text cut or out of its box', txt.slice(0, 40), e.className]); return; }
     }
     if (e === document.body && (left < -1 || right > vw + 1)) out.push(['text off the screen', txt.slice(0, 40), 0]);
@@ -262,6 +264,7 @@ class PageLayout(unittest.TestCase):
         broken = {None: [('.page { min-width: 1900px }', off[:1])],
                   'reading': [('.rsum .eq, .rdet .eq { overflow: visible } .eq .katex { font-size: 60px }', off[4:]),
                               ('.eq { overflow-x: hidden !important } .eq .katex { font-size: 60px }', off[4:]),
+                              ('.rsum .eq, .rdet .eq { width: max-content; min-width: 100% } .eq .katex { font-size: 60px }', off[4:]),
                               ('.rchips { overflow: hidden } .rchips button { min-width: 1900px }', off[2:3]),
                               ('.rsum p .katex { font-size: 1900px }', off[4:])],
                   'menu': [('.menu button { max-width: 44px }', ('word in a column', 'label on two lines')),
@@ -288,8 +291,11 @@ class PageLayout(unittest.TestCase):
                         if '.katex' in css and not pg.query_selector('.katex'):
                             self.skipTest('offline: KaTeX comes from a CDN')
                         tag = pg.add_style_tag(content=css)
-                        self.assertTrue({f[0] for f in pg.evaluate(FIND)} & set(kinds), pg.evaluate(FIND))
-                        tag.evaluate('e => e.remove()')
+                        try:
+                            found = pg.evaluate(FIND)
+                        finally:
+                            tag.evaluate('e => e.remove()')
+                        self.assertTrue({f[0] for f in found} & set(kinds), found)
 
 
 if __name__ == '__main__':
