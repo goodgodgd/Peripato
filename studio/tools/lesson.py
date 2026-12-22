@@ -9,7 +9,7 @@ The workspace is atelier/ in the dev folder (git-ignored, never served). One lec
     episodes/NN/               one episode = one playable lesson; every command below takes this folder
       outline.json             id, theme, series, scene list (written by the authoring Claude)
       glossary.json            {"SLAM": "슬램"} readings for TTS
-      reading.json             the reading view's text: per scene a summary (paragraphs) and details (optional)
+      reading.json             the reading view's text: per scene a summary (paragraphs) and details (reading-notes skill)
       scenes/sNN/script.json   two-speaker script (dialogue-script skill)
       scenes/sNN/scene.html    ONE <section class="slide"> fragment (scene-author skill)
       build/                   made by tools: deck.html (preview), shots/, audio, lesson.json
@@ -22,7 +22,8 @@ Usage:
                                    makes atelier/YYYY.MM.DD_<series id>/episodes/NN with id <series id>-NN
   lesson.py publish <dir>          copy what the web app needs to data/lessons/<id>/ (package does it for you)
   lesson.py deck  <dir>            build build/deck.html: every scene in its final state, deck shell (← →)
-  lesson.py check <dir>            layout check of every scene (themes/check.js): prints CLEAN or problems
+  lesson.py check <dir>            layout check of every scene (themes/check.js) and the form of reading.json (scene ids,
+                                   markdown, KaTeX errors): prints CLEAN or problems; no reading.json is only a warning
   lesson.py shots <dir> [sNN ...] [--at 0.5,2]  screenshot each scene at every step -> build/shots/sNN_k.png
                                    (--at: also sNN_k_t<s>.png, s seconds into the motion that starts at step k)
   lesson.py strip <dir> sNN [sNN] [--at 0.3,1,2.5]  one sheet per scene for the outline report: every motion step
@@ -217,12 +218,85 @@ def chrome(*args, timeout=90):
         shutil.rmtree(prof, ignore_errors=True)
 
 
+def reading_math(text):
+    """(text without its code and math, [(tex, display)]) of a reading.json text: found as the player's md() finds them."""
+    math = []
+    text = re.sub(r'`[^`\n]+`', ' ', text)
+    text = re.sub(r'\$\$([\s\S]+?)\$\$', lambda m: math.append((m[1].strip(), True)) or '\n\n', text)
+    text = re.sub(r'\$([^\s$](?:[^$\n]*?[^\s$])?)\$', lambda m: math.append((m[1], False)) or 'x', text)
+    return text, math
+
+
+# what the player's md() does not draw, looked for once code and math are taken out
+READING_BAD = [(re.compile(p, re.M), what) for p, what in (
+    (r'</?[A-Za-z][^>\n]*>', 'HTML'), (r'^\s*(?:#{1,2}|#{4,})\s', 'a heading other than ###'), (r'^\s*\|', 'a table'),
+    (r'\]\(', 'a link'), (r'^\s*[*+•]\s', 'a bullet other than "- "'), (r'^[ \t]+(?:-|\d+\.)\s', 'an indented list'),
+    (r'¶', '¶ (the page adds it)'), (r'`', 'a ``` block or a stray `'), (r'\$', 'a $ that is not math'))]
+
+
+def reading_problems(d, outline):
+    """What is wrong with the form of the episode's reading.json (reading-notes skill), and its math to try in KaTeX:
+    ([problem], [(where, tex, display)]); None when there is no reading.json."""
+    f = d / 'reading.json'
+    if not f.exists():
+        return None
+    try:
+        r = json.loads(f.read_text(encoding='utf-8'))
+    except ValueError as e:
+        return ['reading.json: not JSON (%s)' % e], []
+    scenes = r.get('scenes') if isinstance(r, dict) else None
+    if not isinstance(scenes, list) or not all(isinstance(sc, dict) for sc in scenes):
+        return ['reading.json: must be {"lesson", "version": 1, "scenes": [{"id", "summary", "details"}]}'], []
+    probs, math = [], []
+    lid = lesson_id(d, outline)
+    if r.get('lesson') != lid:
+        probs.append('reading.json: lesson is %r, not %r' % (r.get('lesson'), lid))
+    if r.get('version') != 1:
+        probs.append('reading.json: version is %r, not 1' % (r.get('version'),))
+    want, have = [sd.name for sd in scene_dirs(d)], [sc.get('id') for sc in scenes]
+    if have != want:
+        diff = [('no text for', [x for x in want if x not in have]), ('no such scene:', [x for x in have if x not in want])]
+        probs.append('reading.json: ' + ('; '.join('%s %s' % (k, ', '.join(map(str, v))) for k, v in diff if v)
+                                         or 'scenes must be in page order, each once: %s' % ', '.join(want)))
+    for sc in scenes:
+        where = 'reading.json %s' % sc.get('id')
+        summary, details = sc.get('summary'), sc.get('details')
+        if not isinstance(summary, list) or not 2 <= len(summary) <= 5:
+            probs.append('%s: summary must be a list of 2-5 paragraphs' % where)
+        texts = [('summary', x) for x in (summary if isinstance(summary, list) else [])] + [('details', details)]
+        for part, text in texts:
+            if not isinstance(text, str) or not text.strip():
+                probs.append('%s %s: must be a text that is not empty' % (where, part))
+                continue
+            rest, found = reading_math(text)
+            math += [('%s %s' % (where, part), tex, display) for tex, display in found]
+            for rx, what in READING_BAD:
+                m = rx.search(rest)
+                if m:
+                    probs.append('%s %s: %s: %r' % (where, part, what, rest[max(0, m.start() - 10):m.end() + 20].strip()))
+            if rest.count('**') % 2:
+                probs.append('%s %s: a ** without its pair' % (where, part))
+    return probs, math
+
+
+# tries every formula of reading.json as the player draws it, but with the errors it hides from the reader
+READING_JS = """window.addEventListener('load',function(){var p=document.createElement('pre'),r=[];p.id='__rd';p.hidden=true;
+if(!window.katex)r.push('NO KATEX');else %s.forEach(function(m){
+try{katex.renderToString(m[1],{displayMode:m[2],strict:false})}catch(e){r.push(m[0]+': '+e.message)}});
+p.textContent=r.join('\\n');document.body.appendChild(p)})"""
+
+
 def check(d):
-    d = pathlib.Path(d).resolve()
+    d, outline = load(d)
     pages = deck_pages(d)
+    reading = reading_problems(d, outline)
+    probs, math = reading or ([], [])
     tmp = own_deck(d, pages, 'check')
     s = tmp.read_text(encoding='utf-8')
-    s = s.replace('</body>', '<script>' + (THEMES / 'check.js').read_text(encoding='utf-8') + '</script></body>')
+    js = [(THEMES / 'check.js').read_text(encoding='utf-8')]
+    if math:
+        js.append(READING_JS % json.dumps(math, ensure_ascii=False).replace('<', '\\u003c'))
+    s = s.replace('</body>', ''.join('<script>%s</script>' % x for x in js) + '</body>')
     tmp.write_text(s, encoding='utf-8')
     try:
         r = chrome('--window-size=1430,720', '--virtual-time-budget=9000', '--dump-dom', tmp.as_uri())
@@ -234,8 +308,20 @@ def check(d):
     names = [sd.name for sd in pages]
     res = re.sub(r'(?m)^(\w+ (?:[\d.-]+ )?)(\d+) ', lambda m: m.group(1) + names[int(m.group(2)) - 1] + ' '
                  if int(m.group(2)) <= len(names) else m.group(0), res)
-    print(res)
-    return res.strip() == 'CLEAN'
+    warns = [] if reading else ['no reading.json (the text of the reading view, reading-notes skill)']
+    if math:
+        m = re.search(r'<pre id="__rd"[^>]*>(.*?)</pre>', r.stdout, re.S)
+        tried = H.unescape(m.group(1)).strip() if m else 'NO KATEX'
+        if tried == 'NO KATEX':     # offline: KaTeX comes from a CDN
+            warns.append('reading.json: KaTeX did not load, its math was not tried')
+        elif tried:
+            probs.append(tried)
+    if res.strip() != 'CLEAN':
+        probs.insert(0, res)
+    print('\n'.join(probs) if probs else 'CLEAN')
+    for w in warns:
+        print('warn ' + w)
+    return not probs
 
 
 def steps_of(frag):

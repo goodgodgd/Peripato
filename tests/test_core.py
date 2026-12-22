@@ -145,15 +145,16 @@ class Packaging(unittest.TestCase):
 
     def test_thumbnails_use_the_page_numbers_of_the_deck(self):
         d, _ = self.package({sid: {'lines': [{'who': 'peri', 'text': '하나.'}]} for sid in ('s01', 's02', 's03')})
-        for sid in ('s01', 's03'):      # s02 has a script but no page yet: the deck skips it
-            (d / 'scenes' / sid / 'scene.html').write_text('<section class="slide"></section>', encoding='utf-8')
+        # s02 has a script but no page yet: the deck skips it
+        for sid, body in (('s01', ''), ('s03', '<p data-out="2">a</p><p data-in="2">b</p>')):
+            (d / 'scenes' / sid / 'scene.html').write_text('<section class="slide">%s</section>' % body, encoding='utf-8')
         with mock.patch.object(lessontool, 'chrome') as chrome:
             P.thumbs(d, ['s01', 's02', 's03'])
             P.thumbs(d, [])                           # again (re-packaging): the folders are already there
         arg = lambda c, k: next(a.split('=', 1)[1] for a in c.args if a.startswith(k))
         shot = [(pathlib.Path(arg(c, '--screenshot=')).stem, c.args[-1].rsplit('?', 1)[1], arg(c, '--force-device-scale-factor='))
                 for c in chrome.call_args_list]
-        self.assertEqual(shot, [('s01', 'thumb#1', '2'), ('s03', 'thumb#2', '2')])   # twice the stage: the reading picture
+        self.assertEqual(shot, [('s01', 'thumb&step=0#1', '2'), ('s03', 'thumb&step=2#2', '2')])   # last step; twice the stage: the reading picture
 
     def test_takeaway_and_quiz_times(self):
         lines = [{'who': 'peri', 't0': 10.0, 't1': 12.0}, {'who': 'pause', 't0': 12.3, 't1': 14.0}]

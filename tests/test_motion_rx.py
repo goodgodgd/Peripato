@@ -244,6 +244,8 @@ class CheckSeesMotion(unittest.TestCase):
         (d / 'scenes' / 's01' / 'script.json').write_text(json.dumps(
             {'lines': [{'who': 'peri', 'text': '가.'}, {'who': 'peri', 'text': '나.', 'cue': 2}]}), encoding='utf-8')
         (d / 'outline.json').write_text(json.dumps({'type': 'theory', 'scenes': [{'id': 's01'}]}), encoding='utf-8')
+        (d / 'reading.json').write_text(json.dumps(
+            {'lesson': 'swap-01', 'version': 1, 'scenes': [{'id': 's01', 'summary': ['가.', '나.'], 'details': '다.'}]}), encoding='utf-8')
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             ok = L.check(d)
         return ok, buf.getvalue()

@@ -4,8 +4,10 @@ The phone is the owner's Galaxy S23+ in Naver Whale: a 1080 x 2340 screenshot of
 viewport at device pixel ratio 2.8125 (the board's 26 px title had a 90 px line pitch: no text scaling), about 653 px
 high under the address bar in portrait, 832 x 340 in landscape. A 360 px phone is checked as a margin, and a PC.
 
-On each screen, each page (lesson list, episode board, watch view, settings, a share link's board) must have:
+On each screen, each page (lesson list, episode board, watch view, reading view with its text and with script lines
+only, settings, a share link's board) must have:
 - no sideways scroll (the page is no wider than the screen);
+- no text of a reading card cut at the card's side (the card hides what sticks out; a $$ formula scrolls in its box);
 - no word broken into a column (two or more lines, none wider than about two characters: how "강의" and "공유" came
   out in the top bar, one syllable per line);
 - no label on two lines: the text in a top or bottom bar, the controls row, a chip, a pill or a menu fits on one line
@@ -37,6 +39,12 @@ DESC = ('추세추종으로 수익을 내고 싶지만, 이어질 추세와 꺾�
 EPISODES = ['퀀트 트레이딩 기본기 ① 엣지의 산수 — 돈은 어디서 오고, 얼마나 작은가',
             '추세는 왜 생기나 — Time-Series Momentum과 Cross-Sectional Momentum의 차이',
             '백테스트의 거짓말']
+# ep1's reading text (ep2 and ep3 have none: their cards show the script): every kind of block it may hold
+READING = {'summary': ['거래 한 번의 기대값은 승률 $p$, 평균 이익 $W$, 평균 손실 $L$, 왕복 비용 $c$로 $E = pW - (1-p)L - c$다. ' + DESC,
+                       '기대 최대 Sharpe ratio는 시도 횟수와 함께 자란다. **Time-Series Momentum**과 `np.sqrt(365)`도 한 문단에 섞인다.'],
+           'details': '### 유도와 Cross-Sectional Momentum\n\n' + DESC + '\n\n$$E[\\max_n \\widehat{SR}_n] \\approx \\sqrt{V}\\Big((1-\\gamma)'
+                      '\\Phi^{-1}\\Big[1-\\frac{1}{N}\\Big]+\\gamma\\,\\Phi^{-1}\\Big[1-\\frac{1}{Ne}\\Big]\\Big)$$\n\n'
+                      '- $p$: 이기는 거래의 비율.\n- $0.3 \\times 10 - 0.7 \\times 2 - 0.4 = +1.2\\%$다.\n\n1. 첫째 단계\n2. 둘째 단계'}
 
 SCREENS = {
     'S23+ portrait': dict(viewport={'width': 384, 'height': 653}, device_scale_factor=2.8125, is_mobile=True, has_touch=True),
@@ -50,12 +58,20 @@ FIND = """() => {
   const out = [], vw = innerWidth;
   const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
   if (sw > vw + 1) out.push(['sideways scroll', `${sw} > ${vw}`, 0]);
-  const LABEL = '.bar, .topb, .botb, .crow, .rb, .kind, .pill, .shared-tag, .sharebtn, .menu button, .ovh, .cfm-b';
+  for (const b of document.querySelectorAll('.rbody')) {
+    const edge = b.getBoundingClientRect().right, tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) {
+      if (n.parentElement.closest('.eq, .katex-mathml')) continue;
+      const r = document.createRange(); r.selectNodeContents(n);
+      if (r.getBoundingClientRect().right > edge + 1) out.push(['cut at the card side', n.textContent.slice(0, 40), 0]);
+    }
+  }
+  const LABEL = '.rchips button, .rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .rb, .kind, .pill, .shared-tag, .sharebtn, .menu button, .ovh, .cfm-b';
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const txt = n.textContent.replace(/\\s+/g, ' ').trim();
     const el = n.parentElement;
-    if (txt.length < 2 || !el || el.closest('#stage, svg, [hidden], script, style')) continue;
+    if (txt.length < 2 || !el || el.closest('#stage, .rstage, .katex, svg, [hidden], script, style')) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || !el.getClientRects().length) continue;
     const r = document.createRange(); r.selectNodeContents(n);
@@ -89,6 +105,8 @@ def setUpModule():
         L.update(title=title, short=title, desc=DESC,
                  series={'id': 'quant', 'title': SERIES, 'desc': DESC, 'index': i + 1, 'total': len(EPISODES)})
         f.write_text(json.dumps(L, ensure_ascii=False), encoding='utf-8')
+    (d / 'lessons' / 'ep1' / 'reading.json').write_text(json.dumps(
+        {'lesson': 'ep1', 'version': 1, 'scenes': [{'id': 's01', **READING}]}, ensure_ascii=False), encoding='utf-8')
     (d / 'voices').mkdir()
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
@@ -140,8 +158,11 @@ class PageLayout(unittest.TestCase):
         return [('lesson list', b + '#/', '.card, a[href^="#/s/"]'),
                 ('episode board', b + '#/s/quant', '.head h1'),
                 ('watch (paused, controls shown)', b + '#/w/ep1?autoplay=0', '.slide.cur'),
+                ('reading (text)', b + '#/r/ep1', '.rdet'),
+                ('reading (script lines)', b + '#/r/ep2', '.rsum .script'),
                 ('settings', b + '#/settings', '.bar'),
-                ('share link board', b + f'share/{k}/', '.head h1')]
+                ('share link board', b + f'share/{k}/', '.head h1'),
+                ('share link reading', b + f'share/{k}/#/r/ep1', '.rdet')]
 
     def test_no_broken_words_or_sideways_scroll(self):
         for screen, opt in SCREENS.items():
@@ -151,7 +172,8 @@ class PageLayout(unittest.TestCase):
             for name, url, ready in self.pages():
                 with self.subTest(screen=screen, page=name):
                     pg.goto('about:blank'); pg.goto(url)
-                    pg.wait_for_selector(ready, timeout=10000)
+                    pg.wait_for_selector(ready, timeout=10000, state='attached')
+                    pg.evaluate("document.querySelectorAll('details').forEach(e => { e.open = true; })")
                     pg.wait_for_timeout(300)                     # fonts and fit()
                     self.assertEqual(pg.evaluate(FIND), [])
 
