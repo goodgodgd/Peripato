@@ -1050,7 +1050,7 @@ class VoxAbruptEnd(unittest.TestCase):
             x[-60:] *= np.linspace(1, 0, 60, dtype=np.float32) ** 3
         return x
 
-    def speak(self, takes, text='끝까지 말하는 문장입니다.', seed=None):
+    def speak(self, takes, text='끝까지 말하는 문장입니다.', seed=None, voice=None):
         """Speak with a fake model whose k-th generation gives takes[k]; returns (audio, seeds used)."""
         left = list(takes)
         e = self.V.VoxEngine()
@@ -1058,7 +1058,7 @@ class VoxAbruptEnd(unittest.TestCase):
         e._m = type('M', (), {'generate': lambda self, **k: left.pop(0)})()
         self.seeds.clear()
         with mock.patch.dict(sys.modules, {'torch': self.fake_torch}), \
-                mock.patch.object(e, '_full', lambda v: {'instructions': 'x', 'seed': 7}):
+                mock.patch.object(e, '_full', lambda v: voice or {'instructions': 'x', 'seed': 7}):
             return e.synthesize(text, {'id': 'v'}, None, None, seed), list(self.seeds)
 
     def test_ends_abruptly(self):
@@ -1067,11 +1067,34 @@ class VoxAbruptEnd(unittest.TestCase):
         self.assertFalse(self.T.ends_abruptly(np.zeros(100), self.SR))
         self.assertFalse(self.T.ends_abruptly(np.zeros(0), self.SR))
 
+    def test_ends_abruptly_is_relative_to_the_pieces_own_level(self):
+        self.assertTrue(self.T.ends_abruptly(self.take(False, 0.005), self.SR))
+        self.assertFalse(self.T.ends_abruptly(self.take(True, 0.005), self.SR))
+        faded = self.take(False)
+        faded[-60:] = 0.001  # 40 dB down, not digital silence
+        self.assertFalse(self.T.ends_abruptly(faded, self.SR))
+
+    def test_ends_abruptly_from_20_db_down(self):
+        for db, abrupt in ((19, True), (21, False)):
+            x = self.take(False)
+            x[-60:] *= 10 ** (-db / 20)
+            self.assertEqual(self.T.ends_abruptly(x, self.SR), abrupt, f'last 60 ms {db} dB down')
+
+    def test_ends_abruptly_judges_the_last_20_ms_not_the_last_sample(self):
+        x = self.take(False)
+        x[-1] = 0  # a zero crossing while the voice is still sounding
+        self.assertTrue(self.T.ends_abruptly(x, self.SR))
+
     def test_a_finished_take_is_kept_with_the_voices_seed(self):
         good = self.take(True)
         out, seeds = self.speak([good])
         self.assertEqual(seeds, [7])
         np.testing.assert_array_equal(out, good)
+
+    def test_a_bank_voice_without_a_seed_starts_at_zero(self):
+        # the seed decides how a line sounds: bank voices have none and must keep the one they were made with
+        _, seeds = self.speak([self.take(True)], voice={'ref': 'r.wav', 'ref_text': 't'})
+        self.assertEqual(seeds, [0])
 
     def test_an_abrupt_take_is_spoken_again_with_the_next_seed(self):
         good = self.take(True, 0.2)
@@ -1079,11 +1102,19 @@ class VoxAbruptEnd(unittest.TestCase):
         self.assertEqual(seeds, [20, 21, 22])
         np.testing.assert_array_equal(out, good)
 
+    def test_every_piece_of_a_long_line_is_spoken(self):
+        text = ' '.join(['이것은 조금 긴 문장이라 여러 조각으로 나뉩니다.'] * 12)
+        pieces = self.T.split_text(text)
+        self.assertGreater(len(pieces), 1)
+        out, seeds = self.speak([self.take(True)] * len(pieces), text=text)
+        self.assertEqual(len(seeds), len(pieces))
+        self.assertGreaterEqual(len(out), len(pieces) * self.SR)
+
     def test_the_first_take_is_kept_and_logged_when_none_ends_well(self):
         takes = [self.take(False, 0.1 * (k + 1)) for k in range(self.V.TAKES)]
         with self.assertLogs('peripato.tts.voxcpm2', 'WARNING'):
             out, seeds = self.speak(takes)
-        self.assertEqual(len(seeds), self.V.TAKES)
+        self.assertEqual(len(seeds), 4)  # SPEC 7.3: four takes, the first one included
         np.testing.assert_array_equal(out, takes[0])
 
 
