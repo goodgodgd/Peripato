@@ -20,8 +20,9 @@ import lesson as L  # noqa: E402
 
 GOOD = {'lesson': 'quant-01', 'version': 1, 'scenes': [
     {'id': 's00', 'summary': ['기대값은 $E = pW - (1-p)L$이다.', '`a$b` 코드와 **굵게**.'],
-     'details': '### 기호\n\n- $p$: 승률\n- $a < b$\n\n1. 첫째\n2. 둘째\n\n$$\\frac{1}{2}\n+ 1$$\n\n5 < 6 이고 -3%다. 2 * 3 * 4, #1 순위, **두\n줄**.'},
-    {'id': 's01', 'summary': ['하나.', '둘.'], 'details': '셋.'}]}
+     'details': '### 기호\n\n- $p$: 승률\n- $a < b$\n\n1. 첫째\n2. 둘째\n\n$$\\frac{1}{2}\n+ 1$$\n\n5 < 6 이고 -3%다. 2 * 3 * 4, #1 순위, **두\n줄**.\n\n'
+                '`loss` > 0이면\n\n`a` - `b`\n\n`x` # 주석\n\n$x$ > 0이면'},
+    {'id': 's01', 'summary': ['하나.', '둘.', '셋.', '넷.', '다섯.'], 'details': '여섯.'}]}
 
 
 class ReadingCheck(unittest.TestCase):
@@ -48,7 +49,8 @@ class ReadingCheck(unittest.TestCase):
         self.write(GOOD)
         probs, math = L.reading_problems(self.d, self.outline)
         self.assertEqual(probs, [])
-        self.assertEqual([m[1:] for m in math], [('E = pW - (1-p)L', False), ('\\frac{1}{2}\n+ 1', True), ('p', False), ('a < b', False)])
+        self.assertEqual([m[1:] for m in math], [('E = pW - (1-p)L', False), ('\\frac{1}{2}\n+ 1', True), ('p', False), ('a < b', False),
+                                               ('x', False)])
 
     def test_every_scene_once_in_page_order(self):
         for change, said in ((lambda r: r['scenes'].pop(), 'no text for s01'),
@@ -84,11 +86,13 @@ class ReadingCheck(unittest.TestCase):
                            ('- 하나\n  - 둘', 'an indented list'), ('¶ 문단', '¶'), ('```\nx\n```', 'a ``` block'),
                            ('값은 5$다', 'a $ that is not math'), ('**굵게', 'a ** without its pair'),
                            ('**앞\n\n뒤**', 'a ** without its pair'), ('###제목', 'a heading'), ('> 인용', 'a quote'),
-                           ('위\n\n---\n\n아래', 'a rule'), ('이 *기울임*은', 'italics')):
+                           ('위\n\n---\n\n아래', 'a rule'), ('이 *기울임*은', 'italics'),
+                           ('이 *`코드`*는', 'italics'), ('**앞 $$x$$ 뒤**', 'a ** without its pair')):
             with self.subTest(text=text):
                 probs = self.problems(lambda r: r['scenes'][1].update(details=text))
                 self.assertEqual(len(probs), 1, probs)
                 self.assertIn('reading.json s01 details: ' + said, probs[0])
+        self.assertIn('<b>', self.problems(lambda r: r['scenes'][1].update(details='긴 문단의 가운데에 <b>굵게</b> 쓴 글'))[0])   # shows where
 
     @unittest.skipUnless(shutil.which('google-chrome'), 'needs google-chrome (lesson.py check)')
     def test_check_warns_without_it_and_fails_on_a_bad_one(self):

@@ -221,7 +221,7 @@ def chrome(*args, timeout=90):
 def reading_math(text):
     """(text without its code and math, [(tex, display)]) of a reading.json text: found as the player's md() finds them."""
     math = []
-    text = re.sub(r'`[^`\n]+`', ' ', text)
+    text = re.sub(r'`[^`\n]+`', 'x', text)      # a word, so that a line may start with it: `loss` > 0
     text = re.sub(r'\$\$([\s\S]+?)\$\$', lambda m: math.append((m[1].strip(), True)) or '\n\n', text)
     text = re.sub(r'\$([^\s$](?:[^$\n]*?[^\s$])?)\$', lambda m: math.append((m[1], False)) or 'x', text)
     return text, math
