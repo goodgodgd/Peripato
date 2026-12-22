@@ -229,8 +229,9 @@ def reading_math(text):
 
 # what the player's md() does not draw, looked for once code and math are taken out
 READING_BAD = [(re.compile(p, re.M), what) for p, what in (
-    (r'</?[A-Za-z][^>\n]*>', 'HTML'), (r'^\s*(?:#{1,2}|#{4,})\s', 'a heading other than ###'), (r'^\s*\|', 'a table'),
+    (r'</?[A-Za-z][^>\n]*>', 'HTML'), (r'^\s*#(?!##\s)(?=[#\s])', 'a heading other than "### "'), (r'^\s*\|', 'a table'),
     (r'\]\(', 'a link'), (r'^\s*[*+•]\s', 'a bullet other than "- "'), (r'^[ \t]+(?:-|\d+\.)\s', 'an indented list'),
+    (r'^\s*>', 'a quote'), (r'^\s*([-*_])(?:[ \t]*\1){2,}[ \t]*$', 'a rule'), (r'(?<!\*)\*(?![*\s])[^*\n]*(?<!\s)\*(?!\*)', 'italics'),
     (r'¶', '¶ (the page adds it)'), (r'`', 'a ``` block or a stray `'), (r'\$', 'a $ that is not math'))]
 
 
@@ -274,7 +275,7 @@ def reading_problems(d, outline):
                 m = rx.search(rest)
                 if m:
                     probs.append('%s %s: %s: %r' % (where, part, what, rest[max(0, m.start() - 10):m.end() + 20].strip()))
-            if rest.count('**') % 2:
+            if any(b.count('**') % 2 for b in re.split(r'\n[ \t]*\n', rest)):   # bold ends in its own paragraph
                 probs.append('%s %s: a ** without its pair' % (where, part))
     return probs, math
 

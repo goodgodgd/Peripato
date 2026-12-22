@@ -20,7 +20,7 @@ import lesson as L  # noqa: E402
 
 GOOD = {'lesson': 'quant-01', 'version': 1, 'scenes': [
     {'id': 's00', 'summary': ['기대값은 $E = pW - (1-p)L$이다.', '`a$b` 코드와 **굵게**.'],
-     'details': '### 기호\n\n- $p$: 승률\n- $a < b$\n\n1. 첫째\n2. 둘째\n\n$$\\frac{1}{2}\n+ 1$$\n\n5 < 6 이고 -3%다.'},
+     'details': '### 기호\n\n- $p$: 승률\n- $a < b$\n\n1. 첫째\n2. 둘째\n\n$$\\frac{1}{2}\n+ 1$$\n\n5 < 6 이고 -3%다. 2 * 3 * 4, #1 순위, **두\n줄**.'},
     {'id': 's01', 'summary': ['하나.', '둘.'], 'details': '셋.'}]}
 
 
@@ -82,7 +82,9 @@ class ReadingCheck(unittest.TestCase):
         for text, said in (('<b>굵게</b>', 'HTML'), ('줄<br>바꿈', 'HTML'), ('## 제목', 'a heading'), ('#### 제목', 'a heading'),
                            ('| a | b |', 'a table'), ('[글](http://x)', 'a link'), ('* 하나', 'a bullet'),
                            ('- 하나\n  - 둘', 'an indented list'), ('¶ 문단', '¶'), ('```\nx\n```', 'a ``` block'),
-                           ('값은 5$다', 'a $ that is not math'), ('**굵게', 'a ** without its pair')):
+                           ('값은 5$다', 'a $ that is not math'), ('**굵게', 'a ** without its pair'),
+                           ('**앞\n\n뒤**', 'a ** without its pair'), ('###제목', 'a heading'), ('> 인용', 'a quote'),
+                           ('위\n\n---\n\n아래', 'a rule'), ('이 *기울임*은', 'italics')):
             with self.subTest(text=text):
                 probs = self.problems(lambda r: r['scenes'][1].update(details=text))
                 self.assertEqual(len(probs), 1, probs)
