@@ -7,11 +7,12 @@ high under the address bar in portrait, 832 x 340 in landscape. A 360 px phone i
 On each screen, each page (lesson list, episode board, watch view, reading view with its text and with script lines
 only, settings, a share link's board), and each box that opens over one (the watch view's menu, page list, takeaway,
 quiz and end card, the share box, the delete question), must have:
-- no sideways scroll (the page is no wider than the screen);
+- no sideways scroll: neither the page nor anything on it is wider than the screen, and no text or button is past its
+  side, but for the rows meant to be pushed with a finger (FIND's ROWS);
 - no text of a reading card cut at the card's side (the card hides what sticks out; a $$ formula scrolls in its box);
 - no word broken into a column (two or more lines, none wider than about two characters: how "강의" and "공유" came
   out in the top bar, one syllable per line);
-- no label on two lines: the text in a top or bottom bar, the controls row, a chip, a pill, a menu or a box's row of buttons fits on one line
+- no label on two lines: the text in a button that holds no sentence (FIND's WRAPS), a top or bottom bar, the controls row, a chip, a pill, a menu or a box's row of buttons fits on one line
   (an ellipsis is fine), unless it is clamped to a set number of lines on purpose (-webkit-line-clamp, the watch view's
   title: two). Titles of cards and lists may wrap.
 The slide itself (#stage) is left out: the scene checks (studio/tools/lesson.py check) own it.
@@ -56,9 +57,21 @@ SCREENS = {
 
 # what is wrong on the page now: [(kind, text, lines)]
 FIND = """() => {
+  const SKIP = '#stage, .rstage, .katex, svg, [hidden], script, style';
+  const ROWS = '.chips, .rchips, .eq';                              // meant to be pushed sideways with a finger
+  const WRAPS = '.qo, .pgc, .pli, .card';                          // buttons that hold a sentence or a title
   const out = [], vw = document.documentElement.clientWidth;    // a phone's innerWidth grows with what overflows
   const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
   if (sw > vw + 1) out.push(['sideways scroll', `${sw} > ${vw}`, 0]);
+  const shown = e => { const c = getComputedStyle(e); return c.visibility !== 'hidden' && c.display !== 'none' && e.getClientRects().length; };
+  // the watch view and the boxes are position: fixed, so what sticks out of them does not widen the document
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest(SKIP + ', ' + ROWS) || !shown(e)) continue;
+    if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1)
+      out.push(['scrolls sideways inside', e.className, e.scrollWidth - e.clientWidth]);
+    const q = e.getBoundingClientRect();
+    if (e.matches('button, input, textarea, a') && (q.left < -1 || q.right > vw + 1)) out.push(['off the screen', e.id || e.className, Math.round(q.right)]);
+  }
   for (const b of document.querySelectorAll('.rbody')) {
     const edge = b.getBoundingClientRect().right, tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     for (let n; (n = tw.nextNode());) {
@@ -67,22 +80,24 @@ FIND = """() => {
       if (r.getBoundingClientRect().right > edge + 1) out.push(['cut at the card side', n.textContent.slice(0, 40), 0]);
     }
   }
-  const LABEL = '.rchips button, .rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .rb, .kind, .pill, .shared-tag, .sharebtn, .menu button, .ovh, .cfm-b, .qh, .qact, .btns';
+  const LABEL = 'button, .pill, .rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .rb, .kind, .shared-tag, .ovh, .cfm-b, .qh, .qact, .btns';
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const txt = n.textContent.replace(/\\s+/g, ' ').trim();
     const el = n.parentElement;
-    if (txt.length < 2 || !el || el.closest('#stage, .rstage, .katex, svg, [hidden], script, style')) continue;
+    if (txt.length < 2 || !el || el.closest(SKIP) || !shown(el)) continue;
     const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden' || cs.display === 'none' || !el.getClientRects().length) continue;
     const r = document.createRange(); r.selectNodeContents(n);
     const rects = [...r.getClientRects()].filter(q => q.width > 0.5 && q.height > 0.5);
     if (!rects.length) continue;
+    // text past the screen's side, unless it is cut with an ellipsis or its row is pushed sideways
+    const cut = e => e && e !== document.body && (getComputedStyle(e).textOverflow === 'ellipsis' || cut(e.parentElement));
+    if (!el.closest(ROWS) && !cut(el) && rects.some(q => q.left < -1 || q.right > vw + 1)) out.push(['text off the screen', txt.slice(0, 40), 0]);
     const lines = new Set(rects.map(q => Math.round(q.top))).size;
     if (lines < 2) continue;
     const fs = parseFloat(cs.fontSize);
     if (Math.max(...rects.map(q => q.width)) < 2.2 * fs) out.push(['word in a column', txt.slice(0, 40), lines, el.className]);
-    else if (el.closest(LABEL) && !(parseInt(cs.webkitLineClamp) > 1)) out.push(['label on two lines', txt.slice(0, 40), lines, el.className]);
+    else if (el.closest(LABEL) && !el.closest(WRAPS) && !(parseInt(cs.webkitLineClamp) > 1)) out.push(['label on two lines', txt.slice(0, 40), lines, el.className]);
   }
   return out;
 }"""
@@ -204,6 +219,14 @@ class PageLayout(unittest.TestCase):
                 ('share box', board, lambda pg: pg.click('#bShare'), '.share-in [data-cut]'),
                 ('delete question', SRV['base'] + '#/settings', lambda pg: pg.click('.vrow:not(.on) .vdel'), '.cfm [data-ok]')]
 
+    def open_box(self, pg, url, start, ready):
+        pg.goto('about:blank'); pg.goto(url)
+        pg.wait_for_function('''() => document.querySelector('.head h1') ||
+            (document.querySelector('.slide.cur') && document.querySelector('audio').readyState >= 1)''')
+        start(pg)
+        pg.wait_for_selector(ready, timeout=10000)
+        pg.wait_for_timeout(300)                                     # fonts and fit()
+
     def test_boxes_over_a_page(self):
         for screen, opt in SCREENS.items():
             ctx = SRV['br'].new_context(**opt)
@@ -211,24 +234,32 @@ class PageLayout(unittest.TestCase):
             pg = ctx.new_page()
             for name, url, start, ready in self.boxes():
                 with self.subTest(screen=screen, box=name):
-                    pg.goto('about:blank'); pg.goto(url)
-                    pg.wait_for_function('''() => document.querySelector('.head h1') ||
-                        (document.querySelector('.slide.cur') && document.querySelector('audio').readyState >= 1)''')
-                    start(pg)
-                    pg.wait_for_selector(ready, timeout=10000)
-                    pg.wait_for_timeout(300)                     # fonts and fit()
+                    self.open_box(pg, url, start, ready)
                     self.assertEqual(pg.evaluate(FIND), [])
 
-    def test_sideways_scroll_is_seen_on_every_screen(self):
+    def test_a_broken_page_is_seen(self):
+        """The check itself: each of these, put on a good page, must be reported on every screen."""
+        off = ('sideways scroll', 'scrolls sideways inside', 'off the screen', 'text off the screen')
+        broken = {None: [('.page { min-width: 1900px }', off[:1])],
+                  'menu': [('.menu button { max-width: 44px }', ('word in a column', 'label on two lines')),
+                           ('#bMore { transform: translateX(1900px) }', off[2:3])],
+                  'page list': [('.ov .grid { grid-template-columns: 1900px }', off[1:2])],
+                  'quiz': [('.qo { white-space: nowrap } .qo span { flex: 0 0 1900px }', off[1:2])],
+                  'share box': [('.cfm-in { min-width: 1900px }', off[2:3])],
+                  'delete question': [('.cfm-in p { white-space: nowrap; width: 1900px; text-indent: 1800px }', off[3:]),
+                                      ('.chips button { white-space: normal; height: auto; max-width: 70px }', ('label on two lines', 'word in a column'))]}
+        boxes = {b[0]: b[1:] for b in self.boxes()}
         for screen, opt in SCREENS.items():
-            with self.subTest(screen=screen):
-                ctx = SRV['br'].new_context(**opt)
-                self.addCleanup(ctx.close)
-                pg = ctx.new_page()
-                pg.goto(SRV['base'] + '#/s/quant'); pg.wait_for_selector('.head h1')
-                wide = opt['viewport']['width'] + 300
-                pg.add_style_tag(content='.page { min-width: %dpx }' % wide)
-                self.assertIn(['sideways scroll', '%d > %d' % (wide, opt['viewport']['width']), 0], pg.evaluate(FIND))
+            ctx = SRV['br'].new_context(**opt)
+            self.addCleanup(ctx.close)
+            pg = ctx.new_page()
+            for box, cases in broken.items():
+                self.open_box(pg, *(boxes[box] if box else (SRV['base'] + '#/s/quant', lambda pg: None, '.head h1')))
+                for css, kinds in cases:
+                    with self.subTest(screen=screen, box=box, css=css):
+                        tag = pg.add_style_tag(content=css)
+                        self.assertTrue({f[0] for f in pg.evaluate(FIND)} & set(kinds), pg.evaluate(FIND))
+                        tag.evaluate('e => e.remove()')
 
 
 if __name__ == '__main__':
