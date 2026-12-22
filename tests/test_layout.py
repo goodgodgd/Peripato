@@ -107,11 +107,15 @@ def setUpModule():
         f.write_text(json.dumps(L, ensure_ascii=False), encoding='utf-8')
     (d / 'lessons' / 'ep1' / 'reading.json').write_text(json.dumps(
         {'lesson': 'ep1', 'version': 1, 'scenes': [{'id': 's01', **READING}]}, ensure_ascii=False), encoding='utf-8')
-    (d / 'voices').mkdir()
+    # every bank voice has its clip here, so the settings page lists the same voices on every machine
+    (d / 'voices' / 'refs').mkdir(parents=True)
+    for v in json.loads((ROOT / 'server' / 'tts' / 'voicebank.json').read_text(encoding='utf-8'))['voices']:
+        (d / 'voices' / 'refs' / (v['id'] + '.wav')).touch()
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
     env = dict(os.environ, PERIPATO_DATA=str(d / 'lessons'), PERIPATO_SHARES=str(d / 'shares.json'),
-               PERIPATO_SETTINGS=str(d / 'settings.json'), PERIPATO_VOICES=str(d / 'voices'))
+               PERIPATO_SETTINGS=str(d / 'settings.json'), PERIPATO_VOICES=str(d / 'voices'),
+               PERIPATO_VOICE_REFS=str(d / 'voices' / 'refs'))
     SRV['proc'] = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'peripato.app:app', '--app-dir', str(ROOT / 'server'),
                                     '--host', '127.0.0.1', '--port', str(port)], env=env,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -160,7 +164,7 @@ class PageLayout(unittest.TestCase):
                 ('watch (paused, controls shown)', b + '#/w/ep1?autoplay=0', '.slide.cur'),
                 ('reading (text)', b + '#/r/ep1', '.rdet'),
                 ('reading (script lines)', b + '#/r/ep2', '.rsum .script'),
-                ('settings', b + '#/settings', '.bar'),
+                ('settings', b + '#/settings', '.vlist'),    # not .bar: the error page has one too
                 ('share link board', b + f'share/{k}/', '.head h1'),
                 ('share link reading', b + f'share/{k}/#/r/ep1', '.rdet')]
 
