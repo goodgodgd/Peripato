@@ -730,7 +730,8 @@ RECORD_READS = """(() => {
 
 class PlayerReads(unittest.TestCase):
     """The player reads only fields lesson.json's table (server/peripato/package.py LESSON_JSON) lists as read by
-    the player: recorded in a real session through a page, its quiz, the menu, the page list and the end card."""
+    the player: recorded in a real session through a page, its quiz, the menu, the page list, the end card and the
+    reading view."""
 
     def test_the_player_reads_only_fields_listed_for_it(self):
         sys.path[:0] = [str(ROOT / 'server'), str(ROOT / 'studio' / 'tools')]
@@ -747,7 +748,10 @@ class PlayerReads(unittest.TestCase):
         pg.click('#bMore'); pg.click('.menu [data-act=ov]'); pg.keyboard.press('Escape')
         pg.evaluate('() => { location.hash = "#/w/quiz?t=29.3"; document.querySelector("#audio").play(); }')
         pg.wait_for_function('() => !!document.querySelector("#endcard")', timeout=5000)
+        pg.evaluate('() => { location.hash = "#/r/quiz"; }')                 # the reading view (SPEC 7.3) reads too
+        pg.wait_for_function('() => document.querySelectorAll(".rsc .rfig.drawn").length > 0', timeout=5000)
         seen = {tuple(x.split('|')) for x in pg.evaluate('() => [...window.__reads]')}
+        self.assertIn(('', 'desc'), seen)                                    # the recorder saw the reading view
         self.assertIn(('scenes[].quiz', 'answer'), seen)                  # the recorder saw the quiz being asked
         self.assertIn(('speakers.*', 'name'), seen)
         self.assertLessEqual(seen, allowed)
