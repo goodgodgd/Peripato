@@ -9,7 +9,8 @@ only, settings, a share link's board), and each box that opens over one (the wat
 quiz and end card, the share box, the delete question), must have:
 - no sideways scroll: neither the page nor anything on it is wider than the screen, and no text or button is past its
   side, but for the rows meant to be pushed with a finger (FIND's ROWS);
-- no text cut by the box that holds it, or out of its button (an ellipsis is fine; a $$ formula scrolls in its box);
+- no text or formula cut by the box that holds it, or out of its button (an ellipsis is fine; so is a $$ formula or a
+  row of chips as long as its box can be pushed sideways);
 - no word broken into a column (two or more lines, none wider than about two characters: how "강의" and "공유" came
   out in the top bar, one syllable per line);
 - no label on two lines: the text in a button that holds no sentence (FIND's WRAPS), a top or bottom bar, the controls row, a chip, a pill, a menu or a box's row of buttons fits on one line
@@ -58,7 +59,9 @@ SCREENS = {
 # what is wrong on the page now: [(kind, text, lines)]
 FIND = """() => {
   const SKIP = '#stage, .rstage, .katex, svg, [hidden], script, style';
-  const ROWS = '.chips, .rchips, .eq';                              // meant to be pushed sideways with a finger
+  const ROWS = '.chips, .rchips, .eq';                              // meant to be pushed sideways with a finger,
+  const pushed = e => { for (let r = e.closest(ROWS); r; r = r.parentElement.closest(ROWS))      // and only if they can be
+    if (/auto|scroll/.test(getComputedStyle(r).overflowX)) return r; return null; };
   const WRAPS = '.qo, .pgc, .pli, .card';                          // buttons that hold a sentence or a title
   const out = [], vw = document.documentElement.clientWidth;    // a phone's innerWidth grows with what overflows
   const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
@@ -66,7 +69,7 @@ FIND = """() => {
   const shown = e => { const c = getComputedStyle(e); return c.visibility !== 'hidden' && c.display !== 'none' && e.getClientRects().length; };
   // the watch view and the boxes are position: fixed, so what sticks out of them does not widen the document
   for (const e of document.querySelectorAll('body *')) {
-    if (e.closest(SKIP + ', ' + ROWS) || !shown(e)) continue;
+    if (e.closest(SKIP) || pushed(e) || !shown(e)) continue;
     if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1)
       out.push(['scrolls sideways inside', e.className, e.scrollWidth - e.clientWidth]);
     const q = e.getBoundingClientRect();
@@ -79,6 +82,25 @@ FIND = """() => {
     for (let n; (n = tw.nextNode());) if (n.textContent.trim() && !n.parentElement.closest(SKIP) && shown(n.parentElement)) out.push(...rectsOf(n)); return out; };
   for (const e of document.querySelectorAll('button, .pill, .kind, .shared-tag'))
     if (!e.closest(SKIP + ', ' + WRAPS) && shown(e) && linesOf(textIn(e)) > 1) out.push(['label on two lines', e.textContent.trim().slice(0, 40), linesOf(textIn(e)), e.className]);
+  // up from what is drawn between left and right: nothing may cut it or be narrower than it (a button), up to the screen
+  // itself. A box with an ellipsis may, and then stands for the text; a row that can be pushed sideways ends the walk.
+  const fits = (el, left, right, txt) => {
+    const row = pushed(el);
+    let e = el;
+    for (; e && e !== document.body && e !== row; e = e.parentElement) {
+      const c = getComputedStyle(e), q = e.getBoundingClientRect(), clips = c.overflowX !== 'visible';
+      if (!clips && !e.matches('button, .pill')) continue;
+      if (clips && c.textOverflow === 'ellipsis') { left = Math.max(left, q.left); right = Math.min(right, q.right); }
+      else if (left < q.left - 1 || right > q.right + 1) { out.push(['text cut or out of its box', txt.slice(0, 40), e.className]); return; }
+    }
+    if (e === document.body && (left < -1 || right > vw + 1)) out.push(['text off the screen', txt.slice(0, 40), 0]);
+  };
+  // a formula is one drawing: only its sides count (KaTeX's own boxes inside it are left out)
+  for (const k of document.querySelectorAll('.katex')) {
+    const qs = [...k.querySelectorAll('.katex-html .base')].map(b => b.getBoundingClientRect()).filter(q => q.width);
+    if (!k.parentElement.closest(SKIP) && shown(k) && qs.length)
+      fits(k.parentElement, Math.min(...qs.map(q => q.left)), Math.max(...qs.map(q => q.right)), k.querySelector('annotation')?.textContent || k.textContent);
+  }
   const LABEL = '.rmeta, .rmore > summary, .bar, .topb, .botb, .crow, .ovh, .cfm-b, .qh, .qact, .btns';
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
@@ -88,16 +110,7 @@ FIND = """() => {
     const cs = getComputedStyle(el);
     const rects = rectsOf(n);
     if (!rects.length) continue;
-    // up from the text: nothing may cut it or be narrower than it (a button), up to the screen itself. A box with an
-    // ellipsis may, and then stands for the text; a row pushed sideways ends the walk.
-    let left = Math.min(...rects.map(q => q.left)), right = Math.max(...rects.map(q => q.right)), e = el;
-    for (; e && e !== document.body && !e.matches(ROWS); e = e.parentElement) {
-      const c = getComputedStyle(e), q = e.getBoundingClientRect(), clips = c.overflowX !== 'visible';
-      if (!clips && !e.matches('button, .pill')) continue;
-      if (clips && c.textOverflow === 'ellipsis') { left = Math.max(left, q.left); right = Math.min(right, q.right); }
-      else if (left < q.left - 1 || right > q.right + 1) { out.push(['text cut or out of its box', txt.slice(0, 40), e.className]); break; }
-    }
-    if (e === document.body && (left < -1 || right > vw + 1)) out.push(['text off the screen', txt.slice(0, 40), 0]);
+    fits(el, Math.min(...rects.map(q => q.left)), Math.max(...rects.map(q => q.right)), txt);
     const lines = linesOf(rects);
     if (lines < 2) continue;
     const fs = parseFloat(cs.fontSize);
@@ -107,6 +120,7 @@ FIND = """() => {
   return out;
 }"""
 
+OPEN = "document.querySelectorAll('details').forEach(e => { e.open = true; })"
 SRV = {}
 
 
@@ -200,7 +214,7 @@ class PageLayout(unittest.TestCase):
                 with self.subTest(screen=screen, page=name):
                     pg.goto('about:blank'); pg.goto(url)
                     pg.wait_for_selector(ready, timeout=10000, state='attached')
-                    pg.evaluate("document.querySelectorAll('details').forEach(e => { e.open = true; })")
+                    pg.evaluate(OPEN)
                     pg.wait_for_timeout(300)                     # fonts and fit()
                     self.assertEqual(pg.evaluate(FIND), [])
 
@@ -226,7 +240,7 @@ class PageLayout(unittest.TestCase):
 
     def open_box(self, pg, url, start, ready):
         pg.goto('about:blank'); pg.goto(url)
-        pg.wait_for_function('''() => document.querySelector('.head h1') ||
+        pg.wait_for_function('''() => document.querySelector('.head h1, .rdet') ||
             (document.querySelector('.slide.cur') && document.querySelector('audio').readyState >= 1)''')
         start(pg)
         pg.wait_for_selector(ready, timeout=10000)
@@ -246,6 +260,10 @@ class PageLayout(unittest.TestCase):
         """The check itself: each of these, put on a good page, must be reported on every screen."""
         off = ('sideways scroll', 'scrolls sideways inside', 'off the screen', 'text off the screen', 'text cut or out of its box')
         broken = {None: [('.page { min-width: 1900px }', off[:1])],
+                  'reading': [('.rsum .eq, .rdet .eq { overflow: visible } .eq .katex { font-size: 60px }', off[4:]),
+                              ('.eq { overflow-x: hidden !important } .eq .katex { font-size: 60px }', off[4:]),
+                              ('.rchips { overflow: hidden } .rchips button { min-width: 1900px }', off[2:3]),
+                              ('.rsum p .katex { font-size: 1900px }', off[4:])],
                   'menu': [('.menu button { max-width: 44px }', ('word in a column', 'label on two lines')),
                            ('#bMore { transform: translateX(1900px) }', off[2:3]),
                            ('.menu button { width: 60px; white-space: nowrap }', off[4:])],
@@ -257,12 +275,14 @@ class PageLayout(unittest.TestCase):
                                       ('.settings .head p { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; width: 1900px; margin-left: 1700px }', off[3:4]),
                                       ('.chips button { white-space: normal; height: auto; max-width: 70px }', ('label on two lines', 'word in a column'))]}
         boxes = {b[0]: b[1:] for b in self.boxes()}
+        boxes[None] = (SRV['base'] + '#/s/quant', lambda pg: None, '.head h1')
+        boxes['reading'] = (SRV['base'] + '#/r/ep1', lambda pg: pg.evaluate(OPEN), '.rdet .katex')
         for screen, opt in SCREENS.items():
             ctx = SRV['br'].new_context(**opt)
             self.addCleanup(ctx.close)
             pg = ctx.new_page()
             for box, cases in broken.items():
-                self.open_box(pg, *(boxes[box] if box else (SRV['base'] + '#/s/quant', lambda pg: None, '.head h1')))
+                self.open_box(pg, *boxes[box])
                 for css, kinds in cases:
                     with self.subTest(screen=screen, box=box, css=css):
                         tag = pg.add_style_tag(content=css)
