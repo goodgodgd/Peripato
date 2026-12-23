@@ -55,6 +55,10 @@ class Cuts(unittest.TestCase):
         for db, cut in ((-18, [1.05]), (-22, [])):
             self.assertEqual(self.cuts(tone(1.0, fade=0), tone(0.05, fade=0, level=0.2 * 10 ** (db / 20))), cut, db)
 
+    def test_room_tone_is_no_digital_silence(self):
+        for size, cut in ((8, [1.03]), (9, [])):
+            self.assertEqual(self.cuts(tone(1.03, fade=0), np.full(SR // 5, size / 32768), tone(1.0)), cut, size)
+
     def test_silence_and_nothing(self):
         self.assertEqual(self.cuts(hush(1)), [])
         self.assertEqual(self.cuts(hush(0)), [])
@@ -105,6 +109,7 @@ class SameSound(unittest.TestCase):
     def test_english_words_are_not_judged(self):
         self.same('청크 크기는 손실로 정합니다', 'Chunk 크기는 손실로 정합니다')
         self.same('트랜스포머를 씁니다', 'Transformer를 씁니다')
+        self.same('3D 지도와 2D 지도', '쓰리디 지도와 투디 지도', '3D 지도와 2B 지도')
         self.same('2022년 브이엘맵스는', '2022년 VLMaps는')
         self.same('표 6의 ablation이 말해 줍니다', '표 6의 아블레이션이 말해 줍니다')
 
@@ -117,7 +122,87 @@ class SameSound(unittest.TestCase):
         self.assertEqual(kinds('하나를 고르고 나서 다음을 봅니다', '고르고 나서 다음을 봅니다', '하나를 고르고 나서 봅니다'), [])
 
 
+class Pronounced(unittest.TestCase):
+    """The rules behind sound(), held against words and how they are said (standard pronunciation, 표준발음법)."""
+
+    def same(self, pairs):
+        for p in pairs.split():
+            a, b = p.split('=')
+            with self.subTest(p):
+                self.assertEqual(C.sound(a), C.sound(b))
+                self.assertEqual(len(C.sound(a)), len(a))
+
+    def test_vowels(self):
+        self.same('개=게 얘=예 왜=웨 외=웨 둬=더 의=에')
+
+    def test_final_consonants(self):
+        self.same('밖=박 넋=넉 닭=닥 부엌=부억 앉=안 많=만 삶=삼 넓=널 곬=골 핥=할 싫=실 없=업 읊=읍 앞=압 옷=옫 있=읻 낮=낟 꽃=꼳 밭=받 좋=조')
+
+    def test_a_final_consonant_moves_to_the_vowel_after_it(self):
+        self.same('국이=구기 밖을=바끌 넋이=넉시 안에=아네 앉아=안자 많아=마나 곧이=고디 물이=무리 닭을=달글 삶이=살미 넓은=널븐 곬이=골시 '
+                  '핥은=할튼 읊은=을픈 싫은=시른 밤에=바메 입이=이비 없이=업시 옷이=오시 있어=이써 낮에=나제 꽃이=꼬치 부엌에=부어케 밭에=바테 '
+                  '앞에=아페 좋은=조은')
+        self.assertNotEqual(C.sound('강이'), C.sound('가이'))       # ㅇ stays
+
+    def test_near_sounds(self):
+        for p in '까=가 따=다 빠=바 싸=사 짜=자'.split():
+            self.assertEqual(C.jamo(p[0]), C.jamo(p[2]), p)
+        self.assertNotEqual(C.jamo('초'), C.jamo('조'))
+        self.assertEqual(C.alike(C.sound('회귀'), '에기'), 1)
+        self.assertLess(C.alike('회귀', '사과'), C.UNLIKE)
+
+
+class Numbers(unittest.TestCase):
+    """The ways a written number is said."""
+
+    def test_sino_korean(self):
+        for n, said in ((0, '영'), (10, '십'), (21, '이십일'), (110, '백십'), (1000, '천'), (1111, '천백십일'), (2020, '이천이십'),
+                        (10 ** 4, '만'), (10 ** 5, '십만'), (21 * 10 ** 4, '이십일만'), (12 * 10 ** 4 + 5, '십이만오'),
+                        (10 ** 8, '일억'), (10 ** 8 + 10 ** 4, '일억만'), (3 * 10 ** 12, '삼조')):
+            self.assertEqual(C.sino(n), said, n)
+
+    def test_other_ways(self):
+        def ways(n):
+            return C.number_readings(n)
+        for n, some in (('12', '십이 일십이 열둘 열두 일이'), ('20', '이십 스물 스무'), ('5', '오 다섯 파이브'), ('10', '십 열 텐'),
+                        ('99', '구십구 아흔아홉'), ('110', '백십 일백십 원텐'), ('360', '삼백육십 쓰리식스티 삼육공'), ('60', '식스티'),
+                        ('990', '나인나인티'), ('0.5', '영점오 공점오'), ('1.05', '일점영오')):
+            self.assertLessEqual(set(some.split()), set(ways(n)), n)
+        self.assertEqual([w for w in ways('2') + ways('30') if w.startswith('일')], [])
+        self.assertEqual(ways('1').count('일'), 1)
+        self.assertNotIn('일일', ways('1'))
+        self.assertEqual(ways('100')[:2], ['백', '일백'])
+        self.assertEqual(len(ways('0')), 3)                     # 영, 제로, 공
+        self.assertEqual(len(ways('1000')), 4)                  # 천, 일천, 일영영영, 일공공공
+        self.assertEqual(ways('1' * 16)[0], C.sino(int('1' * 16)))
+        self.assertEqual(ways('1' * 17), ['일' * 17])           # an id: read digit by digit
+
+
 class OtherSound(unittest.TestCase):
+    def test_from_two_letters_missing_and_three_added(self):
+        say = '가나다라마바사아자차카타파하'
+        for heard, found in (('가나다라마아자차카타파하', ['missing']), ('가나다라마바아자차카타파하', []),
+                             ('가나다라마바사구누두아자차카타파하', ['extra']), ('가나다라마바사구누아자차카타파하', [])):
+            self.assertEqual(kinds(say, heard, heard), found, heard)
+        self.assertEqual(kinds('사과 20개', '사과 개', '사과 개'), ['missing', 'number'])
+
+    def test_a_word_is_other_from_two_letters(self):
+        self.assertEqual(kinds('나는 바다로 간다', '나는 고구로 간다', '나는 고구로 간다'), ['word'])
+        self.assertEqual(kinds('나는 바다로 간다', '나는 구다로 간다', '나는 구다로 간다'), [])
+
+    def test_added_at_almost_the_same_place_is_added(self):
+        say = '가나다라마바사아자차카타파하'
+        self.assertEqual(kinds(say, '가나다라마구누두바사아자차카타파하', '가나다라마바사구누두아자차카타파하'), ['extra'])
+        self.assertEqual(kinds(say, '가나구누두다라마바사아자차카타파하', '가나다라마바사아자차카구누두타파하'), [])
+
+    def test_a_long_line(self):
+        words = '이 가는 데 하고 나니 그 말이 다시 나와서 하나 더 보고 가는 길이 이어지는데 '
+        say = words * 5 + '팩터 316개를 모았다 ' + words * 3
+        heard = say.replace('316', '306')
+        found = C.compare(say, [heard, heard])
+        self.assertEqual([(p['kind'], p['say'], p['heard']) for p in found],
+                         [('number', '는데팩터[삼백십육]개를모았', ['는데팩터[삼백육]개를모았'] * 2)])
+
     def test_words_left_out(self):
         say = '루프 클로저를 더했는데 하나는 고전식입니다'
         self.assertIn('missing', kinds(say, '루프 하나는 고전식입니다', '룩 하나는 고전식입니다'))
@@ -136,7 +221,7 @@ class OtherSound(unittest.TestCase):
 
     def test_a_one_is_silent_only_in_front_of_a_unit_of_ten(self):
         self.assertIn('number', kinds('기준 1초 기다립니다', '기준 초 기다립니다', '기준 초 기다립니다'))
-        self.assertEqual(kinds('1만 명', '만 명', '만 명'), [])
+        self.assertEqual(kinds('약 1만개', '약 만개', '약 만개'), [])
 
     def test_the_place_is_the_same_when_the_recognisers_write_a_word_before_it_in_other_ways(self):
         # the first writes the letters out, the second does not: its text is five letters shorter up to the error
@@ -159,8 +244,14 @@ class OtherSound(unittest.TestCase):
     def test_the_report_shows_the_place(self):
         p = C.compare('팩터 316개를 모았다', ['팩터 306개를 모았다'] * 2)
         self.assertEqual([(x['kind'], len(x['heard'])) for x in p], [('number', 2)])
-        self.assertRegex(p[0]['say'], r'\[삼백십육\]')
-        self.assertRegex(p[0]['heard'][0], r'\[삼백육\]')
+        self.assertEqual((p[0]['say'], p[0]['heard'][0]), ('팩터[삼백십육]개를모았', '팩터[삼백육]개를모았'))
+        for say, heard, shown in (
+                ('하나를 고르고 나서 다음을 봅니다', '고르고 나서 다음을 봅니다', ('[하나를]고르고나', '[]고르고나')),
+                ('고르고 나서 봅니다', '고르고 나서', ('르고나서[봅니다]', '르고나서[]')),
+                ('이 시그마 위로 간다', '이 스테스 위로 간다', ('이[시그마]위로간다', '이[스테스]위로간다')),
+                ('모은 팩터 개를 본다', '모은 팩터 3개를 본다', ('모은팩[터개]를본다', '모은팩[터삼개]를본다'))):
+            p = C.compare(say, [heard] * 2)
+            self.assertEqual((p[0]['say'], p[0]['heard'][0]), shown)
 
 
 class Hear(unittest.TestCase):
@@ -333,6 +424,7 @@ class Packaging(unittest.TestCase):
         self.assertEqual(len(L['scenes'][0]['lines']), 3)
         self.assertEqual([f.name for f in self.wav().parent.glob('*.take*')], [])
         self.assertIn('speaking s01#2 again (seed 2000)', self.out.getvalue())
+        self.assertIn('2 new lines heard, 1 spoken again, 0 failed', self.out.getvalue())
         self.package(s)
         self.assertEqual(len(s.made), 4)                        # nothing left to do
 
@@ -443,6 +535,8 @@ class Packaging(unittest.TestCase):
         self.package(s, check=False)
         for f in self.wav().parent.glob('*.check.json'):
             f.unlink()
+        self.package(s, check=False)
+        self.assertIn('새로 합성한 0줄', self.out.getvalue())       # they are not new
         s.off = True
         self.package(s)                                          # no recogniser is needed either
         self.assertEqual((s.heard, len(s.made)), ([], 2))
@@ -455,6 +549,21 @@ class Packaging(unittest.TestCase):
         self.wav().write_bytes(s.synth_raw('ming', 'v01', BAD, seed=77))
         self.package(s)
         self.assertEqual(len(s.heard), n + 2)
+
+    def test_every_line_of_a_long_lesson_is_heard(self):
+        self.lesson(['%s번째 줄입니다.' % C.sino(n) for n in range(1, 44)])
+        s = Studio()
+        self.package(s)
+        self.assertEqual(len(s.heard), 43 * 2)
+        self.assertIn('43 new lines heard, 0 spoken again, 0 failed', self.out.getvalue())
+
+    def test_a_broken_record_means_hearing_the_line_again(self):
+        s = Studio()
+        self.package(s)
+        C.record(self.wav()).write_text('{"sha": ', encoding='utf-8')
+        s.heard.clear()
+        self.package(s)
+        self.assertEqual(len(s.heard), 2)
 
     def test_records_and_takes_of_lines_the_script_dropped_go(self):
         s = Studio(lambda t, seed: t if t != BAD or seed else WRONG)
@@ -485,7 +594,7 @@ class Packaging(unittest.TestCase):
             lessontool.lint(self.d)
         for c in 'σ≤':
             self.assertIn("s01 line 1: the sign '%s' has no reading" % c, self.out.getvalue())
-        self.assertEqual(lessontool.unread('가나 "다", 3.5%~4 · keep_tile… (라)!?'), [])
+        self.assertEqual(lessontool.unread('가나 "다", 3.5%~4 · keep_tile… (라)!? 힣ㄱㅣ'), [])
 
 
 class Revoice(unittest.TestCase):
