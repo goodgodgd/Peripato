@@ -225,6 +225,12 @@ class OtherSound(unittest.TestCase):
         heard = say.replace('바다로', '구숙히').replace('토끼가', '우산의')
         self.assertEqual([p['say'] for p in C.compare(say, [heard] * 2)], ['어지는데[바다로]가는데토', '로가는데[토끼가]이가는데'])
 
+    def test_one_of_two_like_words_left_out(self):
+        self.assertEqual(kinds('값을 하나씩 하나씩 넣습니다', '값을 하나씩 넣습니다', '값을 하나씩 넷습니다'), ['missing'])
+        self.assertEqual(kinds('네. 대신 이 기록이 촘촘합니다', '네. 이 기록이 촘촘합니다', '네 이 기록이 촘촘합니다'), ['missing'])
+        for a in ('플러스 폴러스 씨입니다', '폴러스 플러스 씨입니다'):
+            self.assertEqual(kinds('씨 플러스 플러스 플러스 씨입니다', '씨 ' + a, '씨 플러스 플러스 씨입니다'), ['missing'], a)
+
     def test_words_left_out_beside_an_english_word(self):
         for say, heard in (('트랜스포머 인코더를 씁니다', 'Transformer를 씁니다'),
                            ('이것은 트랜스포머 때문이 아니라 데이터 때문입니다', '이것은 Transformer 데이터 때문입니다'),
@@ -263,12 +269,24 @@ class OtherSound(unittest.TestCase):
         self.assertIn('number', kinds('0개 실행', '번개 실행', '번개 실행'))
         self.assertIn('number', kinds('버전 1.2.3', '버전 1.23', '버전 1.23'))
 
+    def test_a_minus(self):
+        self.assertEqual(kinds('값은 -5입니다', '값은 마이너스 5입니다', '값은 -5입니다'), [])
+        self.assertEqual(kinds('값은 마이너스 5입니다', '값은 −5입니다', '값은 -5입니다'), [])
+        self.assertIn('missing', kinds('값은 -5입니다', '값은 5입니다', '값은 5입니다'))
+        self.assertEqual(kinds('2-3장', '이 삼장', '2-3장'), [])
+
     def test_a_number_written_in_hangul(self):
         for heard in (('세 번째 방법입니다',) * 2, ('3번째 방법입니다', '세 번째 방법입니다'), ('세번째 방법입니다', '세 번째 방법입니다')):
             self.assertEqual(kinds('두 번째 방법입니다', *heard), ['number'], heard)
+        for say, other in (('셋째, 설정입니다', '둘째, 설정입니다'), ('위치를 둘로 나눕니다', '위치를 셋으로 나눕니다'), ('수백 번', '수천 번'),
+                           ('백 번 돌립니다', '천 번 돌립니다'), ('삼 단계입니다', '사 단계입니다'), ('서너 개', '두세 개'),
+                           ('곳은 셋뿐입니다', '곳은 둘뿐입니다')):
+            self.assertIn('number', kinds(say, other, other), say)
         self.assertEqual(kinds('사과 열두 개를', '사과 열세 개를', '사과 열세개를'), ['number'])
         self.assertEqual(kinds('보는 곳은 셋뿐입니다', '보는 곳은 세 뿐입니다', '보는 곳은 셋뿐입니다'), [])
         self.assertEqual(kinds('이미지 열 장이 한계였습니다', '이미지 10장이 한 개였습니다', '이미지 열 장이 한계였습니다'), [])
+        self.assertEqual(kinds('이유는 넷 가운데', '이유는 내 가운데', '이유는 내 가운데'), [])        # and no other number
+        self.assertEqual(kinds('사과 열두 개를', '사과 열 개를', '사과 열 개를'), ['number'])
         self.assertEqual(kinds('지난 편의 이야기', '지난 편이 이야기', '지난 편이 이야기'), [])     # one letter, no number
 
     def test_a_one_is_silent_only_in_front_of_a_unit_of_ten(self):

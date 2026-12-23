@@ -136,33 +136,36 @@ STOPS = 'p t k b d g c ck tt pp'.split()                # after a vowel they clo
 TOKEN = re.compile(r'\d+(?:\.\d+)*|[a-z]+|[가-힣]|[α-ω]|[%s]' % re.escape(''.join(SIGNS)))
 
 
-COUNTED = re.compile('(첫|(열|스물|스무|서른|마흔|쉰)(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉)'
-                     '((번|개|편|가지|명|배|줄|장|대|단계|시간|달|살|곳|층|쪽|점|칸|사람|걸음|군데)[가-힣]*)?')     # 두, 세번째, 열두 개
-ALONE = {'한': '하나', '두': '둘', '세': '셋', '네': '넷'}       # 셋뿐 is also written 세 뿐
+COUNTED = re.compile('(첫|(열|스물|스무|서른|마흔|쉰)(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|두세|서너|'
+                     '수?[십백천만]|[삼사오육칠팔구])'
+                     '((번|개|편|가지|명|배|줄|장|대|단계|시간|달|살|곳|층|쪽|점|칸|사람|걸음|군데)[가-힣]*)?'     # 두, 세번째, 수백 번
+                     '|(첫|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열)째[가-힣]*|(하나|둘|셋|넷|수[십백천만])([가-힣]{0,2}|뿐[가-힣]*)')       # 셋째로, 둘로
+
+
+DIGITS, HANGUL = 2, 1       # how a number is written
 
 
 def parts(text):
-    """The text as [(readings, is a number, is Latin)], most likely reading first. A number takes the word it is
+    """The text as [(readings, DIGITS | HANGUL | 0, is Latin)], most likely reading first. A number takes the word it is
     written with (63미터, 4편은, 두 번째) along as number: the wrong unit changes the meaning as much as the wrong value."""
     t = re.sub('(?<=[a-z][a-z])(?=[A-Z])', '|', text)       # StreamVGGT: a word and letters
+    t = re.sub(r'(?<!\S)[-−](?=\d)', '마이너스', t)
     t = re.sub(r'(?<=\d),(?=\d{3})', '', t.lower().replace('ς', 'σ').replace('µ', 'μ'))
     t = re.sub(r'(?<=\d)\s+(?=(?:%s)(?![a-z]))' % '|'.join(UNITS), '', t)       # 10 kg = 10kg
     out = []
     for word in t.split():
         toks = TOKEN.findall(word)
-        counted = COUNTED.fullmatch(''.join(toks)) is not None
-        num = counted or re.search(r'\d', word) is not None
+        num = DIGITS if re.search(r'\d', word) else HANGUL if COUNTED.fullmatch(''.join(toks)) else 0
         for k, tok in enumerate(toks):
             if tok[0].isdigit():
                 bare = [''] if tok == '1' and toks[k + 1:k + 2] and toks[k + 1] in '십백천만' else []
-                out.append((number_readings(tok) + bare, True, False))      # 1만, 1천: also said without the one
+                out.append((number_readings(tok) + bare, num, False))      # 1만, 1천: also said without the one
             elif tok.isascii() and tok.isalpha():
                 spelled = [''.join(LETTERS[c] for c in tok)] if len(tok) < 7 or not re.search('[aeiou]', tok) else []
                 unit = [UNITS[tok], SHORT.sub('', UNITS[tok])] if k and toks[k - 1][0].isdigit() and tok in UNITS else []
-                out.append((unit + [tok] + spelled, num and bool(unit), True))
+                out.append((unit + [tok] + spelled, num if unit else 0, True))
             else:
-                alone = [ALONE[tok]] if counted and k == 0 and tok in ALONE else []
-                out.append(([GREEK.get(tok) or SIGNS.get(tok, tok)] + alone, num, False))
+                out.append(([GREEK.get(tok) or SIGNS.get(tok, tok)], num, False))
     return out
 
 
@@ -181,6 +184,8 @@ def sound(s):
     for x, y in zip(syl, syl[1:]):
         if isinstance(x, list) and isinstance(y, list) and y[0] == 11 and x[2] in CARRY:
             x[2], y[0] = CARRY[x[2]]
+        elif isinstance(x, list) and isinstance(y, list) and y[0] in PLAIN and FINAL.get(x[2], x[2]) == 7:
+            x[2] = 0        # 셋뿐 = 세 뿐
     for x in syl:
         if isinstance(x, list) and x[1] == 7 and x[0] != 11:        # 한계 = 한 개
             x[1] = 5
@@ -211,7 +216,7 @@ def alike(a, b):
 
 
 class Reading:
-    """A text written out as it is said: letters, and per letter whether it belongs to a number or is Latin, how much of a
+    """A text written out as it is said: letters, and per letter whether it belongs to a number, whether it is Latin, how much of a
     syllable it is, and its places: where it stands when every part has its first reading. Two readings of one text differ in length (100:
     백, 일백), so letters are compared by place; a letter of a part with several readings has all places of the part."""
 
@@ -283,11 +288,17 @@ def compare(say, heard):
             latin = any(b.latin[k:m]) or any(a.latin[i:j])
             more = b.size(k, m) - a.size(i, j)
             if -more >= LOST:
-                got['missing'] |= here
+                lo, hi = i, j
+                while lo > 0 and a.sound[lo - 1] == a.sound[lo - 1 + j - i]:
+                    lo -= 1
+                while hi < len(a.sound) and a.sound[hi] == a.sound[hi - (j - i)]:
+                    hi += 1
+                got['missing'] |= a.at(lo, hi)      # one of two like words (하나씩 하나씩): either may be the lost one
             if more >= ADDED:       # words said twice: one text has them added before the script's, the other after
                 got['extra'] |= a.at(max(0, i - (m - k)), j + (m - k))
-            if (any(a.num[i:j]) or any(b.num[k:m])) and jamo(a.sound[i:j]) != jamo(b.sound[k:m]):
-                got['number'] |= here
+            x, y = max(a.num[i:j], default=HANGUL), max(b.num[k:m], default=HANGUL)
+            if (DIGITS in (x, y) or x and y) and jamo(a.sound[i:j]) != jamo(b.sound[k:m]):
+                got['number'] |= here       # in hangul only another number, or none: other words sound like 넷, 백, 한
             if tag == 'replace' and j - i > 1 and not latin and alike(a.sound[i:j], b.sound[k:m]) < UNLIKE:
                 got['word'] |= here
         found.append(got)
