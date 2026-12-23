@@ -301,6 +301,25 @@ class OtherSound(unittest.TestCase):
         self.assertEqual(kinds('사과 열두 개를', '사과 열 개를', '사과 열 개를'), ['number'])
         self.assertEqual(kinds('지난 편의 이야기', '지난 편이 이야기', '지난 편이 이야기'), [])     # one letter, no number
 
+    def test_a_number_written_in_hangul_with_an_ending(self):
+        # every ending the scripts up to 2026-12-23 write onto such a number, and a few more
+        for say, other in (('순서는 셋입니다', '순서는 넷입니다'), ('답은 하나입니다', '답은 둘입니다'), ('방법은 둘이었습니다', '방법은 셋이었습니다'),
+                           ('까닭은 하나였습니다', '까닭은 둘이었습니다'), ('까닭은 셋이겠네요', '까닭은 넷이겠네요'), ('그럼 셋이나요', '그럼 넷이나요'),
+                           ('답은 하나여야겠네요', '답은 둘이어야겠네요'), ('하나짜리인지', '셋짜리인지'), ('값은 다섯뿐이면', '값은 여섯뿐이면'),
+                           ('카드 다섯을 봅니다', '카드 여섯을 봅니다'), ('일곱은 남습니다', '여덟은 남습니다'), ('여섯으로 나눕니다', '다섯으로 나눕니다'),
+                           ('일곱이면 됩니다', '여덟이면 됩니다'), ('모두 아홉입니다', '모두 열입니다'), ('모두 열입니다', '모두 아홉입니다'),
+                           ('다섯째로 봅니다', '여섯째로 봅니다'), ('모두 열둘입니다', '모두 열셋입니다'), ('모두 스물하나였습니다', '모두 스물둘이었습니다'),
+                           ('셋보다는 많다', '넷보다는 많다'), ('셋이거든요', '넷이거든요')):
+            for x, y in ((say, other), (other, say)):
+                self.assertEqual(kinds(x, y, y), ['number'], (x, y))
+                self.assertEqual(kinds(x, x, y), [], (x, y))        # one recogniser alone
+        for say, *heard in (('순서는 셋입니다', '순서는 3입니다', '순서는 셋 입니다'), ('카드 다섯을 봅니다', '카드 5를 봅니다', '카드 다섯 을 봅니다'),
+                            ('모두 열둘입니다', '모두 12입니다', '모두 열 둘입니다'),
+                            ('순서는 셋입니다', '순서는 세집니다', '순서는 세집니다'),                    # mumbled, and no other number
+                            ('넷블래드의 값', '넷플래드의 값', '넷플래드의 값'), ('벽을 둘러싼 길', '벽을 둘러산 길', '벽을 둘러산 길'),   # words, no numbers
+                            ('문이 열립니다', '문이 열닙니다', '문이 열닙니다'), ('문을 열어서 봅니다', '문을 열러서 봅니다', '문을 열러서 봅니다')):
+            self.assertEqual(kinds(say, *heard), [], say)
+
     def test_another_number_that_one_recogniser_writes_in_hangul(self):
         for say, *heard in (('오차가 10% 미만', '오차가 20% 미만', '오차가 이십 퍼센트 미만'), ('100장을 봅니다', '800장을 봅니다', '팔백 장을 봅니다'),
                             ('2015년에 나왔다', '2035년에 나왔다', '이천삼십오년에 나왔다'), ('약 30초', '약 38초', '약 삼십팔 초'),
