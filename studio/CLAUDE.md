@@ -43,7 +43,7 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
    **동시에**(새 지식이 필요한 강의만. 사용자가 직접 만든 시스템 강의는 생략하고 `index.json`에 이유를 남긴다) `youtube-research`로 유튜브 조사용 Claude 세션(`claude -p --model sonnet`)을 백그라운드로 띄워 `sources/youtube_research.json`을 받는다. 유튜브는 설명 순서·비유·오해·시각화 아이디어의 참고일 뿐, 사실·수치의 근거가 아니다.
 2. `notes.md` — 핵심 주장·방법·한계(수치는 표·절 번호와 함께) + "유튜브 참고" 절(조사했을 때만. 받아들인 것과 안 받아들인 것, 이유).
 3. `arch.json` — 모델 구조 (논문·코드가 있을 때, `arch-diagram`).
-4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다.
+4. `glossary.json` — 용어와 읽는 법 (`{"PPO": "피피오"}`). TTS가 이것으로 치환한다. 소리로 읽을 기호(σ, ≤, →)도 읽는 법을 넣는다. 없으면 포장이 거절한다.
 5. `outline.json` — 학습 목표, `theme`(`theme-templates` 1절), 장면 목록(장면마다 핵심 메시지 1개·`pattern`(concept-viz 번호)·`motion`(움직임 처방 id, 개념 장면은 필수)·`template`·출처), 예상 길이, `warnings`(유튜브 조사 실패 등), `session`(이 강의를 쓰는 Claude 세션 id. `lesson.py init`이 적어 두니 outline.json을 새로 쓸 때도 지우지 않는다. 다른 세션이 이어 받으면 그 세션의 `$CLAUDE_CODE_SESSION_ID`로 바꾼다. 포장기가 `lesson.json`에 옮겨, 질문이 이 세션으로 돌아갈 수 있다). **여기서 멈추고 승인을 받는다** (서버가 `--json-schema`로 받아 웹 앱에 보여 준다).
 6. `scenes/sNN/script.json` — 2인 대본 (`dialogue-script`). 꼭 기억할 내용이 있는 페이지에만 `takeaway`(한 줄 요약)를, 개념 2–4페이지마다 `quiz`(터치 객관식)를 더한다 (`recall-aids`). 모든 페이지에 넣지 않는다.
    **사용자와 직접 일하는 세션에서는 대본 초안까지 쓰고 여기서 멈춘다.** 편수, 편마다 제목·다루는 질문·예상 길이(대본 글자 수 ÷ 초당 약 7.7자), 전체 길이, 장면마다 `motion` 한 줄 요약을 보고하고, 답을 받은 뒤 7번부터 한다. 편수와 전체 길이는 사용자가 정한다.
@@ -52,7 +52,11 @@ atelier/YYYY.MM.DD_<시리즈 id>/      날짜는 만들기 시작한 날, id는
 8. `reading.json` — 읽기 자료 (`reading-notes`). 유형에 상관없이 **편마다** 쓴다. 모든 장면의 요약과 상세 해설(강의에서 빠진 기호 뜻·유도·가정·숫자 예시·흔한 오해)이다. 대본이 승인된 뒤, 포장 전에 쓰고 승인을 따로 받지 않는다. 장면(7번)과 동시에 써도 된다.
 9. 검수 — `python3 /home/ian/work/Peripato/studio/tools/lesson.py check|lint|shots episodes/NN` (CLEAN까지. `check`는 `reading.json`의 장면 id·꼴·수식도 보고, 없으면 경고한다), 큐 시점 스크린샷을 직접 보고, 원문·코드 대조. 결과는 `review.md` ("새 템플릿" 절 포함).
 음성 합성과 패키징은 포장 도구(`peripato.package`)가 한다. 대본에 화자와 큐만 정확히 적으면 된다.
-포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `reading.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·reading·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`, id는 편의 `outline.json` `id`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 atelier에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 atelier에만 남는다.
+포장은 새로 합성한 줄마다 소리가 대본대로인지 검사한다(끊김, 빠진 말, 되풀이, 다른 숫자. SPEC.html 5.3 "소리 검사"). 걸린 줄은 스스로 다시 합성하고, 고른 소리는 편 폴더의 `voice_takes.json`에 남긴다(지우지 않는다). 그래도 통과 못 한 줄이 있으면 **올리지 않고** 장면·줄·대본·들린 말을 찍고 멈춘다. 이때 할 일:
+- 들린 말이 대본과 정말 다르면 `glossary.json`의 읽기나 대본을 고치고(대본은 사용자가 승인한 글이므로 뜻을 바꾸지 않는다) 다시 포장한다.
+- 소리는 맞는데 걸린 것 같으면 스스로 넘기지 말고, 소리 파일 경로와 함께 사용자에게 들어 봐 달라고 한다. 괜찮다고 하면 같은 명령에 `--voice-ok s03#4`(장면#줄, 줄은 0부터)를 붙인다.
+- 인식기가 꺼져 있다고 멈추면 켜고 다시 돌린다. `--no-voice-check`는 사용자가 검사 없이 올리라고 했을 때만 쓴다.
+포장이 끝나면 도구가 웹 앱에 필요한 파일만(`outline.json`, `glossary.json`, `reading.json`, `voice_takes.json`, `scenes/`, `build/`의 lesson.json·audio.m4a·thumbs·reading·tts) `data/lessons/<id>/`로 복사한다 (`lesson.py publish`, id는 편의 `outline.json` `id`). 그곳은 배포 사본이라 직접 고치지 않는다. 고칠 때는 atelier에서 고치고 다시 포장한다. `sources/`·`notes.md`·`review.md`는 atelier에만 남는다.
 
 ## 4. 어디서나 지키는 것
 

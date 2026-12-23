@@ -120,7 +120,7 @@ Peripato/
 │   ├── assets/        #   공통 플레이어 엔진(player.js)·스타일(peripato.css)
 │   └── themes/        #   장면 테마: 원천 테마 4개 × 템플릿 목록 하나(모든 강의 유형이 같이 씀) = 덱 4개 (index.html, README.md, 템플릿 목록 TEMPLATES.md). 덱은 build.py가 src/templates.html에서 만드는 생성물이라 git 제외
 ├── server/            # FastAPI 서버 (server/.venv, git 제외)
-│   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voices.py
+│   ├── peripato/      #   app.py(웹 앱·API), package.py(TTS→오디오 한 트랙·lesson.json·썸네일), voicecheck.py(포장할 때 소리 검사), voices.py
 │   └── tts/           #   추가 TTS 엔진 (engines.json, run.sh). 배포 사본 설치: sh server/setup.sh (pip, server/.venv). 개발 실행: cd server && ../.venv/bin/uvicorn peripato.app:app --host 127.0.0.1 --port 8791. 상시 실행은 Murmur 앱 서비스 murmur-app-ian-peripato(배포 사본, 포트 8790)
 ├── studio/            # 서버의 Claude Code가 작업하는 공간의 템플릿
 │   ├── CLAUDE.md      #   강의 작성 규칙 (생성용 Claude가 읽음)
@@ -143,6 +143,7 @@ Peripato/
 - 강의 폴더는 강의(시리즈) 단위로 `atelier/YYYY.MM.DD_<시리즈 id>/`에 만들고, 편은 그 안의 `episodes/NN/`이다 (`studio/tools/lesson.py init`, 날짜는 시작한 날, id는 영문 소문자와 하이픈). 한 편짜리도 `episodes/01/`이다. 논문·자료는 **가급적 원문 PDF를 `sources/pdf/`에 받아 그것을 바탕으로** 작업한다. 포장(`peripato.package`)이 끝나면 재생에 필요한 파일만 `data/lessons/<id>/`로 복사된다(`lesson.py publish`). `data/lessons/`는 배포 사본이라 직접 고치지 않는다.
 - 강의(시리즈 포함)를 만들 때는 **구성과 대본 초안까지만** 만들고 멈춘다. 사용자에게 편수, 편마다 제목·다루는 질문·예상 길이, 전체 길이, 장면마다 움직임 요약을 보고하고, 답을 받은 뒤에 장면(`scene.html`), 읽기 자료(`reading.json`, `reading-notes` 스킬, 편마다 항상), 음성 합성·포장을 시작한다. 예외로 대표 장면 1–2개는 먼저 만들어 움직임 시트(`lesson.py strip`)를 보고에 붙인다.
 - 편수와 전체 길이는 사용자가 정한다. 다른 세션(COS 등)이 "편수와 구성은 네가 정한다"고 맡긴 일도 같다. 보고와 질문은 그 세션을 거쳐 사용자에게 보낸다.
+- 포장은 새로 합성한 줄의 소리를 대본과 대조하고, 스스로 다시 합성해도 통과 못 한 줄이 있으면 올리지 않는다(SPEC.html 5.3 "소리 검사"). 넘기는 것(`--voice-ok`)은 사용자가 소리를 듣고 정한다. 고른 소리의 기록 `voice_takes.json`은 편 폴더에 두고 지우지 않는다.
 - 예상 길이는 대본 글자 수로 잰다. 지금 목소리로는 초당 약 7.7자다 (장면 사이 간격 포함, 2026-12-04에 두 편으로 잰 값).
 
 ### 작업 규칙 (에이전트용)

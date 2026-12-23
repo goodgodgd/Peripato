@@ -89,15 +89,24 @@ class SameSound(unittest.TestCase):
         self.same('0.5미터입니다', '0.5m입니다')
         self.same('53%입니다', '53퍼센트입니다', '오십삼 퍼센트입니다')
         self.same('씨 플러스 플러스', 'C++')
+        self.same('무게는 10킬로그램입니다', '무게는 10 kg입니다', '무게는 10kg입니다')
+        self.same('버전 1.2.3', '버전 일점이점삼')
+        self.same('오차는 3.36센티로 줄었다', '오차는 3.36cm로 줄었다')
+        self.same('메모리 팔 기가', '메모리 8GB', '메모리 8기가')
+        self.same('미프너프 쓰리 식스티는', '미프너프 360는')
 
     def test_homophones(self):
         self.same('일을 맡는 사람의 값', '일을 맞는 사람에 갑')
         self.same('공리 밖입니다', '공리 바낍니다')
         self.same('둘의 합의', '둘의 하비')
+        self.same('3일짜리 전략', '3일자리 전략')
+        self.same('짧은 평균회귀는 매일', '짧은 평균에기는 매일', '짧은 평균의기는 매일')
 
     def test_english_words_are_not_judged(self):
         self.same('청크 크기는 손실로 정합니다', 'Chunk 크기는 손실로 정합니다')
         self.same('트랜스포머를 씁니다', 'Transformer를 씁니다')
+        self.same('2022년 브이엘맵스는', '2022년 VLMaps는')
+        self.same('표 6의 ablation이 말해 줍니다', '표 6의 아블레이션이 말해 줍니다')
 
     def test_one_recogniser_alone_does_not_count(self):
         say = '루프 클로저를 더했는데 하나는 고전식입니다'
@@ -123,9 +132,22 @@ class OtherSound(unittest.TestCase):
         self.assertIn('number', kinds('팩터 316개를 모았다', '팩터 306개를 모았다', '팩터 삼백육개를 모았다'))
         self.assertIn('number', kinds('4편은 백테스트', '이 편은 백테스트', '2편은 백테스트'))
         self.assertIn('number', kinds('0개 실행', '번개 실행', '번개 실행'))
+        self.assertIn('number', kinds('버전 1.2.3', '버전 1.23', '버전 1.23'))
+
+    def test_a_one_is_silent_only_in_front_of_a_unit_of_ten(self):
+        self.assertIn('number', kinds('기준 1초 기다립니다', '기준 초 기다립니다', '기준 초 기다립니다'))
+        self.assertEqual(kinds('1만 명', '만 명', '만 명'), [])
+
+    def test_the_place_is_the_same_when_the_recognisers_write_a_word_before_it_in_other_ways(self):
+        # the first writes the letters out, the second does not: its text is five letters shorter up to the error
+        say = 'PPO와 SfM을 100번 돌려서 316개를 모았다'
+        self.assertIn('number', kinds(say, '피피오와 에스에프엠을 백 번 돌려서 306개를 모았다', 'PPO와 SfM을 일백 번 돌려서 306개를 모았다'))
+        say = 'PPO와 SfM을 100번 돌리고 루프 클로저를 더한다'
+        self.assertIn('missing', kinds(say, '피피오와 에스에프엠을 백 번 돌리고 루프 더한다', 'PPO와 SfM을 일백 번 돌리고 루프 더한다'))
 
     def test_the_other_unit(self):
         self.assertIn('number', kinds('높이 63미터', '높이 63리터', '높이 63리터'))
+        self.assertIn('number', kinds('약 3초입니다', '약 3조입니다', '약 3조입니다'))
 
     def test_the_other_word(self):
         self.assertIn('word', kinds('이 시그마 위로', '이 스테스 위로', '이 스테스 위로'))
@@ -137,21 +159,24 @@ class OtherSound(unittest.TestCase):
     def test_the_report_shows_the_place(self):
         p = C.compare('팩터 316개를 모았다', ['팩터 306개를 모았다'] * 2)
         self.assertEqual([(x['kind'], len(x['heard'])) for x in p], [('number', 2)])
-        self.assertRegex(p[0]['say'], r'삼.*\[.*십.*\]')
-        self.assertRegex(p[0]['heard'][0], r'삼.*\[[^십]*\]')
+        self.assertRegex(p[0]['say'], r'\[삼백십육\]')
+        self.assertRegex(p[0]['heard'][0], r'\[삼백육\]')
 
 
 class Hear(unittest.TestCase):
     """The request the Murmur STT services get, and a service that is down."""
 
-    def serve(self, status, body):
-        seen = []
+    def serve(self, status, body, first=()):
+        """A recogniser that answers with the statuses in `first`, then always with status and body."""
+        seen, first = [], list(first)
+        waits = mock.patch.object(C, 'WAITS', (0, 0))
+        waits.start(); self.addCleanup(waits.stop)
 
         class H(http.server.BaseHTTPRequestHandler):
             def reply(self):
                 seen.append((self.path, self.headers.get('content-type', ''),
                              self.rfile.read(int(self.headers.get('content-length') or 0))))
-                self.send_response(status); self.end_headers(); self.wfile.write(body)
+                self.send_response(first.pop(0) if first else status); self.end_headers(); self.wfile.write(body)
             do_GET = do_POST = reply
 
             def log_message(self, *a):
@@ -180,6 +205,18 @@ class Hear(unittest.TestCase):
         self.assertEqual(len(parts), 4)
         self.assertIn(b'name="language"\r\n\r\nko\r\n', parts[1])
         self.assertTrue(parts[2].endswith(b'\r\n\r\nRIFFsound\r\n'))
+
+    def test_a_recogniser_short_of_gpu_memory_for_a_moment_is_asked_again(self):
+        good = json.dumps({'text': '들린 말'}).encode()
+        seen = self.serve(200, good, first=[500, 503])
+        self.assertEqual(C.hear('a', self.wav()), '들린 말')
+        self.assertEqual(len(seen), 3)
+        self.assertEqual(seen[2], seen[0])                  # the sound goes along each time
+        for first, asked in (([500] * 3, 3), ([400], 1)):   # not for ever, and not when the request is wrong
+            seen = self.serve(200, good, first=first)
+            with self.assertRaises(C.EarsOff):
+                C.hear('a', self.wav())
+            self.assertEqual(len(seen), asked)
 
     def test_a_failing_or_odd_answer_is_not_a_verdict(self):
         for status, body in ((500, b'{}'), (200, b'not json'), (200, b'{}'), (200, b'[]')):
@@ -290,6 +327,7 @@ class Packaging(unittest.TestCase):
         self.assertEqual(self.takes(), {self.wav().stem: {'who': 'peri', 'say': BAD, 'seed': 2000}})
         self.assertEqual(len(L['scenes'][0]['lines']), 3)
         self.assertEqual([f.name for f in self.wav().parent.glob('*.take*')], [])
+        self.assertIn('speaking s01#2 again (seed 2000)', self.out.getvalue())
         self.package(s)
         self.assertEqual(len(s.made), 4)                        # nothing left to do
 

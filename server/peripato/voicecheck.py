@@ -25,7 +25,8 @@ Two files:
 - voice_takes.json in the episode folder: {key: {who, say, seed?, ok?}}. seed: the take that passed, so the line sounds
   the same after build/tts/ is deleted. ok: the sha of a sound a person listened to and accepted.
 """
-import concurrent.futures as cf, difflib, hashlib, itertools, json, os, pathlib, re, urllib.request, uuid, wave
+import concurrent.futures as cf, difflib, hashlib, itertools, json, os, pathlib, re, time, urllib.error, urllib.request
+import uuid, wave
 
 import numpy as np
 
@@ -59,6 +60,7 @@ ONES = (('', ''), ('하나', '한'), ('둘', '두'), ('셋', '세'), ('넷', '�
         ('일곱', '일곱'), ('여덟', '여덟'), ('아홉', '아홉'))
 TENS = ('', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔')
 ENGLISH = '제로 원 투 쓰리 포 파이브 식스 세븐 에이트 나인 텐'.split()
+ENGLISH_TENS = '텐 트웬티 써티 포티 피프티 식스티 세븐티 에이티 나인티'.split()
 LETTERS = dict(zip('abcdefghijklmnopqrstuvwxyz', '에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 '
                                                 '유 브이 더블유 엑스 와이 제트'.split()))
 GREEK = dict(zip('αβγδεζηθκλμνξπρστφχψω', '알파 베타 감마 델타 엡실론 제타 에타 세타 카파 람다 뮤 뉴 크사이 파이 로 시그마 타우 파이 카이 '
@@ -66,6 +68,7 @@ GREEK = dict(zip('αβγδεζηθκλμνξπρστφχψω', '알파 베타 �
 UNITS = {'cm': '센티미터', 'mm': '밀리미터', 'km': '킬로미터', 'm': '미터', 'kg': '킬로그램', 'g': '그램', 'ms': '밀리초', 's': '초',
          'hz': '헤르츠', 'khz': '킬로헤르츠', 'mhz': '메가헤르츠', 'ghz': '기가헤르츠', 'kb': '킬로바이트', 'mb': '메가바이트',
          'gb': '기가바이트', 'tb': '테라바이트', 'x': '배'}
+SHORT = re.compile('(?<=센티|밀리|킬로|메가|기가|테라)(미터|그램|바이트)$')      # cm is also said 센티, GB 기가
 SIGNS = {'%': '퍼센트', '+': '플러스', '&': '앤드', '±': '플러스마이너스', '×': '곱하기', '÷': '나누기', '=': '는', '_': '', '°': '도', '√': '루트'}
 
 
@@ -92,17 +95,17 @@ def number_readings(num):
     if len(whole) > 16:
         return [each]
     if frac:
-        tail = '점' + ''.join(SINO[int(c)] for c in frac.replace('.', ''))
+        tail = ''.join('점' if c == '.' else SINO[int(c)] for c in '.' + frac)
         return [sino(n) + tail, '공' + tail] if n == 0 else [sino(n) + tail]
     out = [sino(n)]
     if whole[0] == '1' and len(whole) > 1:
         out.append('일' + sino(n))
-    if n == 1:
-        out.append('')                          # 1만, 1천: said without the one
     if 0 < n < 100:
         out += [TENS[n // 10] + w for w in ONES[n % 10]] + (['스무'] if n == 20 else [])
     if n <= 10:
         out.append(ENGLISH[n])
+    elif n < 1000 and n % 10 == 0 and n % 100:
+        out.append((ENGLISH[n // 100] if n > 99 else '') + ENGLISH_TENS[n % 100 // 10 - 1])     # 360: 쓰리 식스티
     out += [each, each.replace('영', '공')]
     return list(dict.fromkeys(out))
 
@@ -114,15 +117,17 @@ def parts(text):
     """The text as [(readings, is a number, is Latin)], most likely reading first. A number takes the word it is
     written with (63미터, 4편은) along as number: the wrong unit changes the meaning as much as the wrong value."""
     t = re.sub(r'(?<=\d),(?=\d{3})', '', text.lower().replace('ς', 'σ').replace('µ', 'μ'))
+    t = re.sub(r'(?<=\d)\s+(?=(?:%s)(?![a-z]))' % '|'.join(UNITS), '', t)       # 10 kg = 10kg
     out = []
     for word in t.split():
         toks, num = TOKEN.findall(word), re.search(r'\d', word) is not None
         for k, tok in enumerate(toks):
             if tok[0].isdigit():
-                out.append((number_readings(tok), True, False))
+                bare = [''] if tok == '1' and toks[k + 1:k + 2] and toks[k + 1] in '십백천만' else []
+                out.append((number_readings(tok) + bare, True, False))      # 1만, 1천: also said without the one
             elif tok.isascii() and tok.isalpha():
                 spelled = ''.join(LETTERS[c] for c in tok)
-                unit = [UNITS[tok]] if k and toks[k - 1][0].isdigit() and tok in UNITS else []
+                unit = [UNITS[tok], SHORT.sub('', UNITS[tok])] if k and toks[k - 1][0].isdigit() and tok in UNITS else []
                 out.append((unit + [tok, spelled], num and bool(unit), True))
             else:
                 out.append(([GREEK.get(tok) or SIGNS.get(tok, tok)], num, False))
@@ -148,30 +153,53 @@ def sound(s):
                    for x in syl)
 
 
-def jamo(s):
-    return ''.join(c if not 0 <= (k := ord(c) - 0xAC00) < 11172 else
-                   chr(0x1100 + k // 588) + chr(0x1161 + k % 588 // 28) + (chr(0x11A7 + k % 28) if k % 28 else '') for c in s)
+PLAIN = {1: 0, 4: 3, 8: 7, 10: 9, 13: 12}      # ㄲ ㄸ ㅃ ㅆ ㅉ written as ㄱ ㄷ ㅂ ㅅ ㅈ: 짜리 = 자리
+FAINT, GLIDE = {18: 11}, {15: 5, 16: 20}       # heard as nothing: ㅎ between vowels, the w of ㅚ and ㅟ (회귀, 에기)
+
+
+def jamo(s, faint=False):
+    """Letters of the syllables, tense consonants as plain ones; faint: also without the sounds that get lost."""
+    out = ''
+    for c in s:
+        if not 0 <= (k := ord(c) - 0xAC00) < 11172:
+            out += c
+            continue
+        x, y, z = PLAIN.get(k // 588, k // 588), k % 588 // 28, k % 28
+        if faint:
+            x, y = FAINT.get(x, x), GLIDE.get(y, y)
+        out += chr(0x1100 + x) + chr(0x1161 + y) + (chr(0x11A7 + z) if z else '')
+    return out
 
 
 def alike(a, b):
-    return difflib.SequenceMatcher(None, jamo(a), jamo(b), autojunk=False).ratio()
+    return difflib.SequenceMatcher(None, jamo(a, True), jamo(b, True), autojunk=False).ratio()
 
 
 class Reading:
-    """A text written out as it is said: letters, and per letter whether it belongs to a number or is Latin."""
+    """A text written out as it is said: letters, and per letter whether it belongs to a number or is Latin, and its
+    places: where it stands when every part has its first reading. Two readings of one text differ in length (100:
+    백, 일백), so letters are compared by place; a letter of a part with several readings has all places of the part."""
 
     def __init__(self, ps, pick):
-        self.text, self.num, self.latin = '', [], []
-        for (readings, num, _), k in zip(ps, pick):
-            r = readings[k]
+        self.text, self.num, self.latin, self.places, self.usual = '', [], [], [], ''
+        for (readings, num, latin), k in zip(ps, pick):
+            r, at = readings[k], len(self.usual)
             self.text += r
             self.num += [num] * len(r)
-            self.latin += [c.isascii() for c in r]
+            self.latin += [latin] * len(r)      # also when spelled out: ablation is no 에이비엘...
+            self.usual += readings[0]
+            whole = range(at, len(self.usual))
+            self.places += [whole] * len(r) if len(readings) > 1 else [[n] for n in whole]
         self.sound = sound(self.text)
 
-    def size(self, a, b):
-        """Letters as syllables: a Latin letter is about half of one."""
-        return sum(0.5 if x else 1 for x in self.latin[a:b])
+    def at(self, a, b):
+        """The places of letters a to b; of the letters on both sides when there are none."""
+        got = {p for ps in self.places[max(0, a if a < b else a - 1):b if a < b else b + 1] for p in ps}
+        return got or {0}
+
+    def size(self, a, b, latin):
+        """Letters as syllables. A Latin letter is half of one (transformer) up to a whole one (vl in vlmaps)."""
+        return sum(latin if x else 1 for x in self.latin[a:b])
 
 
 def ops(a, b):
@@ -214,29 +242,26 @@ def compare(say, heard):
     for a, b in pairs:
         got = {'missing': set(), 'extra': set(), 'number': set(), 'word': set()}
         for tag, i, j, k, m in ops(a, b):
-            here = set(range(i, j)) or {i - 1, i}
-            net = a.size(i, j) - b.size(k, m)
+            here = a.at(i, j)
             latin = any(b.latin[k:m]) or any(a.latin[i:j])
-            if net >= LOST:
+            if a.size(i, j, 0.5) - b.size(k, m, 1) >= LOST:
                 got['missing'] |= here
-            if -net >= ADDED:
-                got['extra'] |= set(range(i - 3, j + 3))
-            if any(a.num[i:j]) or any(b.num[k:m]):
+            if b.size(k, m, 0.5) - a.size(i, j, 1) >= ADDED:
+                got['extra'] |= a.at(max(0, i - 3), j + 3)
+            if (any(a.num[i:j]) or any(b.num[k:m])) and jamo(a.sound[i:j]) != jamo(b.sound[k:m]):
                 got['number'] |= here
-            if tag == 'replace' and not latin and alike(a.sound[i:j], b.sound[k:m]) < UNLIKE:
+            if tag == 'replace' and j - i > 1 and not latin and alike(a.sound[i:j], b.sound[k:m]) < UNLIKE:
                 got['word'] |= here
         found.append(got)
     out = []
     for kind in ('missing', 'extra', 'number', 'word'):
         both = set.intersection(*[g[kind] for g in found])
-        # each recogniser's reading may index the text differently (3 as 삼 or 세): places are compared as they are,
-        # a few letters off at most
         runs = [list(g) for _, g in itertools.groupby(sorted(both), key=lambda n, c=itertools.count(): n - next(c))]
         for r in runs:
             if kind == 'word' and len(r) < 2:
                 continue
-            out.append({'kind': kind, 'at': r[0], 'say': around(pairs[0][0].text, r[0], r[-1] + 1),
-                        'heard': [across(a, b, r[0], r[-1] + 1) for a, b in pairs]})
+            out.append({'kind': kind, 'at': r[0], 'say': around(pairs[0][0].usual, r[0], r[-1] + 1),
+                        'heard': [across(a, b, r[0], r[-1]) for a, b in pairs]})
     return out
 
 
@@ -245,14 +270,16 @@ def around(text, i, j, pad=4):
     return '%s[%s]%s' % (text[max(0, i - pad):i], text[i:j], text[j:j + pad])
 
 
-def across(a, b, i, j):
-    """What b has where a has [i:j)."""
+def across(a, b, first, last):
+    """What b has where a has the places first to last."""
+    mine = [n for n, ps in enumerate(a.places) if any(first <= p <= last for p in ps)]
+    i, j = (mine[0], mine[-1] + 1) if mine else (0, 0)
     lo, hi = None, None
     for _, p, q, r, s in difflib.SequenceMatcher(None, a.sound, b.sound, autojunk=False).get_opcodes():
-        if p <= max(i, 0) <= q and lo is None:
-            lo = r + (max(i, 0) - p if q - p == s - r else 0)
-        if p <= min(j, len(a.text)) <= q:
-            hi = r + (min(j, len(a.text)) - p) if q - p == s - r else s
+        if p <= i <= q and lo is None:
+            lo = r + (i - p if q - p == s - r else 0)
+        if p <= j <= q:
+            hi = r + (j - p) if q - p == s - r else s
     return around(b.text, lo or 0, hi if hi is not None else len(b.text))
 
 
@@ -261,12 +288,19 @@ class EarsOff(OSError):
     """A recogniser does not answer: nothing can be said about the sound."""
 
 
+WAITS = (5, 20)     # seconds before asking again after an HTTP 5xx: the GPU is shared, and a recogniser that finds no
+                    # memory beside a running voice engine says 500 for a moment (seen 2026-12-23 with Ming)
+
+
 def _ask(ear, req, timeout):
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
-    except (OSError, ValueError) as e:
-        raise EarsOff('소리 검사용 인식기 %s(%s)가 답하지 않습니다: %s' % (ear, EARS[ear], e)) from e
+    for wait in (*WAITS, None):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except (OSError, ValueError) as e:
+            if wait is None or not (isinstance(e, urllib.error.HTTPError) and e.code >= 500):
+                raise EarsOff('소리 검사용 인식기 %s(%s)가 답하지 않습니다: %s' % (ear, EARS[ear], e)) from e
+        time.sleep(wait)
 
 
 def ready():
@@ -415,6 +449,7 @@ def respeak(key, ln, rec, remake, takes):
     seeds are written down: the next packaging does not try them again)."""
     for seed in [s for s in SEEDS if s not in rec['tried'] and s != takes.seed(key)]:
         out = ln['wav'].with_name('%s.take.wav' % key)
+        print('  voice check: speaking %s#%d again (seed %d)' % (*ln['at'][0], seed), flush=True)    # a minute each
         try:
             remake(ln, seed, out)
             heard = listen([out])[out]

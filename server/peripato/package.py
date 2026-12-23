@@ -444,7 +444,8 @@ if __name__ == '__main__':
     except (ScriptError, VoiceError) as e:
         sys.exit(str(e))
     except VC.EarsOff as e:
-        sys.exit('%s\n강의를 올리지 않았습니다. 인식기를 켜고(systemctl --user start murmur-stt murmur-stt-cohere) 다시 돌립니다. '
+        sys.exit('%s\n강의를 올리지 않았습니다. 인식기가 꺼져 있으면 켜고(systemctl --user start murmur-stt murmur-stt-cohere), 켜져 있으면 '
+                 'GPU가 한가할 때 다시 돌립니다. 만든 소리와 들은 글은 남아 있어 이어서 합니다. '
                  '검사 없이 올리려면 --no-voice-check를 붙입니다.' % e)
     if pathlib.Path(a.dir).resolve().parent != lessontool.LESSONS.resolve():   # a workspace, not the published copy
         lessontool.publish(a.dir)
