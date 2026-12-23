@@ -153,6 +153,18 @@ class Pronounced(unittest.TestCase):
         self.assertLess(C.alike('회귀', '사과'), C.UNLIKE)
 
 
+class Syllables(unittest.TestCase):
+    def test_as_the_glossaries_say_them(self):
+        for n, words in ((1, 'gan line show'), (1.5, 'map bit'), (2, 'chunk loss slam ros token batch max'),
+                         (2.5, 'backbone data rate value'), (3, 'encoder attention diffusion test'), (4.5, 'vlmaps'),
+                         (5, 'transformer'), (5.5, 'imagenet')):
+            for w in words.split():
+                self.assertEqual(C.syllables(w), n, w)
+
+    def test_a_word_and_letters_written_together(self):
+        self.assertEqual(kinds('스트림브이지지티를 씁니다', 'StreamVGGT를 씁니다', 'StreamVGGT를 씁니다'), [])
+
+
 class Numbers(unittest.TestCase):
     """The ways a written number is said."""
 
@@ -212,9 +224,19 @@ class OtherSound(unittest.TestCase):
         heard = say.replace('바다로', '구숙히').replace('토끼가', '우산의')
         self.assertEqual([p['say'] for p in C.compare(say, [heard] * 2)], ['어지는데[바다로]가는데토', '로가는데[토끼가]이가는데'])
 
-    def test_a_latin_letter_heard_is_at_most_one_syllable(self):
-        self.assertEqual(kinds('그 소나무밭 옆', '그 xy 옆', '그 xy 옆'), ['missing'])
-        self.assertEqual(kinds('그 xy 옆', '그 소나무밭길 옆', '그 소나무밭길 옆'), ['extra'])
+    def test_words_left_out_beside_an_english_word(self):
+        for say, heard in (('트랜스포머 인코더를 씁니다', 'Transformer를 씁니다'),
+                           ('이것은 트랜스포머 때문이 아니라 데이터 때문입니다', '이것은 Transformer 데이터 때문입니다'),
+                           ('백본은 절대 바꾸지 않습니다', 'backbone 바꾸지 않습니다'), ('새 슬램 지도를 봅니다', '새 SLAM을 봅니다')):
+            self.assertIn('missing', kinds(say, heard, heard), say)
+        self.assertEqual(kinds('Transformer를 씁니다', '트랜스포머 인코더를 씁니다', '트랜스포머 인코더를 씁니다'), ['extra'])
+
+    def test_words_said_twice_whichever_the_recognisers_take_for_the_added_ones(self):
+        say = '중력이 샌 흔적이 그대로 남았잖아요'
+        for a, b in (('중력이 센 흔적이 중력이 센 흔적이 그대로 남았잖아요',) * 2,
+                     ('중녁이 센 흔적이 중력이 센 흔적이 그대로 남았잖아요', '중력이 센 흔적이 중력이 센 흔저기네 그대로 남았잖아요')):
+            self.assertIn('extra', kinds(say, a, b))
+            self.assertIn('extra', kinds(say, b, a))
 
     def test_words_left_out(self):
         say = '루프 클로저를 더했는데 하나는 고전식입니다'
@@ -269,7 +291,7 @@ class OtherSound(unittest.TestCase):
         # the second place, after an error that shifted the letters
         p = C.compare('하나를 고르고 나서 다음을 봅니다', ['고르고 나서 그리고 또 다음을 봅니다'] * 2)
         self.assertEqual([(x['kind'], x['say'], x['heard'][0]) for x in p],
-                         [('missing', '[하나를]고르고나', '[]고르고나'), ('extra', '나를고르[고나서다음을]봅니다', '고르[고나서그리고또다음을]봅니다')])
+                         [('missing', '[하나를]고르고나', '[]고르고나'), ('extra', '하나를고[르고나서다음을봅]니다', '고[르고나서그리고또다음을봅]니다')])
 
 
 class Hear(unittest.TestCase):
@@ -549,6 +571,8 @@ class Packaging(unittest.TestCase):
         rec = json.loads(f.read_text(encoding='utf-8'))
         f.write_text(json.dumps({**rec, 'tried': []}), encoding='utf-8')        # an interrupted run leaves this
         self.assertIn('s01#2', self.run_cli(s, '--voice-ok', 's01#2')[0])
+        f.write_text(json.dumps({**rec, 'tried': [1000]}), encoding='utf-8')
+        self.assertIn('s01#2', self.run_cli(s, '--voice-ok', 's01#2')[0])
         f.write_text(json.dumps({**rec, 'heard': {ear: BAD for ear in C.EARS}}), encoding='utf-8')     # nothing wrong with it
         self.assertIn('s01#2', self.run_cli(s, '--voice-ok', 's01#2')[0])
         self.assertEqual(self.takes(), {})
@@ -570,8 +594,15 @@ class Packaging(unittest.TestCase):
         s = Studio(lambda t, seed: WRONG if t == BAD else t); s.off = True
         self.assertEqual(self.run_cli(s, '--no-voice-check'), (None, ['t-01']))
         self.assertIn('새로 합성한 2줄', self.out.getvalue())
+        self.assertNotIn('통과하지 못한 줄', self.out.getvalue())
         s.off = False
         self.assertIn('s01#2', self.run_cli(s)[0])
+        self.assertEqual(self.run_cli(s, '--no-voice-check'), (None, ['t-01']))       # now it is known to be wrong
+        self.assertIn('통과하지 못한 줄 1개가 그대로 들어갔습니다: s01#2', self.out.getvalue())
+        self.run_cli(s, '--voice-ok', 's01#2')
+        self.out.truncate(0)
+        self.run_cli(s, '--no-voice-check')
+        self.assertNotIn('통과하지 못한 줄', self.out.getvalue())
 
     def test_lines_made_before_the_check_are_left_alone(self):
         s = Studio(lambda t, seed: WRONG if t == BAD else t)

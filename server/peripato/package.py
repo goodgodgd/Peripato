@@ -423,9 +423,12 @@ def package(d, do_thumbs=True, workers=2, prune=True, check=True, voice_ok=()):
         takes.keep(lines)
     print('packaged %s: %d scenes, %.1f min' % (d.name, len(out_scenes), t / 60))
     if not check:
-        left = sum(ln['wav'].exists() and VC.read_record(ln['wav']) == {} for ln in lines.values())
+        left = sum(VC.read_record(ln['wav']) == {} for ln in lines.values())
         print('소리 검사를 하지 않았습니다(--no-voice-check): 새로 합성한 %d줄은 대본대로 말했는지 확인되지 않았습니다. '
               '인식기를 켜고 다시 포장하면 검사합니다.' % left)
+        bad = ['%s#%d' % ln['at'][0] for key, ln in lines.items() if VC.failing(key, ln, takes)]
+        if bad:
+            print('앞 포장의 소리 검사를 통과하지 못한 줄 %d개가 그대로 들어갔습니다: %s' % (len(bad), ', '.join(bad)))
     return lesson
 
 

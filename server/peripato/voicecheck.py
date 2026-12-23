@@ -15,7 +15,8 @@ Two things are measured on a line's WAV:
 
 The recognisers are the Murmur STT services (HTTP, only called): EARS below. Different spellings of the same sound are
 taken out first (reading()): digits and number words, letters and their Korean names, units, homophones.
-One syllable left out of a word, and a wrong reading that sounds close to the right one, are not found.
+One syllable left out of a word, and a wrong reading that sounds close to the right one, are not found. Next to
+several Latin words in a row a word left out can go unnoticed: how long they are when said is an estimate (syllables()).
 
 Two files:
 - build/tts/<key>.check.json, beside the line's WAV and as long-lived: {sha: the WAV it is about, heard: {ear: text},
@@ -110,13 +111,35 @@ def number_readings(num):
     return list(dict.fromkeys(out))
 
 
+SOUNDS = re.compile(r'[aeiouy]+|tch|[scptg]h|ck|ng|([^aeiouy])\1|.')        # the letters of a Latin word that make one sound
+
+
+def syllables(word):
+    """About how many syllables a Latin word has in Korean: transformer 5 (트랜스포머), backbone 2.5 (백본). A half where
+    the letters do not tell (bit: 빗, 비트; data: 다타, 데이터). Of the 354 English words in the glossaries of the lessons up to
+    2026-12-23 that are not spelled out, 8 are 2 or more off."""
+    word = re.sub('(?<=[srltc])ion', 'on', re.sub('(?<=[aeiourlmnw])e$', '', word))
+    s, n = [m[0] for m in SOUNDS.finditer(word)] + ['', ''], 0
+    for k, x in enumerate(s[:-2]):
+        vowel_before, vowel_after = k > 0 and s[k - 1][0] in 'aeiouy', s[k + 1][:1] in tuple('aeiouy')
+        if x[0] in 'aeiouy':
+            n += 1.5 if len(x) > 1 or x in 'ai' and len(s[k + 1]) == 1 and s[k + 2][:1] in tuple('aeiouy') else 1
+        elif not vowel_after and not (vowel_before and x in ENDS):
+            n += 0.5 if vowel_before and x in STOPS else 1
+    return max(n, 1)
+
+
+ENDS = 'r l m n ng w h ll mm nn rr gh'.split()         # after a vowel they close its syllable, or are not heard
+STOPS = 'p t k b d g c ck tt pp'.split()                # after a vowel they close its syllable or open one of their own
+
 TOKEN = re.compile(r'\d+(?:\.\d+)*|[a-z]+|[가-힣]|[α-ω]|[%s]' % re.escape(''.join(SIGNS)))
 
 
 def parts(text):
     """The text as [(readings, is a number, is Latin)], most likely reading first. A number takes the word it is
     written with (63미터, 4편은) along as number: the wrong unit changes the meaning as much as the wrong value."""
-    t = re.sub(r'(?<=\d),(?=\d{3})', '', text.lower().replace('ς', 'σ').replace('µ', 'μ'))
+    t = re.sub('(?<=[a-z][a-z])(?=[A-Z])', '|', text)       # StreamVGGT: a word and letters
+    t = re.sub(r'(?<=\d),(?=\d{3})', '', t.lower().replace('ς', 'σ').replace('µ', 'μ'))
     t = re.sub(r'(?<=\d)\s+(?=(?:%s)(?![a-z]))' % '|'.join(UNITS), '', t)       # 10 kg = 10kg
     out = []
     for word in t.split():
@@ -126,9 +149,9 @@ def parts(text):
                 bare = [''] if tok == '1' and toks[k + 1:k + 2] and toks[k + 1] in '십백천만' else []
                 out.append((number_readings(tok) + bare, True, False))      # 1만, 1천: also said without the one
             elif tok.isascii() and tok.isalpha():
-                spelled = ''.join(LETTERS[c] for c in tok)
+                spelled = [''.join(LETTERS[c] for c in tok)] if len(tok) < 7 or not re.search('[aeiou]', tok) else []
                 unit = [UNITS[tok], SHORT.sub('', UNITS[tok])] if k and toks[k - 1][0].isdigit() and tok in UNITS else []
-                out.append((unit + [tok, spelled], num and bool(unit), True))
+                out.append((unit + [tok] + spelled, num and bool(unit), True))
             else:
                 out.append(([GREEK.get(tok) or SIGNS.get(tok, tok)], num, False))
     return out
@@ -176,17 +199,18 @@ def alike(a, b):
 
 
 class Reading:
-    """A text written out as it is said: letters, and per letter whether it belongs to a number or is Latin, and its
-    places: where it stands when every part has its first reading. Two readings of one text differ in length (100:
+    """A text written out as it is said: letters, and per letter whether it belongs to a number or is Latin, how much of a
+    syllable it is, and its places: where it stands when every part has its first reading. Two readings of one text differ in length (100:
     백, 일백), so letters are compared by place; a letter of a part with several readings has all places of the part."""
 
     def __init__(self, ps, pick):
-        self.text, self.num, self.latin, self.places, self.usual = '', [], [], [], ''
+        self.text, self.num, self.latin, self.weight, self.places, self.usual = '', [], [], [], [], ''
         for (readings, num, latin), k in zip(ps, pick):
             r, at = readings[k], len(self.usual)
             self.text += r
             self.num += [num] * len(r)
             self.latin += [latin] * len(r)      # also when spelled out: ablation is no 에이비엘...
+            self.weight += [syllables(r) / len(r) if r.isascii() else 1] * len(r) if r else []
             self.usual += readings[0]
             whole = range(at, len(self.usual))
             self.places += [whole] * len(r) if len(readings) > 1 else [[n] for n in whole]
@@ -197,9 +221,9 @@ class Reading:
         got = {p for ps in self.places[max(0, a if a < b else a - 1):b if a < b else b + 1] for p in ps}
         return got or {0}
 
-    def size(self, a, b, latin):
-        """Letters as syllables. A Latin letter is half of one (transformer) up to a whole one (vl in vlmaps)."""
-        return sum(latin if x else 1 for x in self.latin[a:b])
+    def size(self, a, b):
+        """Letters a to b in syllables."""
+        return round(sum(self.weight[a:b]), 3)
 
 
 def ops(a, b):
@@ -230,7 +254,7 @@ def reading(say, heard):
 
 
 # ---- what both recognisers miss ----------------------------------------------------------------------------------
-LOST, ADDED = 2, 3      # letters missing / added at one place before it counts
+LOST, ADDED = 2, 3      # syllables missing / added at one place before it counts
 UNLIKE = 0.6            # share of the sound (jamo) in common under which two words are different words
 
 
@@ -244,10 +268,11 @@ def compare(say, heard):
         for tag, i, j, k, m in ops(a, b):
             here = a.at(i, j)
             latin = any(b.latin[k:m]) or any(a.latin[i:j])
-            if a.size(i, j, 0.5) - b.size(k, m, 1) >= LOST:
+            more = b.size(k, m) - a.size(i, j)
+            if -more >= LOST:
                 got['missing'] |= here
-            if b.size(k, m, 0.5) - a.size(i, j, 1) >= ADDED:
-                got['extra'] |= a.at(max(0, i - 3), j + 3)
+            if more >= ADDED:       # words said twice: one text has them added before the script's, the other after
+                got['extra'] |= a.at(max(0, i - (m - k)), j + (m - k))
             if (any(a.num[i:j]) or any(b.num[k:m])) and jamo(a.sound[i:j]) != jamo(b.sound[k:m]):
                 got['number'] |= here
             if tag == 'replace' and j - i > 1 and not latin and alike(a.sound[i:j], b.sound[k:m]) < UNLIKE:
@@ -445,7 +470,7 @@ def check_lines(lines, remake, takes):
 def respeak(key, ln, rec, remake, takes):
     """Other takes of a failing line until one passes; that one becomes the line's WAV. False when none does (the
     seeds are written down: the next packaging does not try them again)."""
-    for seed in [s for s in SEEDS if s not in rec['tried'] and s != takes.seed(key)]:
+    for seed in seeds_left(key, rec, takes):
         out = ln['wav'].with_name('%s.take.wav' % key)
         print('  voice check: speaking %s#%d again (seed %d)' % (*ln['at'][0], seed), flush=True)    # a minute each
         try:
@@ -464,15 +489,27 @@ def respeak(key, ln, rec, remake, takes):
     return False
 
 
+def seeds_left(key, rec, takes):
+    """The takes a failing line was not given yet; none left: it is reported."""
+    return [s for s in SEEDS if s not in rec.get('tried', ()) and s != takes.seed(key)]
+
+
+def failing(key, ln, takes):
+    """Whether a line's sound is known to be wrong and nobody accepted it."""
+    rec = read_record(ln['wav']) if ln['wav'].exists() else None
+    return bool(rec and not takes.accepted(key, rec['sha']) and problems(ln['say'], ln['wav'], rec['heard']))
+
+
 def accept(names, lines, takes):
     """A person listened to these lines ("s03#4") and lets them pass. Only sounds an earlier packaging reported: a
-    line that was never heard cannot be waved through. Returns what is wrong with the names."""
+    line that was never heard, or whose other takes were not all tried, cannot be waved through. Returns what is wrong
+    with the names."""
     where = {'%s#%d' % at: key for key, ln in lines.items() for at in ln['at']}
     wrong, right = [], []
     for name in names:
         key = where.get(name)
         rec = read_record(lines[key]['wav']) if key and lines[key]['wav'].exists() else None
-        if not rec or not rec.get('tried') or not problems(lines[key]['say'], lines[key]['wav'], rec['heard']):
+        if not rec or seeds_left(key, rec, takes) or not problems(lines[key]['say'], lines[key]['wav'], rec['heard']):
             wrong.append(name)
         else:
             right.append((key, rec['sha']))
