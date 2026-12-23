@@ -330,7 +330,8 @@ class Resynth(unittest.TestCase):
         """Run the background job's body here, on a private copy of its state; returns the state it leaves."""
         fresh = dict(running=True, ids=[i for i, _ in items], done=0, total=len(items), current=None, errors=[],
                      started=0, finished=None)
-        with mock.patch.dict(RS._state, fresh), mock.patch.object(P, 'synth', one_second_a_line), mock.patch.object(P.VC, 'ready'), \
+        with mock.patch.dict(RS._state, fresh), mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.VC, 'ready'), mock.patch.object(P, 'check_voices'), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch('builtins.print'), mock.patch.object(RS.traceback, 'print_exc'):
             try:

@@ -25,8 +25,8 @@ Two files:
 - voice_takes.json in the episode folder: {key: {who, say, seed?, ok?}}. seed: the take that passed, so the line sounds
   the same after build/tts/ is deleted. ok: the sha of a sound a person listened to and accepted.
 """
-import concurrent.futures as cf, difflib, hashlib, itertools, json, os, pathlib, re, time, urllib.error, urllib.request
-import uuid, wave
+import concurrent.futures as cf, difflib, hashlib, http.client, itertools, json, os, pathlib, re, time, urllib.error
+import urllib.request, uuid, wave
 
 import numpy as np
 
@@ -297,7 +297,7 @@ def _ask(ear, req, timeout):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.loads(r.read())
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, http.client.HTTPException) as e:
             if wait is None or not (isinstance(e, urllib.error.HTTPError) and e.code >= 500):
                 raise EarsOff('소리 검사용 인식기 %s(%s)가 답하지 않습니다: %s' % (ear, EARS[ear], e)) from e
         time.sleep(wait)
@@ -415,8 +415,6 @@ def check_lines(lines, remake, takes):
     count = {'checked': 0, 'old': 0, 'respoken': 0}
     todo, known = [], {}
     for key, ln in lines.items():
-        if not ln['wav'].exists():
-            continue
         rec = read_record(ln['wav'])
         if rec is None:
             count['old'] += 1

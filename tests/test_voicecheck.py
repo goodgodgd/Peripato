@@ -224,6 +224,11 @@ class Hear(unittest.TestCase):
             with self.assertRaises(C.EarsOff):
                 C.hear('a', self.wav())
 
+    def test_an_answer_that_breaks_off_is_no_answer(self):
+        with mock.patch.object(C.urllib.request, 'urlopen', side_effect=C.http.client.IncompleteRead(b'{')), \
+                mock.patch.object(C, 'EARS', {'a': 'http://127.0.0.1:9'}), self.assertRaises(C.EarsOff):
+            C.hear('a', self.wav())
+
     def test_nobody_there(self):
         with mock.patch.object(C, 'EARS', {'a': 'http://127.0.0.1:9'}), self.assertRaises(C.EarsOff):
             C.ready()
@@ -337,6 +342,17 @@ class Packaging(unittest.TestCase):
             self.package(s)
         np.testing.assert_array_equal(timeline.call_args.args[1][('peri', BAD)], P.samples(self.wav()))
         self.assertEqual(s.of[C.sha(self.wav())], BAD)
+
+    def test_a_line_both_speakers_say_in_one_voice_changes_for_both(self):
+        self.lesson([BAD, 'x'])
+        f = self.d / 'scenes' / 's01' / 'script.json'
+        f.write_text(json.dumps({'lines': [{'who': 'peri', 'text': BAD}, {'who': 'pato', 'text': BAD}]}), encoding='utf-8')
+        s = Studio(lambda t, seed: t if seed else WRONG)
+        with mock.patch.dict(VOICES, pato=VOICES['peri']), mock.patch.object(P, 'timeline', side_effect=P.timeline) as timeline:
+            self.package(s)
+        self.assertEqual(s.made, [(BAD, None), (BAD, 1000)])        # and is made once
+        for who in ('peri', 'pato'):
+            np.testing.assert_array_equal(timeline.call_args.args[1][(who, BAD)], P.samples(self.wav()))
 
     def test_a_cut_line_is_caught_although_the_recognisers_hear_it_whole(self):
         s = Studio(lambda t, seed: None if t == BAD and seed is None else t)

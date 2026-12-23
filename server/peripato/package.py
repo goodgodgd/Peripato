@@ -224,9 +224,8 @@ def check_voices(lines, audio, voices, takes):
     VoiceError with the list when a line is left that nobody should hear."""
     failed, n = VC.check_lines(
         lines, lambda ln, seed, out: make(ln['say'], {**voices[ln['who']], 'seed': seed}, out), takes)
-    for ln in lines.values():
-        if ln['wav'].exists():
-            audio[(ln['who'], ln['say'])] = samples(ln['wav'])
+    for who, say in audio:
+        audio[(who, say)] = samples(lines[pathlib.Path(wav_name(say, voices[who])).stem]['wav'])
     print('voice check: %d new lines heard, %d spoken again, %d failed%s'
           % (n['checked'], n['respoken'], len(failed),
              '; %d lines are older than the check and were not looked at' % n['old'] if n['old'] else ''), flush=True)
@@ -362,14 +361,18 @@ def package(d, do_thumbs=True, workers=2, prune=True, check=True, voice_ok=()):
                              % ' '.join(wrong))
     if check and any(not ln['wav'].exists() for ln in lines.values()):
         VC.ready()              # before minutes of synthesis, not after
-    print('lines to synthesise: %d (cached: %d)' % (len(jobs), sum(ln['wav'].exists() for ln in lines.values())), flush=True)
+    print('lines to synthesise: %d (cached: %d)' % (len(lines), sum(ln['wav'].exists() for ln in lines.values())), flush=True)
     used = set()
     with cf.ThreadPoolExecutor(workers) as ex:
-        futs = {ex.submit(synth, say, take_of(voices[who], say, takes), cache, used): (who, say) for who, say in jobs}
-        for i, fu in enumerate(cf.as_completed(futs), 1):
-            jobs[futs[fu]] = fu.result()
+        # one job per sound: both speakers may have the same voice and say the same line
+        futs = {key: ex.submit(synth, ln['say'], take_of(voices[ln['who']], ln['say'], takes), cache, used)
+                for key, ln in lines.items()}
+        for i, fu in enumerate(cf.as_completed(futs.values()), 1):
+            fu.result()
             if i % 20 == 0:
-                print('  %d/%d' % (i, len(jobs)), flush=True)
+                print('  %d/%d' % (i, len(futs)), flush=True)
+    for who, say in jobs:
+        jobs[(who, say)] = futs[pathlib.Path(wav_name(say, voices[who])).stem].result()
     if check:
         check_voices(lines, jobs, voices, takes)
 
