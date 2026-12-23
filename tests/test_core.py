@@ -71,7 +71,7 @@ class Packaging(unittest.TestCase):
         with mock.patch.object(P, 'synth', one_second_a_line), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch('builtins.print'):
-            return d, P.package(d, do_thumbs=False)
+            return d, P.package(d, do_thumbs=False, check=False)
 
     def test_line_and_scene_times(self):
         d, L = self.package({
@@ -115,7 +115,7 @@ class Packaging(unittest.TestCase):
         (d / 'glossary.json').write_text(json.dumps({'PPO': '피피오', 'KL': '케이엘'}), encoding='utf-8')
         with mock.patch.object(P, 'synth', one_second_a_line), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
-            L = P.package(d, do_thumbs=False)
+            L = P.package(d, do_thumbs=False, check=False)
         # spoken text is '피피오는 케이엘을 씁니다': '케이엘' starts at character 5 of 13
         self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 5 / 13, 3), 'step': 1})
 
@@ -129,7 +129,7 @@ class Packaging(unittest.TestCase):
         (d / 'glossary.json').write_text(json.dumps({'U-Net': '유넷'}), encoding='utf-8')
         with mock.patch.object(P, 'synth', one_second_a_line), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print') as said:
-            L = P.package(d, do_thumbs=False)
+            L = P.package(d, do_thumbs=False, check=False)
         sc = L['scenes'][0]
         self.assertEqual(sc['cues'][1], {'t': sc['lines'][1]['t0'], 'step': 1})
         warned = [c.args[0] for c in said.call_args_list if 'cue_at' in str(c.args[0])]
@@ -249,7 +249,7 @@ class LessonJson(unittest.TestCase):
             (d / 'build' / 'lesson.json').write_text(json.dumps(old), encoding='utf-8')
         with mock.patch.object(P, 'synth', one_second_a_line), mock.patch.object(lessontool, 'ATELIER', pathlib.Path(tmp.name) / 'atelier'), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
-            return d, P.package(d, do_thumbs=False)
+            return d, P.package(d, do_thumbs=False, check=False)
 
     def test_always_written_means_every_lesson_has_it(self):
         # a lesson with nothing optional (no takeaway, quiz, series or session in outline.json, voices without
@@ -261,7 +261,7 @@ class LessonJson(unittest.TestCase):
         write_lesson(d, {'s01': {'lines': [{'who': 'peri', 'text': '하나.'}]}})
         with mock.patch.object(P, 'synth', one_second_a_line), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), mock.patch('builtins.print'):
-            L = P.package(d, do_thumbs=False)
+            L = P.package(d, do_thumbs=False, check=False)
         got = set(json_paths(L))
         for at, fs in P.LESSON_JSON.items():
             if at != 'scenes[].quiz':
@@ -331,6 +331,7 @@ class Resynth(unittest.TestCase):
         fresh = dict(running=True, ids=[i for i, _ in items], done=0, total=len(items), current=None, errors=[],
                      started=0, finished=None)
         with mock.patch.dict(RS._state, fresh), mock.patch.object(P, 'synth', one_second_a_line), \
+                mock.patch.object(P.VC, 'ready'), mock.patch.object(P, 'check_voices'), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch('builtins.print'), mock.patch.object(RS.traceback, 'print_exc'):
             try:

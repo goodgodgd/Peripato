@@ -12,8 +12,15 @@ A cue inside a line ("cue_at", one or a list) is placed where its word is heard:
 recogniser on that line's WAV for word times (cached as build/tts/<hash>.words.json). Without them (no recogniser,
 the words do not match) it falls back to the word's character position in the spoken text.
 
+Every line made here is checked before the lesson is put together (peripato.voicecheck): two speech recognisers and
+the level of the sound against the script, another take when a line fails (kept in voice_takes.json). A line no take
+gets right stops the packaging: the old lesson.json and audio stay, nothing is published, and the lines are listed.
+  --voice-ok s03#4 ...   a person listened to these reported lines and accepts them (#: line index in script.json, from 0)
+  --no-voice-check       package without the check (a recogniser is down); the lines are checked the next time
+
 Voices: data/settings.json (settings page), engines: server/tts/engines.json (peripato.voices).
 Usage: cd server && ../.venv/bin/python -m peripato.package ../atelier/<YYYY.MM.DD_series>/episodes/NN [--no-thumbs | --extras-only]
+       [--voice-ok sNN#i ... | --no-voice-check]
 Run on an episode in the atelier, it then publishes it to data/lessons/<id>/ (lesson.py publish).
 The web app's re-voice (resynth) runs package() on that published copy, which holds everything package needs.
 
@@ -28,7 +35,7 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'studio' / 'tools'))
 import lesson as lessontool  # noqa: E402
-from peripato import align, voices as V  # noqa: E402
+from peripato import align, voicecheck as VC, voices as V  # noqa: E402
 
 SR = 44100
 
@@ -128,25 +135,45 @@ def wav_name(text, v):
     return hashlib.sha1(json.dumps([v.get('engine'), v.get('voice'), v.get('instructions'), text]).encode()).hexdigest()[:16] + '.wav'
 
 
-def synth(text, v, cache, used=None):
-    """One line with voice v = {engine, voice, instructions?}; cached; always returned as 44.1 kHz mono s16."""
-    f = cache / wav_name(text, v)
-    key = f.stem
-    if used is not None:
-        used.add(f.name)
-    if not f.exists():
-        raw = cache / (key + '.raw.wav')
-        raw.write_bytes(V.synth_raw(v['engine'], v['voice'], text, v.get('instructions')))
+def make(text, v, out):
+    """Synthesise text with voice v = {engine, voice, instructions?, seed?} into out: 44.1 kHz mono s16. out appears
+    only when it is complete."""
+    raw, done = out.with_suffix('.raw.wav'), out.with_suffix('.44k.wav')
+    try:
+        raw.write_bytes(V.synth_raw(v['engine'], v['voice'], text, v.get('instructions'), seed=v.get('seed')))
         with wave.open(str(raw)) as w:
             ok = w.getframerate() == SR and w.getnchannels() == 1 and w.getsampwidth() == 2
         if ok:
-            raw.rename(f)
+            raw.rename(out)
         else:
             subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(raw), '-ac', '1', '-ar', str(SR),
-                            '-sample_fmt', 's16', str(f)], check=True)
-            raw.unlink()
+                            '-sample_fmt', 's16', str(done)], check=True)
+            done.rename(out)
+    finally:
+        raw.unlink(missing_ok=True)
+        done.unlink(missing_ok=True)
+
+
+def samples(f):
     with wave.open(str(f)) as w:
         return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+
+
+def synth(text, v, cache, used=None):
+    """The samples of one line with voice v (make); cached. The seed is not in the file's name: a line has one sound."""
+    f = cache / wav_name(text, v)
+    if used is not None:
+        used.update((f.name, VC.record(f).name))
+    if not f.exists():
+        VC.expect(f)
+        make(text, v, f)
+    return samples(f)
+
+
+def take_of(v, say, takes):
+    """Voice v with the seed chosen for this line, if one was."""
+    seed = takes.seed(pathlib.Path(wav_name(say, v)).stem)
+    return v if seed is None else {**v, 'seed': seed}
 
 
 def silence(sec):
@@ -186,6 +213,24 @@ TAKEAWAY_SHOW, TAKEAWAY_CLEAR = lessontool.TAKEAWAY_SHOW, lessontool.TAKEAWAY_CL
 
 class ScriptError(ValueError):
     """A script.json the packager refuses. An ordinary error, so the re-synthesis job records it and goes on."""
+
+
+class VoiceError(ValueError):
+    """Lines whose sound does not say the script (voicecheck.report). Like ScriptError, an ordinary error."""
+
+
+def check_voices(lines, audio, voices, takes):
+    """voicecheck.check_lines on the lesson's lines, with the samples in audio replaced where a line was spoken again.
+    VoiceError with the list when a line is left that nobody should hear."""
+    failed, n = VC.check_lines(
+        lines, lambda ln, seed, out: make(ln['say'], {**voices[ln['who']], 'seed': seed}, out), takes)
+    for who, say in audio:
+        audio[(who, say)] = samples(lines[pathlib.Path(wav_name(say, voices[who])).stem]['wav'])
+    print('voice check: %d new lines heard, %d spoken again, %d failed%s'
+          % (n['checked'], n['respoken'], len(failed),
+             '; %d lines are older than the check and were not looked at' % n['old'] if n['old'] else ''), flush=True)
+    if failed:
+        raise VoiceError(VC.report(failed, len(lines)))
 
 
 def page_extras(sp, t0, t1, lines, cues=()):
@@ -276,7 +321,7 @@ def timeline(scenes, audio, gl, meta, words=None):
     return parts, out_scenes, t
 
 
-def package(d, do_thumbs=True, workers=2, prune=True):
+def package(d, do_thumbs=True, workers=2, prune=True, check=True, voice_ok=()):
     d = pathlib.Path(d).resolve()
     outline = json.loads((d / 'outline.json').read_text(encoding='utf-8'))
     gl = json.loads((d / 'glossary.json').read_text(encoding='utf-8')) if (d / 'glossary.json').exists() else {}
@@ -297,20 +342,39 @@ def package(d, do_thumbs=True, workers=2, prune=True):
         scenes.append((sd.name, sp))
 
     # synthesise every spoken line (cached), a couple at a time
-    jobs = {}
+    jobs, lines, unread = {}, {}, []
     for sid, sp in scenes:
-        for ln in sp['lines']:
+        for i, ln in enumerate(sp['lines']):
             if ln['who'] != 'pause':
-                ln['_say'] = lessontool.speakable(ln['text'], gl)
-                jobs[(ln['who'], ln['_say'])] = None
-    print('lines to synthesise: %d (cached: %d)' % (len(jobs), len(list(cache.glob('*.wav')))), flush=True)
+                say = ln['_say'] = lessontool.speakable(ln['text'], gl)
+                unread += ['%s line %d: %s' % (sid, i, c) for c in lessontool.unread(say)]
+                jobs[(ln['who'], say)] = None
+                f = cache / wav_name(say, voices[ln['who']])
+                lines.setdefault(f.stem, {'who': ln['who'], 'say': say, 'wav': f, 'at': []})['at'].append((sid, i))
+    if unread:
+        raise ScriptError('signs without a reading in glossary.json: ' + ', '.join(unread))
+    takes = VC.Takes(d)
+    if voice_ok:
+        wrong = VC.accept(voice_ok, lines, takes)
+        if wrong:
+            raise VoiceError('--voice-ok %s: 앞 포장의 소리 검사가 보고한 줄이 아닙니다. 보고된 소리를 들어 본 줄만 넘길 수 있습니다.'
+                             % ' '.join(wrong))
+    if check and any(not ln['wav'].exists() for ln in lines.values()):
+        VC.ready()              # before minutes of synthesis, not after
+    print('lines to synthesise: %d (cached: %d)' % (len(lines), sum(ln['wav'].exists() for ln in lines.values())), flush=True)
     used = set()
     with cf.ThreadPoolExecutor(workers) as ex:
-        futs = {ex.submit(synth, say, voices[who], cache, used): (who, say) for who, say in jobs}
-        for i, fu in enumerate(cf.as_completed(futs), 1):
-            jobs[futs[fu]] = fu.result()
+        # one job per sound: both speakers may have the same voice and say the same line
+        futs = {key: ex.submit(synth, ln['say'], take_of(voices[ln['who']], ln['say'], takes), cache, used)
+                for key, ln in lines.items()}
+        for i, fu in enumerate(cf.as_completed(futs.values()), 1):
+            fu.result()
             if i % 20 == 0:
-                print('  %d/%d' % (i, len(jobs)), flush=True)
+                print('  %d/%d' % (i, len(futs)), flush=True)
+    for who, say in jobs:
+        jobs[(who, say)] = futs[pathlib.Path(wav_name(say, voices[who])).stem].result()
+    if check:
+        check_voices(lines, jobs, voices, takes)
 
     # where the words of a cue_at are actually heard (cached beside the line's audio; char share when unknown)
     words = align.words_for_lines([(who, ln['_say'], cache / wav_name(ln['_say'], voices[who]))
@@ -353,10 +417,18 @@ def package(d, do_thumbs=True, workers=2, prune=True):
     new_audio.replace(build / 'audio.m4a')
     new_json.replace(build / 'lesson.json')
     if prune:   # lines of an earlier voice or an edited script are no longer needed
-        for f in [*cache.glob('*.wav'), *cache.glob('*.words.json')]:
+        for f in [*cache.glob('*.wav'), *cache.glob('*.words.json'), *cache.glob('*.check.json')]:
             if f.name not in used:
                 f.unlink()
+        takes.keep(lines)
     print('packaged %s: %d scenes, %.1f min' % (d.name, len(out_scenes), t / 60))
+    if not check:
+        left = sum(VC.read_record(ln['wav']) == {} for ln in lines.values())
+        print('소리 검사를 하지 않았습니다(--no-voice-check): 새로 합성한 %d줄은 대본대로 말했는지 확인되지 않았습니다. '
+              '인식기를 켜고 다시 포장하면 검사합니다.' % left)
+        bad = ['%s#%d' % ln['at'][0] for key, ln in lines.items() if VC.failing(key, ln, takes)]
+        if bad:
+            print('앞 포장의 소리 검사를 통과하지 못한 줄 %d개가 그대로 들어갔습니다: %s' % (len(bad), ', '.join(bad)))
     return lesson
 
 
@@ -366,13 +438,20 @@ if __name__ == '__main__':
     ap.add_argument('--no-thumbs', action='store_true')
     ap.add_argument('--extras-only', action='store_true',
                     help='only copy takeaway/quiz from script.json into build/lesson.json (no TTS, no audio)')
+    ap.add_argument('--voice-ok', nargs='+', default=[], metavar='sNN#i',
+                    help='lines the last run reported that a person listened to and accepts')
+    ap.add_argument('--no-voice-check', action='store_true', help='package without checking the sound of new lines')
     a = ap.parse_args()
     try:
         if a.extras_only:
             refresh_extras(a.dir)
         else:
-            package(a.dir, not a.no_thumbs)
-    except ScriptError as e:
+            package(a.dir, not a.no_thumbs, check=not a.no_voice_check, voice_ok=a.voice_ok)
+    except (ScriptError, VoiceError) as e:
         sys.exit(str(e))
+    except VC.EarsOff as e:
+        sys.exit('%s\n강의를 올리지 않았습니다. 인식기가 꺼져 있으면 켜고(systemctl --user start murmur-stt murmur-stt-cohere), 켜져 있으면 '
+                 'GPU가 한가할 때 다시 돌립니다. 만든 소리와 들은 글은 남아 있어 이어서 합니다. '
+                 '검사 없이 올리려면 --no-voice-check를 붙입니다.' % e)
     if pathlib.Path(a.dir).resolve().parent != lessontool.LESSONS.resolve():   # a workspace, not the published copy
         lessontool.publish(a.dir)

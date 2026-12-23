@@ -39,9 +39,10 @@ PLAYER_JS = ROOT / 'player' / 'app.js'
 ATELIER = ROOT / 'atelier'
 LESSONS = pathlib.Path(os.environ.get('PERIPATO_DATA', ROOT / 'data' / 'lessons'))   # same as server/peripato/app.py
 DATE_PREFIX = re.compile(r'^\d{4}\.\d{2}\.\d{2}_')
-# what the web app reads from a lesson (app.py serves scenes/, build/ and reading.json; resynth re-runs package on the copy)
-PUBLISH = ('outline.json', 'glossary.json', 'reading.json', 'scenes', 'build/lesson.json', 'build/audio.m4a',
-           'build/thumbs', 'build/reading')
+# what the web app reads from a lesson (app.py serves scenes/, build/ and reading.json; resynth re-runs package on the
+# copy, with the takes chosen for its lines: voice_takes.json, peripato.voicecheck)
+PUBLISH = ('outline.json', 'glossary.json', 'reading.json', 'voice_takes.json', 'scenes', 'build/lesson.json',
+           'build/audio.m4a', 'build/thumbs', 'build/reading')
 TYPES = ('paper-review', 'lineage', 'theory', 'stack')
 DEFAULT_THEME = {'paper-review': 'quarterly', 'lineage': 'linen', 'theory': 'sumi', 'stack': 'commit'}
 def load(d):
@@ -753,6 +754,16 @@ def speakable(text, glossary):
     return re.sub(r'\s+', ' ', t).strip()
 
 
+READ = set('.,?!:;%·…~()[]"\'“”‘’–—-_')      # signs the voices pause at, skip or say
+
+
+def unread(say):
+    """Signs in the spoken text without a reading ("σ", "≤"): a voice makes something up for them, each time something
+    else, and the glossary has to say how they are read. Lint lists them, the packager refuses them."""
+    return sorted({c for c in say if not (c.isspace() or c.isascii() and c.isalnum() or '가' <= c <= '힣' or
+                                          'ㄱ' <= c <= 'ㅣ' or c in READ)})
+
+
 def cue_pos(say, word, glossary):
     """Where a cue_at word starts in the spoken text of its line, as a fraction 0-1 of the line.
     None when it is not there: the packager then puts the cue at the line start, and lint reports it."""
@@ -920,6 +931,9 @@ def lint(d):
             # English terms are written as English (dialogue-script 2.1); each needs a reading for the TTS
             for w in sorted(set(re.findall(r'[A-Za-z][A-Za-z-]*[A-Za-z]', re.sub(ABBR, ' ', speakable(text, gl))))):
                 probs.append('%s line %d: English word %r has no reading in glossary.json' % (sd.name, i, w))
+            if who != 'pause':
+                for c in unread(speakable(text, gl)):       # the packager refuses exactly these
+                    probs.append('%s line %d: the sign %r has no reading in glossary.json' % (sd.name, i, c))
             if who == 'pause' and 'sec' not in ln:
                 probs.append('%s line %d: pause without sec' % (sd.name, i))
         tk = str(sc.get('takeaway', '')).strip()
