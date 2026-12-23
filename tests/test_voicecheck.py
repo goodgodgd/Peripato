@@ -110,6 +110,7 @@ class SameSound(unittest.TestCase):
     def test_english_words_are_not_judged(self):
         self.same('청크 크기는 손실로 정합니다', 'Chunk 크기는 손실로 정합니다')
         self.same('트랜스포머를 씁니다', 'Transformer를 씁니다')
+        self.same('에이피아이를 부릅니다', 'API를 부릅니다')
         self.same('3D 지도와 2D 지도', '쓰리디 지도와 투디 지도', '3D 지도와 2B 지도')
         self.same('2022년 브이엘맵스는', '2022년 VLMaps는')
         self.same('표 6의 ablation이 말해 줍니다', '표 6의 아블레이션이 말해 줍니다')
@@ -118,6 +119,9 @@ class SameSound(unittest.TestCase):
         say = '루프 클로저를 더했는데 하나는 고전식입니다'
         self.assertEqual(kinds(say, say, '루프 하나는 고전식입니다'), [])
         self.assertEqual(kinds('316개를 모았다', '316개를 모았다', '306개를 모았다'), [])
+
+    def test_one_that_misses_a_word_and_one_that_mishears_a_letter_of_it_do_not_count(self):
+        self.assertEqual(kinds('나는 바다로 간다', '나는 로 간다', '나는 구다로 간다'), [])
 
     def test_two_that_err_at_different_places_do_not_count(self):
         self.assertEqual(kinds('하나를 고르고 나서 다음을 봅니다', '고르고 나서 다음을 봅니다', '하나를 고르고 나서 봅니다'), [])
@@ -146,6 +150,12 @@ class Pronounced(unittest.TestCase):
                   '앞에=아페 좋은=조은')
         self.assertNotEqual(C.sound('강이'), C.sound('가이'))       # ㅇ stays
 
+    def test_a_final_t_sound_is_lost_only_in_front_of_a_tense_consonant(self):
+        self.same('셋뿐=세뿐 옷까지=오까지 맛있다=마싣다')
+        for a, b in (('셋만', '세만'), ('옷도', '오도'), ('산까지', '사까지')):
+            self.assertNotEqual(C.sound(a), C.sound(b), a)
+        self.assertEqual(C.sound('가산강'), '가산강')
+
     def test_near_sounds(self):
         for p in '까=가 따=다 빠=바 싸=사 짜=자'.split():
             self.assertEqual(C.jamo(p[0]), C.jamo(p[2]), p)
@@ -156,8 +166,8 @@ class Pronounced(unittest.TestCase):
 
 class Syllables(unittest.TestCase):
     def test_as_the_glossaries_say_them(self):
-        for n, words in ((1, 'gan line show'), (1.5, 'map bit'), (2, 'chunk loss slam ros token batch max'),
-                         (2.5, 'backbone data rate value'), (3, 'encoder attention diffusion test'), (4.5, 'vlmaps'),
+        for n, words in ((1, 'gan line show'), (1.5, 'map bit team mean'), (2, 'chunk loss slam ros token batch max'),
+                         (2.5, 'backbone data rate value'), (3, 'encoder attention diffusion test radio'), (4.5, 'vlmaps'),
                          (5, 'transformer'), (5.5, 'imagenet')):
             for w in words.split():
                 self.assertEqual(C.syllables(w), n, w)
@@ -228,6 +238,8 @@ class OtherSound(unittest.TestCase):
     def test_one_of_two_like_words_left_out(self):
         self.assertEqual(kinds('값을 하나씩 하나씩 넣습니다', '값을 하나씩 넣습니다', '값을 하나씩 넷습니다'), ['missing'])
         self.assertEqual(kinds('네. 대신 이 기록이 촘촘합니다', '네. 이 기록이 촘촘합니다', '네 이 기록이 촘촘합니다'), ['missing'])
+        # the first lacks the later one, the second the earlier one (and mishears the letter before it)
+        self.assertEqual(kinds('이제 값을 하나씩 하나씩 넣어', '이제 값을 하나씩 넣어', '이제 값슬 하나씩 넣어'), ['missing'])
         for a in ('플러스 폴러스 씨입니다', '폴러스 플러스 씨입니다'):
             self.assertEqual(kinds('씨 플러스 플러스 플러스 씨입니다', '씨 ' + a, '씨 플러스 플러스 씨입니다'), ['missing'], a)
 
@@ -319,13 +331,21 @@ class OtherSound(unittest.TestCase):
                 ('하나를 고르고 나서 다음을 봅니다', '고르고 나서 다음을 봅니다', ('[하나를]고르고나', '[]고르고나')),
                 ('고르고 나서 봅니다', '고르고 나서', ('르고나서[봅니다]', '르고나서[]')),
                 ('이 시그마 위로 간다', '이 스테스 위로 간다', ('이[시그마]위로간다', '이[스테스]위로간다')),
-                ('모은 팩터 개를 본다', '모은 팩터 3개를 본다', ('모은팩[터개]를본다', '모은팩[터삼개]를본다'))):
+                ('모은 팩터 개를 본다', '모은 팩터 3개를 본다', ('모은팩[터개]를본다', '모은팩[터삼개]를본다')),
+                ('하나씩 하나씩 넣습니다', '하나씩 넣습니다', ('[하나씩하나씩]넣습니다', '[하나씩]넣습니다')),
+                ('하나씩 하나씩', '하나씩', ('[하나씩하나씩]', '[하나씩]')),
+                ('값을 하나씩 하나씩 넣어', '값을 하나씩 넣어', ('값을[하나씩하나씩]넣어', '값을[하나씩]넣어')),
+                ('지도를 봅니다', '지도를 지도를 봅니다', ('[지도를]봅니다', '[지도를지도를]봅니다'))):
             p = C.compare(say, [heard] * 2)
             self.assertEqual((p[0]['say'], p[0]['heard'][0]), shown)
+        self.assertEqual(C.Reading(C.parts('backbone 둘'), [0, 0]).at(0, 1), {0})      # letter by letter in a long word
         # the second place, after an error that shifted the letters
         p = C.compare('하나를 고르고 나서 다음을 봅니다', ['고르고 나서 그리고 또 다음을 봅니다'] * 2)
         self.assertEqual([(x['kind'], x['say'], x['heard'][0]) for x in p],
                          [('missing', '[하나를]고르고나', '[]고르고나'), ('extra', '하나를고[르고나서다음을봅]니다', '고[르고나서그리고또다음을봅]니다')])
+        p = C.compare('이 바다로 가는데 지도를 봅니다', ['이 구숙 가는데 지도를 또다시 봅니다'] * 2)
+        self.assertEqual([(x['kind'], x['say'], x['heard'][0]) for x in p],
+                         [('word', '이[바다로]가는데지', '이[구숙]가는데지'), ('extra', '로가는데[지도를봅니다]', '숙가는데[지도를또다시봅니다]')])
 
 
 class Hear(unittest.TestCase):
