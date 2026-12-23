@@ -17,6 +17,7 @@ The recognisers are the Murmur STT services (HTTP, only called): EARS below. Dif
 taken out first (reading()): digits and number words, letters and their Korean names, units, homophones.
 One syllable left out of a word, and a wrong reading that sounds close to the right one, are not found. Next to
 several Latin words in a row a word left out can go unnoticed: how long they are when said is an estimate (syllables()).
+Where a recogniser writes a term in Latin letters only its length is held against the script, not which term it is.
 
 Two files:
 - build/tts/<key>.check.json, beside the line's WAV and as long-lived: {sha: the WAV it is about, heard: {ear: text},
@@ -135,15 +136,22 @@ STOPS = 'p t k b d g c ck tt pp'.split()                # after a vowel they clo
 TOKEN = re.compile(r'\d+(?:\.\d+)*|[a-z]+|[가-힣]|[α-ω]|[%s]' % re.escape(''.join(SIGNS)))
 
 
+COUNTED = re.compile('(첫|(열|스물|스무|서른|마흔|쉰)(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉)'
+                     '((번|개|편|가지|명|배|줄|장|대|단계|시간|달|살|곳|층|쪽|점|칸|사람|걸음|군데)[가-힣]*)?')     # 두, 세번째, 열두 개
+ALONE = {'한': '하나', '두': '둘', '세': '셋', '네': '넷'}       # 셋뿐 is also written 세 뿐
+
+
 def parts(text):
     """The text as [(readings, is a number, is Latin)], most likely reading first. A number takes the word it is
-    written with (63미터, 4편은) along as number: the wrong unit changes the meaning as much as the wrong value."""
+    written with (63미터, 4편은, 두 번째) along as number: the wrong unit changes the meaning as much as the wrong value."""
     t = re.sub('(?<=[a-z][a-z])(?=[A-Z])', '|', text)       # StreamVGGT: a word and letters
     t = re.sub(r'(?<=\d),(?=\d{3})', '', t.lower().replace('ς', 'σ').replace('µ', 'μ'))
     t = re.sub(r'(?<=\d)\s+(?=(?:%s)(?![a-z]))' % '|'.join(UNITS), '', t)       # 10 kg = 10kg
     out = []
     for word in t.split():
-        toks, num = TOKEN.findall(word), re.search(r'\d', word) is not None
+        toks = TOKEN.findall(word)
+        counted = COUNTED.fullmatch(''.join(toks)) is not None
+        num = counted or re.search(r'\d', word) is not None
         for k, tok in enumerate(toks):
             if tok[0].isdigit():
                 bare = [''] if tok == '1' and toks[k + 1:k + 2] and toks[k + 1] in '십백천만' else []
@@ -153,7 +161,8 @@ def parts(text):
                 unit = [UNITS[tok], SHORT.sub('', UNITS[tok])] if k and toks[k - 1][0].isdigit() and tok in UNITS else []
                 out.append((unit + [tok] + spelled, num and bool(unit), True))
             else:
-                out.append(([GREEK.get(tok) or SIGNS.get(tok, tok)], num, False))
+                alone = [ALONE[tok]] if counted and k == 0 and tok in ALONE else []
+                out.append(([GREEK.get(tok) or SIGNS.get(tok, tok)] + alone, num, False))
     return out
 
 
@@ -172,6 +181,9 @@ def sound(s):
     for x, y in zip(syl, syl[1:]):
         if isinstance(x, list) and isinstance(y, list) and y[0] == 11 and x[2] in CARRY:
             x[2], y[0] = CARRY[x[2]]
+    for x in syl:
+        if isinstance(x, list) and x[1] == 7 and x[0] != 11:        # 한계 = 한 개
+            x[1] = 5
     return ''.join(x if isinstance(x, str) else chr(0xAC00 + x[0] * 588 + VOWEL.get(x[1], x[1]) * 28 + FINAL.get(x[2], x[2]))
                    for x in syl)
 
@@ -259,8 +271,9 @@ UNLIKE = 0.6            # share of the sound (jamo) in common under which two wo
 
 
 def compare(say, heard):
-    """[{kind, say, heard}] for what every recogniser's text in `heard` misses at the same place of the spoken text.
-    kind: missing | extra | number | word."""
+    """[{kind, say, heard}] for the places of the spoken text that every recogniser's text in `heard` misses, each in its
+    own way: a mumbled word is left out by one and another word to the other.
+    kind: missing | extra | number | word, the first of these that a text has there."""
     pairs = [reading(say, h) for h in heard]
     found = []
     for a, b in pairs:
@@ -279,14 +292,14 @@ def compare(say, heard):
                 got['word'] |= here
         found.append(got)
     out = []
-    for kind in ('missing', 'extra', 'number', 'word'):
-        both = set.intersection(*[g[kind] for g in found])
-        runs = [list(g) for _, g in itertools.groupby(sorted(both), key=lambda n, c=itertools.count(): n - next(c))]
-        for r in runs:
-            if kind == 'word' and len(r) < 2:
-                continue
-            out.append({'kind': kind, 'at': r[0], 'say': around(pairs[0][0].usual, r[0], r[-1] + 1),
-                        'heard': [across(a, b, r[0], r[-1]) for a, b in pairs]})
+    both = set.intersection(*[set.union(*g.values()) for g in found])
+    for _, r in itertools.groupby(sorted(both), key=lambda n, c=itertools.count(): n - next(c)):
+        r = list(r)
+        kind = next(k for k in found[0] if any(g[k] & set(r) for g in found))
+        if kind == 'word' and len(r) < 2:
+            continue
+        out.append({'kind': kind, 'at': r[0], 'say': around(pairs[0][0].usual, r[0], r[-1] + 1),
+                    'heard': [across(a, b, r[0], r[-1]) for a, b in pairs]})
     return out
 
 
@@ -477,10 +490,10 @@ def respeak(key, ln, rec, remake, takes):
             remake(ln, seed, out)
             heard = listen([out])[out]
             if not problems(ln['say'], out, heard):
-                takes.put(key, ln, seed=seed)
                 ln['wav'].with_suffix('.words.json').unlink(missing_ok=True)       # word times of the old sound
                 write_json(record(ln['wav']), {'sha': sha(out), 'heard': heard, 'tried': []})
                 out.replace(ln['wav'])
+                takes.put(key, ln, seed=seed)       # last: a seed that is written down is not tried again
                 return True
         finally:
             out.unlink(missing_ok=True)

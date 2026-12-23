@@ -134,7 +134,8 @@ class Pronounced(unittest.TestCase):
                 self.assertEqual(len(C.sound(a)), len(a))
 
     def test_vowels(self):
-        self.same('개=게 얘=예 왜=웨 외=웨 둬=더 의=에')
+        self.same('개=게 얘=예 왜=웨 외=웨 둬=더 의=에 한계=한개 폐=페')
+        self.assertNotEqual(C.sound('예'), C.sound('에'))
 
     def test_final_consonants(self):
         self.same('밖=박 넋=넉 닭=닥 부엌=부억 앉=안 많=만 삶=삼 넓=널 곬=골 핥=할 싫=실 없=업 읊=읍 앞=압 옷=옫 있=읻 낮=낟 꽃=꼳 밭=받 좋=조')
@@ -199,7 +200,7 @@ class OtherSound(unittest.TestCase):
         for heard, found in (('가나다라마아자차카타파하', ['missing']), ('가나다라마바아자차카타파하', []),
                              ('가나다라마바사구누두아자차카타파하', ['extra']), ('가나다라마바사구누아자차카타파하', [])):
             self.assertEqual(kinds(say, heard, heard), found, heard)
-        self.assertEqual(kinds('사과 20개', '사과 개', '사과 개'), ['missing', 'number'])
+        self.assertEqual(kinds('사과 20개', '사과 개', '사과 개'), ['missing'])
 
     def test_a_word_is_other_from_two_letters(self):
         self.assertEqual(kinds('나는 바다로 간다', '나는 고구로 간다', '나는 고구로 간다'), ['word'])
@@ -244,6 +245,13 @@ class OtherSound(unittest.TestCase):
         self.assertIn('missing', kinds('실내 0.5미터입니다', '실내 0.5미터', '실내 0.5m'))
         self.assertIn('missing', kinds(say, '', ''))
 
+    def test_the_recognisers_miss_the_same_place_each_in_its_own_way(self):
+        say = '식으로는 질량 곱하기 회전입니다'
+        other, out = '식으로는 질량 무투구 회전입니다', '식으로는 질량 회전입니다'
+        self.assertEqual((kinds(say, other, out), kinds(say, out, other)), (['missing'], ['missing']))
+        self.assertEqual(kinds('기준 3초 기다립니다', '기준 조금 기다립니다', '기준 4초 기다립니다'), ['number'])
+        self.assertEqual(kinds(say, other, say), [])
+
     def test_words_said_again(self):
         self.assertIn('extra', kinds('약 39퍼센트 일주일 벌었다', '약 39퍼센트입니다 약 39 일주일 벌었다',
                                      '약 39%입니다 약 삼 일주일 벌었다'))
@@ -254,6 +262,14 @@ class OtherSound(unittest.TestCase):
         self.assertIn('number', kinds('2호 로봇이', '25 로봇이', '이오 로봇이'))      # a faint ㅎ counts in a number
         self.assertIn('number', kinds('0개 실행', '번개 실행', '번개 실행'))
         self.assertIn('number', kinds('버전 1.2.3', '버전 1.23', '버전 1.23'))
+
+    def test_a_number_written_in_hangul(self):
+        for heard in (('세 번째 방법입니다',) * 2, ('3번째 방법입니다', '세 번째 방법입니다'), ('세번째 방법입니다', '세 번째 방법입니다')):
+            self.assertEqual(kinds('두 번째 방법입니다', *heard), ['number'], heard)
+        self.assertEqual(kinds('사과 열두 개를', '사과 열세 개를', '사과 열세개를'), ['number'])
+        self.assertEqual(kinds('보는 곳은 셋뿐입니다', '보는 곳은 세 뿐입니다', '보는 곳은 셋뿐입니다'), [])
+        self.assertEqual(kinds('이미지 열 장이 한계였습니다', '이미지 10장이 한 개였습니다', '이미지 열 장이 한계였습니다'), [])
+        self.assertEqual(kinds('지난 편의 이야기', '지난 편이 이야기', '지난 편이 이야기'), [])     # one letter, no number
 
     def test_a_one_is_silent_only_in_front_of_a_unit_of_ten(self):
         self.assertIn('number', kinds('기준 1초 기다립니다', '기준 초 기다립니다', '기준 초 기다립니다'))
@@ -514,6 +530,13 @@ class Packaging(unittest.TestCase):
         self.package(s)
         self.assertEqual(self.wav().read_bytes(), before)
         self.assertEqual(sorted(s.made, key=str), sorted([('하나를 봅니다.', None), (BAD, 2000)], key=str))
+
+    def test_a_run_that_dies_between_the_new_sound_and_its_seed_leaves_a_good_line(self):
+        s = Studio(lambda t, seed: t if t != BAD or seed == 2000 else WRONG)
+        with mock.patch.object(C.Takes, 'put', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.package(s)
+        self.package(s)
+        self.assertEqual((s.of[C.sha(self.wav())], len(s.made)), (BAD, 4))
 
     def test_word_times_of_the_old_sound_go_with_it(self):
         s = Studio(lambda t, seed: t if t != BAD or seed == 1000 else WRONG)
