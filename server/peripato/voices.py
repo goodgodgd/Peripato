@@ -153,14 +153,17 @@ def voice_meta(eid, vid):
     return {}
 
 
-def synth_raw(eid, vid, text, instructions=None, timeout=300):
-    """WAV bytes from one engine. Voice-level default instructions apply when none are given."""
+def synth_raw(eid, vid, text, instructions=None, timeout=300, seed=None):
+    """WAV bytes from one engine. Voice-level default instructions apply when none are given; seed: another take than
+    the voice's own (engines without seeds ignore it)."""
     e = engine(eid)
     body = {'input': text, 'voice': vid, 'response_format': 'wav'}
     meta = voice_meta(eid, vid)
     ins = instructions or meta.get('instructions')
     if ins and e.get('supports_instructions') and not meta.get('bank'):  # a cloned voice takes no instructions
         body['instructions'] = ins
+    if seed is not None:
+        body['seed'] = seed
     req = urllib.request.Request(e['url'], data=json.dumps(body).encode(), headers={'content-type': 'application/json'})
     return urllib.request.urlopen(req, timeout=timeout).read()
 

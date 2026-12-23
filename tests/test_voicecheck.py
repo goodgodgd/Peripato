@@ -1,0 +1,483 @@
+"""The sound check of new lines (server/peripato/voicecheck.py) and what the packager does with it: speak again, keep
+the good take, stop before publishing. No recogniser or voice engine runs: both are stood in for here."""
+import contextlib, hashlib, http.server, io, json, pathlib, shutil, sys, tempfile, threading, unittest, wave
+from unittest import mock
+
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / 'server'), str(ROOT / 'studio' / 'tools')]
+import lesson as lessontool  # noqa: E402
+from peripato import package as P, resynth as RS, voicecheck as C, voices as V  # noqa: E402
+
+SR = P.SR
+VOICES = {'peri': {'engine': 'ming', 'voice': 'v01'}, 'pato': {'engine': 'voxcpm2', 'voice': 'v08'}}
+
+
+def tone(sec, fade=0.1, level=0.2):
+    x = level * np.sin(2 * np.pi * 220 * np.arange(int(sec * SR)) / SR)
+    if fade:
+        n = int(fade * SR)
+        x[-n:] *= np.linspace(1, 0, n) ** 3
+    return x
+
+
+def hush(sec):
+    return np.zeros(int(sec * SR))
+
+
+class Cuts(unittest.TestCase):
+    """Speech that is loud until it stops was cut; speech that fades out first was not."""
+
+    def cuts(self, *parts):
+        return C.cuts(np.concatenate(parts), SR)
+
+    def test_a_line_that_stops_loud(self):
+        self.assertEqual(self.cuts(tone(1.0, fade=0)), [1.0])
+        self.assertEqual(self.cuts(tone(1.0)), [])
+
+    def test_a_piece_that_stops_loud_in_the_middle(self):
+        self.assertEqual(self.cuts(tone(1.0, fade=0), hush(0.2), tone(1.0)), [1.0])
+        self.assertEqual(self.cuts(tone(1.0), hush(0.2), tone(1.0)), [])
+        self.assertEqual(self.cuts(tone(1.0, fade=0), hush(0.2), tone(1.0, fade=0)), [1.0, 2.2])
+
+    def test_the_silence_counts_from_40_ms(self):
+        self.assertEqual(self.cuts(tone(1.0, fade=0), hush(0.05), tone(1.0)), [1.0])
+        self.assertEqual(self.cuts(tone(1.0, fade=0), hush(0.03), tone(1.0)), [])     # a stop consonant
+
+    def test_a_sharp_end_before_trailing_silence_is_how_a_voice_ends(self):
+        self.assertEqual(self.cuts(tone(1.0, fade=0), hush(0.1)), [])
+        self.assertEqual(self.cuts(tone(1.0, fade=0), hush(0.1), np.full(200, 20 / 32768)), [])   # and a faint click
+
+    def test_the_level_is_the_lines_own_and_the_limit_is_20_db(self):
+        for level in (0.01, 0.2, 0.9):
+            self.assertEqual(self.cuts(tone(1.0, fade=0, level=level)), [1.0])
+        for db, cut in ((-18, [1.05]), (-22, [])):
+            self.assertEqual(self.cuts(tone(1.0, fade=0), tone(0.05, fade=0, level=0.2 * 10 ** (db / 20))), cut, db)
+
+    def test_silence_and_nothing(self):
+        self.assertEqual(self.cuts(hush(1)), [])
+        self.assertEqual(self.cuts(hush(0)), [])
+
+
+def kinds(say, *heard):
+    return sorted({p['kind'] for p in C.compare(say, heard)})
+
+
+class SameSound(unittest.TestCase):
+    """Two spellings of what was said are no problem."""
+
+    def same(self, say, *heard):
+        for h in heard:
+            self.assertEqual(C.compare(say, [h, h]), [], h)
+
+    def test_numbers(self):
+        self.same('사과 3개와 배 12개', '사과 세 개와 배 열두 개', '사과 3개와 배 12개', '사과 세개와 배 십이개')
+        self.same('네 군데를 봅니다', '4군데를 봅니다', '4 군데를 봅니다')
+        self.same('천이백삼십사 명', '1234명', '1,234명')
+        self.same('0.91초입니다', '영점구일초입니다', '공점구일 초입니다')
+        self.same('2016년', '이천십육년', '이천 십육 년')
+        self.same('버전 파이브', '버전 5')
+        self.same('알티엑스 삼공구공', 'RTX 3090')
+        self.same('만 명이 왔다', '1만 명이 왔다')
+        self.same('스무 살', '20살')
+        self.same('십만 원과 삼억 원', '10만 원과 3억 원', '100,000원과 300,000,000원')
+
+    def test_letters_and_units(self):
+        self.same('에스에프엠으로 풉니다', 'SfM으로 풉니다', 'SFM으로 풉니다')
+        self.same('길이는 5센티미터', '길이는 5cm', '길이는 오 센티미터')
+        self.same('0.5미터입니다', '0.5m입니다')
+        self.same('53%입니다', '53퍼센트입니다', '오십삼 퍼센트입니다')
+        self.same('씨 플러스 플러스', 'C++')
+
+    def test_homophones(self):
+        self.same('일을 맡는 사람의 값', '일을 맞는 사람에 갑')
+        self.same('공리 밖입니다', '공리 바낍니다')
+        self.same('둘의 합의', '둘의 하비')
+
+    def test_english_words_are_not_judged(self):
+        self.same('청크 크기는 손실로 정합니다', 'Chunk 크기는 손실로 정합니다')
+        self.same('트랜스포머를 씁니다', 'Transformer를 씁니다')
+
+    def test_one_recogniser_alone_does_not_count(self):
+        say = '루프 클로저를 더했는데 하나는 고전식입니다'
+        self.assertEqual(kinds(say, say, '루프 하나는 고전식입니다'), [])
+        self.assertEqual(kinds('316개를 모았다', '316개를 모았다', '306개를 모았다'), [])
+
+    def test_two_that_err_at_different_places_do_not_count(self):
+        self.assertEqual(kinds('하나를 고르고 나서 다음을 봅니다', '고르고 나서 다음을 봅니다', '하나를 고르고 나서 봅니다'), [])
+
+
+class OtherSound(unittest.TestCase):
+    def test_words_left_out(self):
+        say = '루프 클로저를 더했는데 하나는 고전식입니다'
+        self.assertIn('missing', kinds(say, '루프 하나는 고전식입니다', '룩 하나는 고전식입니다'))
+        self.assertIn('missing', kinds('실내 0.5미터입니다', '실내 0.5미터', '실내 0.5m'))
+        self.assertIn('missing', kinds(say, '', ''))
+
+    def test_words_said_again(self):
+        self.assertIn('extra', kinds('약 39퍼센트 일주일 벌었다', '약 39퍼센트입니다 약 39 일주일 벌었다',
+                                     '약 39%입니다 약 삼 일주일 벌었다'))
+
+    def test_the_other_number(self):
+        self.assertIn('number', kinds('팩터 316개를 모았다', '팩터 306개를 모았다', '팩터 삼백육개를 모았다'))
+        self.assertIn('number', kinds('4편은 백테스트', '이 편은 백테스트', '2편은 백테스트'))
+        self.assertIn('number', kinds('0개 실행', '번개 실행', '번개 실행'))
+
+    def test_the_other_unit(self):
+        self.assertIn('number', kinds('높이 63미터', '높이 63리터', '높이 63리터'))
+
+    def test_the_other_word(self):
+        self.assertIn('word', kinds('이 시그마 위로', '이 스테스 위로', '이 스테스 위로'))
+
+    def test_a_greek_letter_is_held_against_its_name(self):
+        self.assertEqual(kinds('폭은 2σ', '폭은 이 시그마', '폭은 2시그마'), [])
+        self.assertTrue(kinds('폭은 2σ', '폭은 이 에스', '폭은 이세'))
+
+    def test_the_report_shows_the_place(self):
+        p = C.compare('팩터 316개를 모았다', ['팩터 306개를 모았다'] * 2)
+        self.assertEqual([(x['kind'], len(x['heard'])) for x in p], [('number', 2)])
+        self.assertRegex(p[0]['say'], r'삼.*\[.*십.*\]')
+        self.assertRegex(p[0]['heard'][0], r'삼.*\[[^십]*\]')
+
+
+class Hear(unittest.TestCase):
+    """The request the Murmur STT services get, and a service that is down."""
+
+    def serve(self, status, body):
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def reply(self):
+                seen.append((self.path, self.headers.get('content-type', ''),
+                             self.rfile.read(int(self.headers.get('content-length') or 0))))
+                self.send_response(status); self.end_headers(); self.wfile.write(body)
+            do_GET = do_POST = reply
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(('127.0.0.1', 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
+        p = mock.patch.object(C, 'EARS', {'a': 'http://127.0.0.1:%d' % srv.server_port})
+        p.start(); self.addCleanup(p.stop)
+        return seen
+
+    def wav(self):
+        f = tempfile.NamedTemporaryFile(suffix='.wav'); self.addCleanup(f.close)
+        f.write(b'RIFFsound'); f.flush()
+        return f.name
+
+    def test_the_sound_is_sent_and_the_text_comes_back(self):
+        seen = self.serve(200, json.dumps({'text': '들린 말'}).encode())
+        C.ready()
+        self.assertEqual(C.hear('a', self.wav()), '들린 말')
+        self.assertEqual(seen[0][0], '/health')
+        path, ctype, body = seen[1]
+        self.assertEqual(path, '/v1/audio/transcriptions')
+        b = ctype.split('boundary=')[1].encode()
+        parts = body.split(b'--' + b)
+        self.assertEqual(len(parts), 4)
+        self.assertIn(b'name="language"\r\n\r\nko\r\n', parts[1])
+        self.assertTrue(parts[2].endswith(b'\r\n\r\nRIFFsound\r\n'))
+
+    def test_a_failing_or_odd_answer_is_not_a_verdict(self):
+        for status, body in ((500, b'{}'), (200, b'not json'), (200, b'{}'), (200, b'[]')):
+            self.serve(status, body)
+            with self.assertRaises(C.EarsOff):
+                C.hear('a', self.wav())
+
+    def test_nobody_there(self):
+        with mock.patch.object(C, 'EARS', {'a': 'http://127.0.0.1:9'}), self.assertRaises(C.EarsOff):
+            C.ready()
+
+
+class Studio:
+    """A voice engine and recognisers that agree with each other: says(text, seed) is what a take really says
+    (None: it is cut off)."""
+
+    def __init__(self, says=lambda text, seed: text):
+        self.says, self.made, self.heard, self.of, self.off = says, [], [], {}, False
+
+    def synth_raw(self, eid, vid, text, instructions=None, timeout=300, seed=None):
+        self.made.append((text, seed))
+        said = self.says(text, seed)
+        x = tone(0.3, fade=0 if said is None else 0.1)
+        x[:20] = np.frombuffer(hashlib.sha1(json.dumps([vid, text, seed]).encode()).digest(), np.uint8) / 2560
+        b = io.BytesIO()
+        with wave.open(b, 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes(np.round(x * 32767).astype('<i2').tobytes())
+        self.of[hashlib.sha1(b.getvalue()).hexdigest()] = text if said is None else said
+        return b.getvalue()
+
+    def ready(self):
+        if self.off:
+            raise C.EarsOff('off')
+
+    def hear(self, ear, wav):
+        self.ready()
+        self.heard.append((ear, C.sha(wav)))
+        return self.of[C.sha(wav)]
+
+
+BAD = '팩터 316개를 모았다.'
+WRONG = '팩터 306개를 모았다.'
+
+
+class Packaging(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name)
+        self.d = self.tmp / 'atelier' / '2026.12.23_t' / 'episodes' / '01'
+        self.lesson(['하나를 봅니다.', BAD])
+        self.out = io.StringIO()
+
+    def lesson(self, texts, glossary=None):
+        (self.d / 'scenes' / 's01').mkdir(parents=True, exist_ok=True)
+        (self.d / 'outline.json').write_text(json.dumps({'type': 'theory', 'theme': 'sumi', 'title': 't'}), encoding='utf-8')
+        (self.d / 'glossary.json').write_text(json.dumps(glossary or {}), encoding='utf-8')
+        (self.d / 'scenes' / 's01' / 'script.json').write_text(json.dumps(
+            {'lines': [{'who': 'pause', 'text': '', 'sec': 1}] + [{'who': 'peri', 'text': t} for t in texts]}), encoding='utf-8')
+
+    @contextlib.contextmanager
+    def at(self, studio):
+        with mock.patch.object(V, 'synth_raw', studio.synth_raw), mock.patch.object(C, 'hear', studio.hear), \
+                mock.patch.object(C, 'ready', studio.ready), mock.patch.object(V, 'settings', lambda: {'voices': VOICES}), \
+                contextlib.redirect_stdout(self.out):
+            yield studio
+
+    def package(self, studio, **kw):
+        with self.at(studio):
+            return P.package(self.d, do_thumbs=False, **kw)
+
+    def run_cli(self, studio, *args):
+        """The command itself: its exit message (None: it ended well) and the lesson it published, if any."""
+        import runpy
+        lessons = self.tmp / 'data' / 'lessons'
+        with self.at(studio), mock.patch.object(sys, 'argv', ['package', str(self.d), '--no-thumbs', *args]), \
+                mock.patch.object(lessontool, 'LESSONS', lessons), \
+                mock.patch.dict(sys.modules):
+            sys.modules.pop('peripato.package')
+            try:
+                runpy.run_module('peripato.package', run_name='__main__')
+                said = None
+            except SystemExit as e:
+                said = str(e)
+        return said, sorted(x.name for x in lessons.glob('*')) if lessons.exists() else []
+
+    def wav(self, text=BAD):
+        return self.d / 'build' / 'tts' / P.wav_name(text, VOICES['peri'])
+
+    def takes(self):
+        f = self.d / 'voice_takes.json'
+        return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+
+    def test_good_lines_are_heard_once_and_not_again(self):
+        s = Studio()
+        self.package(s)
+        self.assertEqual(len(s.heard), 4)                       # two lines, two recognisers
+        self.assertEqual(self.takes(), {})
+        self.package(s)
+        self.assertEqual((len(s.heard), len(s.made)), (4, 2))
+
+    def test_a_bad_line_is_spoken_again_until_a_take_passes(self):
+        s = Studio(lambda t, seed: t if t != BAD or seed == 2000 else WRONG)
+        L = self.package(s)
+        self.assertEqual([m for m in s.made if m[0] == BAD], [(BAD, None), (BAD, 1000), (BAD, 2000)])
+        self.assertEqual(s.of[C.sha(self.wav())], BAD)
+        self.assertEqual(self.takes(), {self.wav().stem: {'who': 'peri', 'say': BAD, 'seed': 2000}})
+        self.assertEqual(len(L['scenes'][0]['lines']), 3)
+        self.assertEqual([f.name for f in self.wav().parent.glob('*.take*')], [])
+        self.package(s)
+        self.assertEqual(len(s.made), 4)                        # nothing left to do
+
+    def test_the_new_take_is_what_the_track_plays(self):
+        s = Studio(lambda t, seed: t if seed else (WRONG if t == BAD else t))
+        with mock.patch.object(P, 'timeline', side_effect=P.timeline) as timeline:
+            self.package(s)
+        np.testing.assert_array_equal(timeline.call_args.args[1][('peri', BAD)], P.samples(self.wav()))
+        self.assertEqual(s.of[C.sha(self.wav())], BAD)
+
+    def test_a_cut_line_is_caught_although_the_recognisers_hear_it_whole(self):
+        s = Studio(lambda t, seed: None if t == BAD and seed is None else t)
+        self.package(s)
+        self.assertEqual(self.takes()[self.wav().stem]['seed'], 1000)
+
+    def test_the_chosen_take_comes_back_after_the_cache_is_deleted(self):
+        s = Studio(lambda t, seed: t if t != BAD or seed == 2000 else WRONG)
+        self.package(s)
+        before = self.wav().read_bytes()
+        shutil.rmtree(self.d / 'build' / 'tts')
+        s.made.clear()
+        self.package(s)
+        self.assertEqual(self.wav().read_bytes(), before)
+        self.assertEqual(sorted(s.made, key=str), sorted([('하나를 봅니다.', None), (BAD, 2000)], key=str))
+
+    def test_word_times_of_the_old_sound_go_with_it(self):
+        s = Studio(lambda t, seed: t if t != BAD or seed == 1000 else WRONG)
+        with self.at(s):
+            self.wav().parent.mkdir(parents=True)
+            P.synth(BAD, VOICES['peri'], self.wav().parent)
+        words = self.wav().with_suffix('.words.json')
+        words.write_text('{}', encoding='utf-8')
+        self.package(s, prune=False)
+        self.assertFalse(words.exists())
+
+    def test_no_take_passes_nothing_is_replaced_or_published(self):
+        self.assertEqual(self.run_cli(Studio()), (None, ['t-01']))
+        track = (self.d / 'build' / 'audio.m4a').read_bytes(), (self.d / 'build' / 'lesson.json').read_bytes()
+        published = (self.tmp / 'data/lessons/t-01/build/lesson.json').read_bytes()
+        other = '팩터 316개를 다시 모았다.'
+        self.lesson(['하나를 봅니다.', other])
+        s = Studio(lambda t, seed: '팩터 306개를 다시 모았다.' if t == other else t)
+        said, _ = self.run_cli(s)
+        self.assertEqual(((self.d / 'build' / 'audio.m4a').read_bytes(), (self.d / 'build' / 'lesson.json').read_bytes()), track)
+        self.assertEqual((self.tmp / 'data/lessons/t-01/build/lesson.json').read_bytes(), published)
+        for part in ('s01#2', '페리', '대본: ' + other, '들린 말(whisper): 팩터 306개를 다시', '들린 말(cohere): 팩터 306개를 다시',
+                     str(self.wav(other)), '--voice-ok s01#2'):
+            self.assertIn(part, said)
+        self.assertEqual(len(s.made), 4)
+        self.assertIn('s01#2', self.run_cli(s)[0])              # the next run says so again, without speaking again
+        self.assertEqual(len(s.made), 4)
+
+    def test_a_person_accepts_the_reported_sound(self):
+        s = Studio(lambda t, seed: WRONG if t == BAD else t)
+        self.assertIn('s01#2', self.run_cli(s)[0])
+        self.assertEqual(self.run_cli(s, '--voice-ok', 's01#2'), (None, ['t-01']))
+        self.assertEqual(self.run_cli(s), (None, ['t-01']))        # and it stays accepted
+        self.assertEqual((self.tmp / 'data/lessons/t-01/voice_takes.json').read_bytes(),
+                         (self.d / 'voice_takes.json').read_bytes())
+        self.wav().unlink()                                      # another sound: it is asked again
+        s2 = Studio(lambda t, seed: '팩터 206개를 모았다.' if t == BAD else t)
+        s2.synth_raw = lambda *a, _r=s2.synth_raw, **k: _r(a[0], 'other', *a[2:], **k)
+        s2.of.update(s.of)
+        self.assertIn('s01#2', self.run_cli(s2)[0])
+
+    def test_only_reported_lines_can_be_accepted(self):
+        s = Studio(lambda t, seed: WRONG if t == BAD else t)
+        for name in ('s01#2', 's01#1', 's09#0', 'nonsense'):    # nothing was reported yet
+            self.assertIn(name, self.run_cli(s, '--voice-ok', name)[0])
+        self.assertEqual(s.made, [])
+        self.run_cli(s)
+        self.assertIn('s01#1', self.run_cli(s, '--voice-ok', 's01#2', 's01#1')[0])
+        self.assertEqual(self.takes(), {})                      # all or none
+
+    def test_recognisers_off_stops_before_the_synthesis(self):
+        s = Studio(); s.off = True
+        said, published = self.run_cli(s)
+        self.assertIn('--no-voice-check', said)
+        self.assertEqual((s.made, published), ([], []))
+
+    def test_recognisers_that_go_off_halfway_publish_nothing_and_the_lines_wait(self):
+        s = Studio()
+        with mock.patch.object(s, 'ready', lambda: None), mock.patch.object(s, 'hear', mock.Mock(side_effect=C.EarsOff('off'))):
+            self.assertEqual(self.run_cli(s)[1], [])
+        self.assertEqual(self.run_cli(s), (None, ['t-01']))
+        self.assertEqual((len(s.made), len(s.heard)), (2, 4))
+
+    def test_without_the_check_it_says_so_and_the_lines_wait_for_the_next_time(self):
+        s = Studio(lambda t, seed: WRONG if t == BAD else t); s.off = True
+        self.assertEqual(self.run_cli(s, '--no-voice-check'), (None, ['t-01']))
+        self.assertIn('새로 합성한 2줄', self.out.getvalue())
+        s.off = False
+        self.assertIn('s01#2', self.run_cli(s)[0])
+
+    def test_lines_made_before_the_check_are_left_alone(self):
+        s = Studio(lambda t, seed: WRONG if t == BAD else t)
+        self.package(s, check=False)
+        for f in self.wav().parent.glob('*.check.json'):
+            f.unlink()
+        s.off = True
+        self.package(s)                                          # no recogniser is needed either
+        self.assertEqual((s.heard, len(s.made)), ([], 2))
+        self.assertIn('2 lines are older than the check', self.out.getvalue())
+
+    def test_a_wav_put_in_by_hand_is_heard(self):
+        s = Studio()
+        self.package(s)
+        n = len(s.heard)
+        self.wav().write_bytes(s.synth_raw('ming', 'v01', BAD, seed=77))
+        self.package(s)
+        self.assertEqual(len(s.heard), n + 2)
+
+    def test_records_and_takes_of_lines_the_script_dropped_go(self):
+        s = Studio(lambda t, seed: t if t != BAD or seed else WRONG)
+        self.package(s)
+        self.assertEqual(len(self.takes()), 1)
+        self.lesson(['하나를 봅니다.'])
+        self.package(s)
+        self.assertEqual(self.takes(), {})
+        self.assertEqual(sorted(f.name for f in self.wav().parent.iterdir()),
+                         sorted([self.wav('하나를 봅니다.').name, self.wav('하나를 봅니다.').stem + '.check.json']))
+
+    def test_the_same_line_twice_is_reported_at_both_places(self):
+        self.lesson([BAD, '하나를 봅니다.', BAD])
+        said, _ = self.run_cli(Studio(lambda t, seed: WRONG if t == BAD else t))
+        self.assertIn('s01#1 s01#3', said)
+
+    def test_a_sign_without_a_reading_is_refused_before_any_synthesis(self):
+        self.lesson(['폭은 2σ입니다.'])
+        s = Studio()
+        self.assertIn('s01 line 1: σ', self.run_cli(s)[0])
+        self.assertEqual(s.made, [])
+        self.lesson(['폭은 2σ입니다.'], {'σ': ' 시그마'})
+        self.assertIsNone(self.run_cli(s)[0])
+
+    def test_lint_lists_the_signs_the_packager_refuses(self):
+        self.lesson(['폭은 2σ, 값은 3 ≤ 4.'])
+        with contextlib.redirect_stdout(self.out):
+            lessontool.lint(self.d)
+        for c in 'σ≤':
+            self.assertIn("s01 line 1: the sign '%s' has no reading" % c, self.out.getvalue())
+        self.assertEqual(lessontool.unread('가나 "다", 3.5%~4 · keep_tile… (라)!?'), [])
+
+
+class Revoice(unittest.TestCase):
+    """The web app's re-voice goes through the same check."""
+
+    def test_a_lesson_with_a_bad_line_keeps_its_old_voice_and_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for lid, text in (('a', BAD), ('b', '하나를 봅니다.')):
+                (root / lid / 'scenes' / 's01').mkdir(parents=True)
+                (root / lid / 'build').mkdir()
+                (root / lid / 'build' / 'lesson.json').write_text('{"old": 1}', encoding='utf-8')
+                (root / lid / 'outline.json').write_text('{"type": "theory", "title": "t"}', encoding='utf-8')
+                (root / lid / 'scenes' / 's01' / 'script.json').write_text(
+                    json.dumps({'lines': [{'who': 'peri', 'text': text}]}), encoding='utf-8')
+            s = Studio(lambda t, seed: WRONG if t == BAD else t)
+            state = {'running': True, 'done': 0, 'total': 2, 'errors': [], 'current': None}
+            with mock.patch.object(V, 'synth_raw', s.synth_raw), mock.patch.object(C, 'hear', s.hear), \
+                    mock.patch.object(C, 'ready', s.ready), mock.patch.object(V, 'settings', lambda: {'voices': VOICES}), \
+                    mock.patch.dict(RS._state, state), mock.patch('builtins.print'), mock.patch.object(RS.traceback, 'print_exc'):
+                RS._run([('a', 'A'), ('b', 'B')], root)
+                got = RS.state()
+            self.assertEqual([e['id'] for e in got['errors']], ['a'])
+            self.assertIn('s01#0', got['errors'][0]['error'])
+            self.assertEqual((root / 'a/build/lesson.json').read_text(encoding='utf-8'), '{"old": 1}')
+            self.assertIn('scenes', json.loads((root / 'b/build/lesson.json').read_text(encoding='utf-8')))
+
+    def test_it_does_not_start_without_the_recognisers(self):
+        with mock.patch.object(V, 'synth_raw') as engine, mock.patch.object(C, 'ready', side_effect=C.EarsOff('off')), \
+                self.assertRaises(OSError):
+            RS.check_engines(VOICES)
+        engine.assert_not_called()
+
+
+class Seed(unittest.TestCase):
+    def test_the_seed_reaches_the_engine_only_when_there_is_one(self):
+        sent = []
+
+        def urlopen(req, timeout):
+            sent.append(json.loads(req.data)); return io.BytesIO(b'wav')
+        with mock.patch.object(V, 'engine', lambda e: {'url': 'http://x', 'voices': []}), \
+                mock.patch.object(V.urllib.request, 'urlopen', urlopen):
+            V.synth_raw('ming', 'v01', '하나')
+            V.synth_raw('ming', 'v01', '하나', seed=0)
+        self.assertEqual([b.get('seed', '-') for b in sent], ['-', 0])
+
+
+if __name__ == '__main__':
+    unittest.main()

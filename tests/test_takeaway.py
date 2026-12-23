@@ -52,7 +52,7 @@ class TakeawayAfterTheFinishedPicture(unittest.TestCase):
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: heard), \
                 mock.patch('builtins.print'):
-            return d, P.package(d, do_thumbs=False)
+            return d, P.package(d, do_thumbs=False, check=False)
 
     def lint(self, d):
         out = io.StringIO()

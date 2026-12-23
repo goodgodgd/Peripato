@@ -41,7 +41,7 @@ class CueAtList(unittest.TestCase):
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: words or {}), \
                 mock.patch('builtins.print'):
-            return P.package(d, do_thumbs=False)
+            return P.package(d, do_thumbs=False, check=False)
 
     def test_several_moments_in_one_line_by_character_share(self):
         L = self.package({'s01': {'lines': [{'who': 'peri', 'text': '가나 다라 가나 마바', 'cue': 1,
@@ -69,7 +69,7 @@ class CueAtList(unittest.TestCase):
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: heard), \
                 contextlib.redirect_stdout(out):
-            L = P.package(d, do_thumbs=False)
+            L = P.package(d, do_thumbs=False, check=False)
         self.assertEqual(L['scenes'][0]['cues'][1], {'t': round(0.4 + 2 * 3 / 8, 3), 'step': 1})
         self.assertIn("s01: cue_at word '다라': the heard words do not match the line well enough", out.getvalue())
         heard = {('peri', say): [{'w': ' 가나', 's': 0.1, 'e': 0.4}, {'w': ' 다라', 's': 1.5, 'e': 1.7},
@@ -79,14 +79,14 @@ class CueAtList(unittest.TestCase):
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: heard), \
                 contextlib.redirect_stdout(out):
-            P.package(d, do_thumbs=False)
+            P.package(d, do_thumbs=False, check=False)
         self.assertNotIn('do not match', out.getvalue())          # matched words: no notice
         out = io.StringIO()
         with mock.patch.object(P, 'synth', two_seconds_a_line), \
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: {('peri', say): []}), \
                 contextlib.redirect_stdout(out):
-            P.package(d, do_thumbs=False)
+            P.package(d, do_thumbs=False, check=False)
         self.assertIn('do not match', out.getvalue())             # nothing heard in the line: said too
 
     def test_only_spoken_lines_with_moments_are_aligned(self):
@@ -98,7 +98,7 @@ class CueAtList(unittest.TestCase):
                 mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                 mock.patch.object(P.align, 'words_for_lines', lambda lines, used=None: seen.extend(lines) or {}), \
                 mock.patch('builtins.print'):
-            P.package(d, do_thumbs=False)
+            P.package(d, do_thumbs=False, check=False)
         self.assertEqual([(who, say) for who, say, _ in seen], [('pato', '다라 마바')])
         self.assertEqual(seen[0][2].name, P.wav_name('다라 마바', VOICES['pato']))
 
@@ -358,7 +358,7 @@ class LintMoments(unittest.TestCase):
             with mock.patch.object(P, 'synth', two_seconds_a_line), \
                     mock.patch.object(P.V, 'settings', lambda: {'voices': VOICES}), \
                     mock.patch('builtins.print'), self.assertRaises(P.ScriptError) as e:
-                P.package(d, do_thumbs=False)
+                P.package(d, do_thumbs=False, check=False)
             self.assertIn('s01 line 1: cue_at %s' % why, str(e.exception))
 
     def test_a_staggered_entrance_is_not_a_late_moment(self):

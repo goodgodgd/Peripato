@@ -3,7 +3,8 @@
 A packaged lesson records the voices it was made with (lesson.json "speakers"). When the settings now
 name other voices, the lesson is *stale*: package() is run again for it, which re-synthesises only the
 lines whose voice changed (cache key = engine + voice + instructions + text), re-lays the single audio
-track, and rewrites the line/cue times. Scenes, thumbnails and the script are untouched.
+track, and rewrites the line/cue times. Scenes, thumbnails and the script are untouched. The new lines pass the same
+sound check as at packaging (voicecheck); a lesson with a line that does not keeps its old voice and is reported.
 
 One background job at a time, lessons one after another (a lesson takes minutes on the GPU engines).
 State lives in memory: a restart of the web service ends a running job; start it again to continue
@@ -11,7 +12,7 @@ State lives in memory: a restart of the web service ends a running job; start it
 """
 import json, threading, time, traceback
 
-from . import package as P, voices as V
+from . import package as P, voicecheck as VC, voices as V
 
 
 def _norm(v):
@@ -35,7 +36,9 @@ def state():
 
 
 def check_engines(want):
-    """Fail early (OSError/KeyError) when a chosen engine is not running, before any lesson is touched."""
+    """Fail early (OSError/KeyError) when a chosen engine or a recogniser of the sound check is not running, before any
+    lesson is touched."""
+    VC.ready()
     for who, v in want.items():
         V.synth_raw(v['engine'], v['voice'], '확인', v.get('instructions'), timeout=180)
 
