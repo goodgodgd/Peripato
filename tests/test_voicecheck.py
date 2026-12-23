@@ -1,6 +1,6 @@
 """The sound check of new lines (server/peripato/voicecheck.py) and what the packager does with it: speak again, keep
 the good take, stop before publishing. No recogniser or voice engine runs: both are stood in for here."""
-import contextlib, hashlib, http.server, io, json, pathlib, shutil, sys, tempfile, threading, unittest, wave
+import contextlib, hashlib, http.server, importlib.util, io, json, os, pathlib, shutil, sys, tempfile, threading, unittest, wave
 from unittest import mock
 
 import numpy as np
@@ -77,6 +77,7 @@ class SameSound(unittest.TestCase):
 
     def test_numbers(self):
         self.same('사과 3개와 배 12개', '사과 세 개와 배 열두 개', '사과 3개와 배 12개', '사과 세개와 배 십이개')
+        self.same('장면 한 개와 하나', '장면 1개와 1')
         self.same('네 군데를 봅니다', '4군데를 봅니다', '4 군데를 봅니다')
         self.same('천이백삼십사 명', '1234명', '1,234명')
         self.same('0.91초입니다', '영점구일초입니다', '공점구일 초입니다')
@@ -148,7 +149,7 @@ class Pronounced(unittest.TestCase):
         for p in '까=가 따=다 빠=바 싸=사 짜=자'.split():
             self.assertEqual(C.jamo(p[0]), C.jamo(p[2]), p)
         self.assertNotEqual(C.jamo('초'), C.jamo('조'))
-        self.assertEqual(C.alike(C.sound('회귀'), '에기'), 1)
+        self.assertEqual((C.alike(C.sound('회귀'), '에기'), C.alike('에기', C.sound('회귀'))), (1, 1))
         self.assertLess(C.alike('회귀', '사과'), C.UNLIKE)
 
 
@@ -172,6 +173,8 @@ class Numbers(unittest.TestCase):
         self.assertEqual(ways('1').count('일'), 1)
         self.assertNotIn('일일', ways('1'))
         self.assertEqual(ways('100')[:2], ['백', '일백'])
+        self.assertEqual(ways('11'), ['십일', '일십일', '열하나', '열한', '일일'])
+        self.assertEqual(ways('200'), ['이백', '이영영', '이공공'])      # no 투 나인티
         self.assertEqual(len(ways('0')), 3)                     # 영, 제로, 공
         self.assertEqual(len(ways('1000')), 4)                  # 천, 일천, 일영영영, 일공공공
         self.assertEqual(ways('1' * 16)[0], C.sino(int('1' * 16)))
@@ -203,6 +206,16 @@ class OtherSound(unittest.TestCase):
         self.assertEqual([(p['kind'], p['say'], p['heard']) for p in found],
                          [('number', '는데팩터[삼백십육]개를모았', ['는데팩터[삼백육]개를모았'] * 2)])
 
+    def test_two_errors_in_a_long_line_stay_apart(self):
+        words = '이 가는 데 하고 나니 그 말이 다시 나와서 하나 더 보고 가는 길이 이어지는데 '
+        say = words * 5 + '바다로 가는데 토끼가 ' + words * 3        # between them only letters that are all over the line
+        heard = say.replace('바다로', '구숙히').replace('토끼가', '우산의')
+        self.assertEqual([p['say'] for p in C.compare(say, [heard] * 2)], ['어지는데[바다로]가는데토', '로가는데[토끼가]이가는데'])
+
+    def test_a_latin_letter_heard_is_at_most_one_syllable(self):
+        self.assertEqual(kinds('그 소나무밭 옆', '그 xy 옆', '그 xy 옆'), ['missing'])
+        self.assertEqual(kinds('그 xy 옆', '그 소나무밭길 옆', '그 소나무밭길 옆'), ['extra'])
+
     def test_words_left_out(self):
         say = '루프 클로저를 더했는데 하나는 고전식입니다'
         self.assertIn('missing', kinds(say, '루프 하나는 고전식입니다', '룩 하나는 고전식입니다'))
@@ -216,6 +229,7 @@ class OtherSound(unittest.TestCase):
     def test_the_other_number(self):
         self.assertIn('number', kinds('팩터 316개를 모았다', '팩터 306개를 모았다', '팩터 삼백육개를 모았다'))
         self.assertIn('number', kinds('4편은 백테스트', '이 편은 백테스트', '2편은 백테스트'))
+        self.assertIn('number', kinds('2호 로봇이', '25 로봇이', '이오 로봇이'))      # a faint ㅎ counts in a number
         self.assertIn('number', kinds('0개 실행', '번개 실행', '번개 실행'))
         self.assertIn('number', kinds('버전 1.2.3', '버전 1.23', '버전 1.23'))
 
@@ -252,6 +266,10 @@ class OtherSound(unittest.TestCase):
                 ('모은 팩터 개를 본다', '모은 팩터 3개를 본다', ('모은팩[터개]를본다', '모은팩[터삼개]를본다'))):
             p = C.compare(say, [heard] * 2)
             self.assertEqual((p[0]['say'], p[0]['heard'][0]), shown)
+        # the second place, after an error that shifted the letters
+        p = C.compare('하나를 고르고 나서 다음을 봅니다', ['고르고 나서 그리고 또 다음을 봅니다'] * 2)
+        self.assertEqual([(x['kind'], x['say'], x['heard'][0]) for x in p],
+                         [('missing', '[하나를]고르고나', '[]고르고나'), ('extra', '나를고르[고나서다음을]봅니다', '고르[고나서그리고또다음을]봅니다')])
 
 
 class Hear(unittest.TestCase):
@@ -323,6 +341,20 @@ class Hear(unittest.TestCase):
     def test_nobody_there(self):
         with mock.patch.object(C, 'EARS', {'a': 'http://127.0.0.1:9'}), self.assertRaises(C.EarsOff):
             C.ready()
+
+
+class Ears(unittest.TestCase):
+    def test_the_murmur_services_unless_others_are_named(self):
+        def ears(**env):
+            spec = importlib.util.spec_from_file_location('voicecheck_again', C.__file__)
+            again = importlib.util.module_from_spec(spec)
+            with mock.patch.dict(os.environ, env):
+                spec.loader.exec_module(again)
+            return again.EARS
+        self.assertEqual(ears(PERIPATO_EAR_WHISPER='', PERIPATO_EAR_COHERE=''),
+                         {'whisper': 'http://127.0.0.1:8701', 'cohere': 'http://127.0.0.1:8702'})
+        self.assertEqual(ears(PERIPATO_EAR_WHISPER='http://a:1', PERIPATO_EAR_COHERE='http://b:2'),
+                         {'whisper': 'http://a:1', 'cohere': 'http://b:2'})
 
 
 class Studio:
@@ -509,6 +541,17 @@ class Packaging(unittest.TestCase):
         self.run_cli(s)
         self.assertIn('s01#1', self.run_cli(s, '--voice-ok', 's01#2', 's01#1')[0])
         self.assertEqual(self.takes(), {})                      # all or none
+
+    def test_a_line_whose_other_takes_were_not_tried_yet_is_not_reported(self):
+        s = Studio(lambda t, seed: WRONG if t == BAD else t)
+        self.run_cli(s)
+        f = C.record(self.wav())
+        rec = json.loads(f.read_text(encoding='utf-8'))
+        f.write_text(json.dumps({**rec, 'tried': []}), encoding='utf-8')        # an interrupted run leaves this
+        self.assertIn('s01#2', self.run_cli(s, '--voice-ok', 's01#2')[0])
+        f.write_text(json.dumps({**rec, 'heard': {ear: BAD for ear in C.EARS}}), encoding='utf-8')     # nothing wrong with it
+        self.assertIn('s01#2', self.run_cli(s, '--voice-ok', 's01#2')[0])
+        self.assertEqual(self.takes(), {})
 
     def test_recognisers_off_stops_before_the_synthesis(self):
         s = Studio(); s.off = True
