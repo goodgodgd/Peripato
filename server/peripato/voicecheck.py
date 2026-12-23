@@ -141,6 +141,12 @@ COUNTED = re.compile('(첫|(열|스물|스무|서른|마흔|쉰)(한|두|세|네
                      '((번|개|편|가지|명|배|줄|장|대|단계|시간|달|살|곳|층|쪽|점|칸|사람|걸음|군데)[가-힣]*)?'     # 두, 세번째, 수백 번
                      '|(첫|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열)째[가-힣]*|(하나|둘|셋|넷|수[십백천만])([가-힣]{0,2}|뿐[가-힣]*)')       # 셋째로, 둘로
 
+MEASURES = '|'.join([*UNITS.values(), '리터', '퍼센트'])
+SINO_NUMBER = re.compile('(?!만일)(?=[%s]*[십백천만억])[%s십백천만억]{2,}((%s|번|개|편|명|줄|장|년|분)[가-힣]{0,3})?'
+                         % (SINO, SINO, MEASURES))                              # 이백, 육십미터, 이십퍼센트의
+MEASURE = re.compile('(?!초|배)(%s)[가-힣]{0,3}' % MEASURES)        # the word after a number: 육십 미터를 (not 초기, 배운)
+NUMERALS = set(SINO + '십백천만억공점')
+
 
 DIGITS, HANGUL = 2, 1       # how a number is written
 
@@ -152,10 +158,12 @@ def parts(text):
     t = re.sub(r'(?<!\S)[-−](?=\d)', '마이너스', t)
     t = re.sub(r'(?<=\d),(?=\d{3})', '', t.lower().replace('ς', 'σ').replace('µ', 'μ'))
     t = re.sub(r'(?<=\d)\s+(?=(?:%s)(?![a-z]))' % '|'.join(UNITS), '', t)       # 10 kg = 10kg
-    out = []
+    out, num = [], 0
     for word in t.split():
         toks = TOKEN.findall(word)
-        num = DIGITS if re.search(r'\d', word) else HANGUL if COUNTED.fullmatch(''.join(toks)) else 0
+        said = ''.join(toks)
+        num = (DIGITS if re.search(r'\d', word) else
+               HANGUL if COUNTED.fullmatch(said) or SINO_NUMBER.fullmatch(said) or num and MEASURE.fullmatch(said) else 0)
         for k, tok in enumerate(toks):
             if tok[0].isdigit():
                 bare = [''] if tok == '1' and toks[k + 1:k + 2] and toks[k + 1] in '십백천만' else []
@@ -297,6 +305,8 @@ def compare(say, heard):
             if more >= ADDED:       # words said twice: one text has them added before the script's, the other after
                 got['extra'] |= a.at(max(0, i - (m - k)), j + (m - k))
             x, y = max(a.num[i:j], default=HANGUL), max(b.num[k:m], default=HANGUL)
+            if i == j and set(b.text[k:m]) <= NUMERALS:     # a numeral put into a number: 3층 heard as 십삼층
+                y = max(a.num[max(0, i - 1):i + 1] + [y])
             if (DIGITS in (x, y) or x and y) and jamo(a.sound[i:j]) != jamo(b.sound[k:m]):
                 got['number'] |= here       # in hangul only another number, or none: other words sound like 넷, 백, 한
             if tag == 'replace' and j - i > 1 and not latin and alike(a.sound[i:j], b.sound[k:m]) < UNLIKE:

@@ -301,6 +301,29 @@ class OtherSound(unittest.TestCase):
         self.assertEqual(kinds('사과 열두 개를', '사과 열 개를', '사과 열 개를'), ['number'])
         self.assertEqual(kinds('지난 편의 이야기', '지난 편이 이야기', '지난 편이 이야기'), [])     # one letter, no number
 
+    def test_another_number_that_one_recogniser_writes_in_hangul(self):
+        for say, *heard in (('오차가 10% 미만', '오차가 20% 미만', '오차가 이십 퍼센트 미만'), ('100장을 봅니다', '800장을 봅니다', '팔백 장을 봅니다'),
+                            ('2015년에 나왔다', '2035년에 나왔다', '이천삼십오년에 나왔다'), ('약 30초', '약 38초', '약 삼십팔 초'),
+                            ('점 500개', '점 507개', '점 오백칠 개'), ('3층에 있다', '13층에 있다', '십삼층에 있다'), ('5 미만', '55 미만', '오오 미만')):
+            self.assertEqual(kinds(say, *heard), ['number'], say)
+            self.assertEqual(kinds(say, *heard[::-1]), ['number'], say)
+            self.assertEqual(kinds(say, heard[1], heard[1]), ['number'], say)
+
+    def test_a_longer_number_in_the_script_written_in_hangul(self):
+        for say, *heard in (('이백 장이면 됩니다', '300장이면 됩니다', '삼백 장이면 됩니다'), ('육십 미터를 갑니다', '70미터를 갑니다', '칠십 미터를 갑니다'),
+                            ('육십 미터의 길', '60리터의 길', '육십 리터의 길'), ('육십미터를 갑니다', '육십리터를 갑니다', '육십 리터를 갑니다'),
+                            ('이십 퍼센트 줄었다', '30% 줄었다', '삼십 퍼센트 줄었다'), ('백구십구 개가 모두', '백구십육 개가 모두', '196개가 모두')):
+            self.assertEqual(kinds(say, *heard), ['number'], say)
+        self.assertEqual(kinds('이백 층에 있다', '이백삼층에 있다', '이백삼층에 있다'), ['number'])
+        for say, *heard in (('이백 장이면 됩니다', '200장이면 됩니다', '이백 장이면 됩니다'), ('육십 미터를 갑니다', '60m를 갑니다', '육십미터를 갑니다'),
+                            ('만일 그렇다면', '만약 그렇다면', '만약 그렇다면'), ('만일 그렇다면', '만이 그렇다면', '만이 그렇다면'), ('육십 초기 값', '육십 기 값', '육십 기 값'),
+                            ('파란 미터 표시', '파란 리터 표시', '파란 리터 표시'), ('미터 표시', '리터 표시', '리터 표시')):    # no number, no unit
+            self.assertEqual(kinds(say, *heard), [], say)
+
+    def test_a_letter_put_in_that_is_no_numeral_or_not_in_a_number_does_not_count(self):
+        self.assertEqual(kinds('2 미만', '이가 미만', '이가 미만'), [])
+        self.assertEqual(kinds('여기 저기를 봅니다', '여기 이 저기를 봅니다', '여기 이 저기를 봅니다'), [])
+
     def test_a_one_is_silent_only_in_front_of_a_unit_of_ten(self):
         self.assertIn('number', kinds('기준 1초 기다립니다', '기준 초 기다립니다', '기준 초 기다립니다'))
         self.assertEqual(kinds('약 1만개', '약 만개', '약 만개'), [])
