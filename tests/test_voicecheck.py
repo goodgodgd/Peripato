@@ -367,7 +367,7 @@ class Hear(unittest.TestCase):
             def log_message(self, *a):
                 pass
         srv = http.server.HTTPServer(('127.0.0.1', 0), H)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        threading.Thread(target=srv.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(srv.server_close); self.addCleanup(srv.shutdown)
         p = mock.patch.object(C, 'EARS', {'a': 'http://127.0.0.1:%d' % srv.server_port})
         p.start(); self.addCleanup(p.stop)
