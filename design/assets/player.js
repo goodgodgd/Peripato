@@ -60,7 +60,7 @@ const $ = (sel, el=document) => el.querySelector(sel);
 // 자막은 한 번에 두 줄 안팎(약 48자)만 보인다. 태그가 있는 줄은 나누지 않는다.
 function chunkText(text, max=48){
   if(/<[^>]+>/.test(text) || text.length <= max) return [text];
-  const parts = text.match(/[^.?!,]+[.?!,]?\s*/g) || [text];
+  const parts = text.match(/[^]+?(?:[.?!,]["'”’)\]]*\s+|$)/g);   // as in player/clock.js: 0.95 stays whole
   const out = []; let cur = '';
   parts.forEach(p=>{ if((cur + p).length > max && cur){ out.push(cur.trim()); cur = p; } else cur += p; });
   if(cur.trim()) out.push(cur.trim());
