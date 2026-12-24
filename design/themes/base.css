@@ -40,6 +40,7 @@
 .slide .ts{font-size:22px;font-weight:500;fill:var(--sub)}
 .slide .tm{font-size:22px;font-weight:500;fill:var(--sub);font-family:var(--f-mono)}
 .slide .tc{font-size:26px;font-weight:500;font-family:var(--f-mono)}
+.slide .tk{font:var(--w-num) 44px var(--f-num);letter-spacing:-.02em}
 .slide svg .ta{fill:var(--ac)} .slide svg .ta2{fill:var(--ac2)} .slide svg .tsub{fill:var(--sub)} .slide svg .tbad{fill:var(--bad)}
 .slide .mid{text-anchor:middle} .slide .end{text-anchor:end}
 .slide .bx{fill:var(--card);stroke:var(--line);stroke-width:var(--bw);rx:var(--rx)}
