@@ -21,9 +21,11 @@ The slide itself (#stage) is left out: the scene checks (studio/tools/lesson.py 
 
 Skipped when Playwright or Google Chrome is not installed. Run from the repo root: .venv/bin/python -m unittest tests.test_layout
 """
+import importlib.util
 import json
 import os
 import pathlib
+import re
 import socket
 import subprocess
 import sys
@@ -121,6 +123,25 @@ FIND = """() => {
   }
   return out;
 }"""
+
+# Player rules (app.css) that reach an element inside a slide: scene themes and the player share one document.
+# The browser matches them, with every template's markup put on the stage and every state class the player toggles put
+# on what holds the stage. A selector that names .slide aims at slides on purpose; "*" is the box-sizing reset.
+REACH = """([host, slides, states, extra]) => {
+  const stage = document.querySelector(host);
+  for (let e = stage; e; e = e.parentElement) e.classList.add(...states);
+  stage.insertAdjacentHTML('beforeend', slides);
+  const inside = [...stage.querySelectorAll('.slide *')], found = [...extra];
+  const walk = rules => { for (const r of rules) { if (r.selectorText) found.push(...r.selectorText.split(/,(?![^()]*\\))/)); else if (r.cssRules) walk(r.cssRules); } };
+  for (const sheet of document.styleSheets) if ((sheet.href || '').includes('/app.css')) walk(sheet.cssRules);
+  return found.map(s => s.trim()).filter(s => s !== '*' && !/\\.slide(?![\\w-])/.test(s) && inside.some(e =>
+    e.matches(s.replace(/::[\\w-]+|:(hover|focus-visible|focus-within|focus|active)(?![\\w-])/g, '') || '*')));
+}"""
+# On purpose: no transitions while a slide is drawn still.
+MEANT_REACH = {'#stage.quick *', '.rstage *'}
+# Already leaking into slides before this check (the home feed's cards, the filter chips, the reading view's titles and
+# pictures). Do not add to it.
+OLD_REACH = {'.chips', '.card', '.card:hover', '.card:focus-visible', '.rsc h2', '.rfig img'}
 
 OPEN = "document.querySelectorAll('details').forEach(e => { e.open = true; })"
 SRV = {}
@@ -247,6 +268,29 @@ class PageLayout(unittest.TestCase):
         start(pg)
         pg.wait_for_selector(ready, timeout=10000)
         pg.wait_for_timeout(300)                                     # fonts and fit()
+
+    def reach(self, url, host, ready, extra=()):
+        spec = importlib.util.spec_from_file_location('theme_build', ROOT / 'design' / 'themes' / 'build.py')
+        build = importlib.util.module_from_spec(spec); spec.loader.exec_module(build)
+        slides = ''.join(f'<section class="slide">{t[5]}</section>' for t in build.templates())
+        states = sorted(set(re.findall(r"classList\.(?:add|toggle)\('([\w-]+)'", (ROOT / 'player' / 'app.js').read_text(encoding='utf-8'))))
+        ctx = SRV['br'].new_context()
+        self.addCleanup(ctx.close)
+        pg = ctx.new_page()
+        pg.goto(SRV['base'] + url)
+        pg.wait_for_selector(ready, timeout=10000, state='attached')
+        return set(pg.evaluate(REACH, [host, slides, states, list(extra)])) - OLD_REACH - MEANT_REACH
+
+    def test_no_player_rule_reaches_into_a_slide(self):
+        for url, host, ready in (('#/w/ep1?autoplay=0', '#stage', '.slide.cur'), ('#/r/ep1', '.rstage', '.rstage')):
+            with self.subTest(page=url):
+                self.assertEqual(self.reach(url, host, ready), set(), 'scope these to the player (an id), or rename the theme class')
+
+    def test_a_reaching_rule_is_seen(self):
+        """The check itself: a theme's class or element, scoped only by what holds the stage, is still inside a slide."""
+        bad = ['.tk', '.watch .tk', '#stage .tk', 'body.watching .tk', '.tkon .tk', '.watch text', '.tk:hover', '.tk::after']
+        fine = ['#tk', '#tk span', '.topb .tk', '#stage .slide .tk']
+        self.assertEqual(self.reach('#/w/ep1?autoplay=0', '#stage', '.slide.cur', bad + fine), set(bad))
 
     def test_boxes_over_a_page(self):
         for screen, opt in SCREENS.items():
