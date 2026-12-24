@@ -414,9 +414,9 @@ body.watching{overflow:hidden;background:var(--ui-theater)}
 /* ---------- one-line takeaway and quiz (watch) ---------- */
 #stage{transition:filter .5s}
 #stage.tkon{filter:brightness(.38)}
-.tk{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(82%,1000px);padding:.9em 1.2em 1em;border-radius:.6em;background:rgba(24,24,26,.94);border:1.5px solid var(--ui-ac);color:#f4f2ec;text-align:center;z-index:4;pointer-events:none;animation:tkin .5s ease both}
-.tk b{display:block;margin-bottom:.45em;font-size:.55em;font-weight:800;letter-spacing:.08em;color:var(--ui-ac)}
-.tk span{display:block;font-weight:700;line-height:1.45;word-break:keep-all}
+#tk{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(82%,1000px);padding:.9em 1.2em 1em;border-radius:.6em;background:rgba(24,24,26,.94);border:1.5px solid var(--ui-ac);color:#f4f2ec;text-align:center;z-index:4;pointer-events:none;animation:tkin .5s ease both}
+#tk b{display:block;margin-bottom:.45em;font-size:.55em;font-weight:800;letter-spacing:.08em;color:var(--ui-ac)}
+#tk span{display:block;font-weight:700;line-height:1.45;word-break:keep-all}
 @keyframes tkin{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
 
 .quiz{position:fixed;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;background:rgba(14,14,15,.985);overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));pointer-events:auto;user-select:text;-webkit-user-select:text}
