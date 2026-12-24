@@ -532,6 +532,21 @@ class PlayerClock(unittest.TestCase):
         a, b = 'a' * 20 + ', ', 'b' * 22 + ', '
         self.assertEqual(clock_js('C.chunks(%s)' % json.dumps(a + b + 'ccccc')), [(a + b).strip(), 'ccccc'])
 
+    def test_subtitles_are_not_cut_inside_a_number_or_a_quote(self):
+        # a clause ends at a mark with a space after it. Each case: the chunks its line is shown in
+        for want in (
+                ['우연히 나온 것이 아닐 확률입니다. 여러 번 시도했다는 것까지 셈합니다.', '보통 0.95를 넘으면 통과로 봅니다.'],
+                ['두 전략의 상관이 없으면 기대하는 값은 그대로 더해져서, 합쳐서 1.0이 됩니다.', '두 배입니다.'],
+                ['표본이 짧으면 문턱은 1.73까지 오르고, 그 문턱을 넘는 비율은 39.5%,', '절반이 안 됩니다.'],
+                ['저소득 성인에게 월 1,000달러를 3년 동안 준 무작위 실험이 있습니다,', '결과는 엇갈렸습니다.'],
+                ['코드를 읽지 않는 사람은 "이 린 평가, 어디까지 됐어?"라고 물을 수 있을까요?', '네, 있습니다.'],
+                ['앞에 공사 차량이 차로를 막고 있어서 천천히 서행한다고 말합니다. "서행한다."', '그렇게 말하고 나서 실제로 속도를 줄입니다.'],
+                ['정말 그럴까요? 그렇습니다! 버전 2.0은, 앞의 1.5와 다르게 끝이 숫자 3.', '그래도 문장은 여기서 나뉩니다.']):
+            with self.subTest(line=want):
+                self.assertEqual(clock_js('C.chunks(%s)' % json.dumps(' '.join(want))), want)
+        alone = '문장 부호가 하나도 없이 길게 이어지는 말은 나눌 곳이 없으니 마흔여섯 자를 넘어도 그대로 한 번에 보인다'
+        self.assertEqual(clock_js('C.chunks(%s)' % json.dumps(alone)), [alone])
+
     def test_subtitle_chunk_shown_at_a_time(self):
         # a line's time is split evenly between its chunks; before the line or past its end it stays on the first or last
         self.assertEqual(clock_js('[9.999, 10, 12.4, 12.5, 14.99, 20].map(t => C.chunkAt({t0: 10, t1: 15}, 2, t))'),

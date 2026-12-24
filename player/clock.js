@@ -38,11 +38,12 @@ var PeripatoClock = (function(){
     while(i > 0 && same(sc.cues[i - 1].step, step)) i--;
     return i;
   }
-  // subtitles show about two lines at a time: a long line is split at clause ends into chunks of at most CC_MAX
+  // subtitles show about two lines at a time: a long line is split at clause ends into chunks of at most CC_MAX.
+  // A clause end is a mark (and a quote or bracket it closes) with a space after it: 0.95, 1,000 and "됐나?"라고 stay whole
   var CC_MAX = 46;
   function chunks(text){
     if(text.length <= CC_MAX) return [text];
-    var parts = text.match(/[^.?!,]+[.?!,]?\s*/g) || [text], out = [], cur = '';
+    var parts = text.match(/[^]+?(?:[.?!,]["'”’)\]]*\s+|$)/g), out = [], cur = '';
     parts.forEach(function(p){ if((cur + p).length > CC_MAX && cur){ out.push(cur.trim()); cur = p; } else cur += p; });
     if(cur.trim()) out.push(cur.trim());
     return out;
